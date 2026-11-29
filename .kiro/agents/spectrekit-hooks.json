@@ -1,6 +1,7 @@
 {
   "name": "spectrekit-hooks",
   "description": "SpectreKit guard-rails agent: network-origin guard, secret guard, test reminder, docs reminder, and model size check. Project-local; never installed globally.",
+  "tools": ["read", "write"],
   "hooks": [
     {
       "name": "net-guard",
@@ -8,7 +9,7 @@
       "matcher": "write",
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/net-guard.js"
+        "command": "sh scripts/hooks/net-guard.sh"
       },
       "timeout": 15
     },
@@ -18,7 +19,7 @@
       "matcher": "write",
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/secret-guard.js"
+        "command": "sh scripts/hooks/secret-guard.sh"
       },
       "timeout": 15
     },
@@ -28,7 +29,7 @@
       "matcher": "write",
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/tests-after-write.js"
+        "command": "sh scripts/hooks/tests-after-write.sh"
       },
       "timeout": 10
     },
@@ -37,7 +38,7 @@
       "trigger": "stop",
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/docs-on-stop.js"
+        "command": "sh scripts/hooks/docs-on-stop.sh"
       },
       "timeout": 10
     },
@@ -46,7 +47,7 @@
       "trigger": "userPromptSubmit",
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/model-size-check.js"
+        "command": "sh scripts/hooks/model-size-check.sh"
       },
       "timeout": 15
     }

@@ -33,6 +33,8 @@ _Link follows._ Testing instructions in three steps follow.
 
 _Filled in from the build log: specs, hooks, steering, agents, MCP, credits, hours._
 
+Guard-rail hooks (`net-guard`, `secret-guard`, and three informational hooks) run as POSIX sh scripts under the `spectrekit-hooks` agent. They block writes to `kit/` or `apps/` that contain third-party CDN URLs or secrets, and remind the agent to run tests and update docs after changes. See `scripts/hooks/` and `docs/kiro-build-log.md`.
+
 ## License
 
 MIT, see `LICENSE`.
