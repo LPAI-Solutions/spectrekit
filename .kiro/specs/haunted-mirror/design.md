@@ -1,0 +1,320 @@
+# haunted-mirror — Design
+
+Plain ES modules, no bundler, no framework. The app composes kit blocks; it
+does not talk to models directly. All kit modules are imported by name from
+`../../kit/`; their internals are not repeated here.
+
+---
+
+## 1. Module Map
+
+```
+apps/haunted-mirror/
+├── index.html          # single HTML page; all structure is here
+├── main.js             # app entry point: wires kit blocks, handles events
+├── ui.js               # DOM helpers: update aria-live, badge, button states
+├── camera.js           # camera init wrapper: getUserMedia → kit/see init
+├── counter-panel.js    # network counter panel: polls kit/net, updates DOM
+└── styles.css          # layout and visual styles only; no logic
+```
+
+Kit blocks consumed (not modified):
+
+```
+kit/detect/index.js
+kit/see/index.js
+kit/see/sentence.js
+kit/speak/index.js
+kit/net/index.js
+```
+
+---
+
+## 2. Data Shapes
+
+### 2.1 App state (module-level in `main.js`, never persisted)
+
+```js
+/**
+ * @typedef {Object} AppState
+ * @property {'loading'|'ready'|'describing'|'error'} phase
+ * @property {'basic'|'detail'} mode
+ * @property {boolean} speakEnabled        - mirrors Speak results toggle
+ * @property {string|null} lastError       - error key: 'camera-denied'|'no-camera'|'model-failed'|null
+ * @property {boolean} detailAvailable     - true when gpuReady and detail not yet loaded
+ * @property {boolean} detailLoading       - true while detail model download is in progress
+ */
+```
+
+### 2.2 UI update payload (passed from `main.js` to `ui.js`)
+
+```js
+/**
+ * @typedef {Object} UIUpdate
+ * @property {string}  [result]          - sentence to show in aria-live region
+ * @property {string}  [error]           - error message to show and speak
+ * @property {'loading'|'ready'|'describing'|'error'} [phase]
+ * @property {'basic'|'detail'} [mode]
+ * @property {number}  [detailProgress]  - 0–100, present during detail load
+ * @property {string}  [detailPhase]     - phase label from kit:progress
+ */
+```
+
+### 2.3 Counter snapshot (produced by `counter-panel.js` from `kit/net`)
+
+```js
+/**
+ * @typedef {Object} CounterSnapshot
+ * @property {number}                requestCount
+ * @property {number}                totalBytes
+ * @property {Record<string,number>} byOrigin
+ */
+```
+
+---
+
+## 3. Module Interfaces
+
+### 3.1 `apps/haunted-mirror/main.js`
+
+Entry point; called with no arguments by `index.html` via `<script type="module">`.
+
+```js
+// No exported API — this is the app root.
+// Sequence:
+//   1. kit/net install()
+//   2. detect()
+//   3. camera.init()     (on first Describe activation, not at page load)
+//   4. kit/see init()    (inside camera.init)
+//   5. kit/hear is NOT used by haunted-mirror
+//   6. kit/speak init()
+//   7. counter-panel.start()
+//   8. wire Describe button, Speak toggle, Detail button, keyboard handlers
+```
+
+### 3.2 `apps/haunted-mirror/camera.js`
+
+```js
+/**
+ * Request camera access and initialise kit/see.
+ * Resolves when the camera stream is live and kit/see is ready.
+ * Rejects with a CameraError on permission denied or no-camera.
+ * @param {import('../../kit/detect/index.js').Capabilities} caps
+ * @param {CameraConfig} config
+ * @returns {Promise<void>}
+ */
+export async function init(caps, config) {}
+
+/**
+ * @typedef {Object} CameraConfig
+ * @property {string} wasmPaths
+ * @property {string} basicModelUrl
+ * @property {string} detailModelUrl
+ */
+
+/**
+ * @typedef {Object} CameraError
+ * @property {'camera-denied'|'no-camera'} code
+ * @property {string} message
+ */
+```
+
+### 3.3 `apps/haunted-mirror/ui.js`
+
+```js
+/**
+ * Apply a UIUpdate to the DOM.
+ * All DOM mutations go through this function; main.js never touches the DOM directly.
+ * @param {import('./main.js').UIUpdate} update
+ */
+export function applyUpdate(update) {}
+
+/**
+ * Register the Describe button's click/keydown handlers.
+ * @param {() => void} onDescribe  - called when Enter, Space, or click fires
+ */
+export function bindDescribeButton(onDescribe) {}
+
+/**
+ * Register the Speak Results toggle's change handler.
+ * @param {(enabled: boolean) => void} onChange
+ */
+export function bindSpeakToggle(onChange) {}
+
+/**
+ * Register the Detail button's click handler.
+ * @param {() => void} onDetailRequest
+ */
+export function bindDetailButton(onDetailRequest) {}
+
+/**
+ * Read the persisted Speak Results toggle state from sessionStorage.
+ * Returns true (on) if no persisted value exists.
+ * @returns {boolean}
+ */
+export function readSpeakToggleState() {}
+
+/**
+ * Persist the Speak Results toggle state to sessionStorage.
+ * @param {boolean} enabled
+ */
+export function writeSpeakToggleState(enabled) {}
+```
+
+### 3.4 `apps/haunted-mirror/counter-panel.js`
+
+```js
+/**
+ * Start polling kit/net and updating the counter panel DOM every second.
+ * Idempotent — safe to call once.
+ */
+export function start() {}
+
+/**
+ * Stop polling (used in tests to prevent timer leaks).
+ */
+export function stop() {}
+```
+
+---
+
+## 4. HTML Structure (skeleton)
+
+```html
+<body>
+  <header>
+    <h1>Haunted Mirror</h1>
+    <p class="safety-text">
+      Not a mobility aid. Do not use it to identify medication or cross streets.
+    </p>
+  </header>
+
+  <main>
+    <!-- Camera explanation text — present before getUserMedia -->
+    <p id="camera-explainer">...</p>
+
+    <!-- Live camera preview -->
+    <video id="preview" autoplay playsinline aria-hidden="true"></video>
+
+    <!-- Mode badge — aria-live polite -->
+    <p id="mode-badge" aria-live="polite">
+      Basic mode: names 80 common objects and their side.
+    </p>
+
+    <!-- Primary describe button -->
+    <button id="describe-btn" autofocus>Describe</button>
+
+    <!-- Detail opt-in button (rendered only when gpuReady) -->
+    <button id="detail-btn" hidden>Detail (184 MB)</button>
+    <div id="detail-progress" hidden aria-live="polite"></div>
+
+    <!-- Result / error region -->
+    <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+
+    <!-- Speak results toggle -->
+    <label>
+      <input type="checkbox" id="speak-toggle" checked>
+      Speak results
+    </label>
+  </main>
+
+  <aside id="counter-panel" aria-label="Network counter">
+    <span id="counter-label">Since load: 0 requests</span>
+    <dl id="counter-origins"></dl>
+  </aside>
+</body>
+```
+
+The `safety-text` element has no dynamic classes and no `hidden` attribute;
+it is structurally present in every state.
+
+---
+
+## 5. Event Wiring
+
+```
+user clicks / Enter / Space
+  └─► onDescribe()
+        ├─ if phase !== 'ready': return
+        ├─ applyUpdate({ phase: 'describing' })   → disables button, aria-busy
+        ├─ await one see:result event
+        ├─ sentence = buildSentence(detections)
+        ├─ applyUpdate({ result: sentence, phase: 'ready' })
+        └─ if speakEnabled: speak(sentence)
+
+window 'kit:progress' (block: 'see:detail')
+  └─► applyUpdate({ detailProgress, detailPhase })
+
+window 'see:result' (mode: 'detail')
+  └─► applyUpdate({ mode: 'detail' })
+
+camera.init() rejects
+  └─► applyUpdate({ error: errorMessage, phase: 'error' })
+        └─ speak(errorMessage)   [exactly once per error event]
+```
+
+---
+
+## 6. Error Handling
+
+| Failure | `lastError` key | Message shown and spoken |
+|---|---|---|
+| Camera permission denied | `'camera-denied'` | "Camera access was denied. Please allow camera access and reload the page." |
+| No camera device | `'no-camera'` | "No camera was found on this device." |
+| Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
+| Detail model load failed | — | Silent in UI; mode badge stays at "Basic mode…"; error logged to console |
+
+Error handler is guarded by `if (state.lastError) return` so a repeated
+rejection does not produce a second announcement or speech call (satisfies
+P-HM-1, P-HM-2).
+
+---
+
+## 7. Loading Order
+
+```
+1. kit/net install()                           (synchronous, before any fetch)
+2. detect()                                    (parallel probes)
+3. kit/speak init()                            (loads voices or Kokoro)
+4. counter-panel.start()                       (starts 1-second poll)
+5. Render initial UI; Describe button enabled
+   — camera NOT opened yet
+
+On first Describe activation:
+6. camera.init() → kit/see init()              (opens camera, loads basic model)
+7. First see:result → buildSentence → speak
+8. [optional] kit/see loadDetail() if user clicks "Detail (184 MB)"
+```
+
+Camera is opened lazily (on first user gesture) so the browser permission
+prompt is contextual and not surprising on page load.
+
+---
+
+## 8. Correctness Properties
+
+Mirrors requirements.md §Correctness Properties; maps to implementation
+touchpoints.
+
+| # | Property | Implementation guarantee |
+|---|---|---|
+| P-HM-1 | Each error state → exactly one aria-live announcement | `lastError` guard in error handler |
+| P-HM-2 | Each error state → exactly one `speak()` call | Same guard; speak called once inside the guarded block |
+| P-HM-3 | Describe button never enabled while `aria-busy="true"` | `applyUpdate` sets both atomically; re-enable only on `phase: 'ready'/'error'` |
+| P-HM-4 | Safety text always in DOM | Static HTML; no code path removes or hides it |
+| P-HM-5 | Counter display equals `getTotals().requestCount` | `counter-panel.js` reads `getTotals()` and writes directly to DOM without caching |
+
+---
+
+## 9. Privacy Invariants
+
+- `camera.js` passes the `MediaStream` to `kit/see init()`; it does not read
+  frames itself.
+- `main.js` reads `see:result` detail events (Detection arrays); it never
+  accesses `ImageData` or canvas pixels.
+- `sessionStorage` stores one boolean key (`speakEnabled`); no frames, no
+  audio, no transcripts.
+- `kit/net` is installed before any `fetch`; the counter panel makes all
+  network activity visible.
+- No `<img src>`, `<script src>`, or `<link href>` in `index.html` points to
+  third-party origins.

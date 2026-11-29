@@ -1,0 +1,277 @@
+# haunted-mirror — Requirements
+
+EARS notation is used throughout.
+Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
+This spec builds on `spectrekit-core`; kit modules are reused by name and
+their requirements (REQ-1 – REQ-34) are not repeated here.
+
+---
+
+## 1. Page Structure and Entry Point
+
+**REQ-HM-1** When the page loads, the system SHALL render a single-page UI with
+one primary action button labelled **"Describe"**.
+
+**REQ-HM-2** When the page loads, the system SHALL display explanatory text
+above the camera viewport describing the camera permission flow: what will
+be requested, why, and what happens if permission is denied.
+
+**REQ-HM-3** The system SHALL make the **"Describe"** button the default focus
+target on page load so that pressing Enter activates it without any pointer
+interaction.
+
+**REQ-HM-4** When the **"Describe"** button is focused or the page has no other
+focused input, pressing **Enter** SHALL trigger a describe cycle identical
+to clicking the button.
+
+**REQ-HM-5** When the **"Describe"** button is focused or the page has no other
+focused input, pressing **Space** SHALL also trigger a describe cycle.
+
+**Acceptance criteria**
+
+- AC-HM-1: On page load, `document.activeElement` is the Describe button.
+- AC-HM-2: Pressing Enter while Describe is focused fires one describe cycle.
+- AC-HM-3: Pressing Space while Describe is focused fires one describe cycle.
+- AC-HM-4: The camera permission explanation text is present in the DOM before
+  any `getUserMedia` call is made.
+- AC-HM-5: The page contains exactly one `<h1>` and the Describe button is a
+  native `<button>` element.
+
+---
+
+## 2. Camera Initialisation
+
+**REQ-HM-6** When the user first activates the Describe button, the system SHALL
+request camera access via `kit/see` with `facingMode: { ideal: 'environment' }`
+(rear camera preferred).
+
+**REQ-HM-7** When camera access is granted, the system SHALL start a live video
+preview in a `<video>` element that is visible but does not auto-describe;
+inference runs only on explicit activation.
+
+**REQ-HM-8** The system SHALL never store or transmit video frames (enforced by
+`kit/see`; the app must not add any secondary frame capture path).
+
+**Acceptance criteria**
+
+- AC-HM-6: `getUserMedia` is called with `{ video: { facingMode: { ideal: 'environment' } } }`.
+- AC-HM-7: After camera grant, a `<video>` element with `autoplay` and
+  `playsinline` is visible and not muted for accessibility (muting the camera
+  preview has no audio effect but must not suppress TTS).
+- AC-HM-8: No canvas `toDataURL`, `captureStream`, or `drawImage` call persists
+  a frame outside the inference path in `kit/see`.
+
+---
+
+## 3. Describe Cycle
+
+**REQ-HM-9** When the Describe button is activated and camera is ready, the
+system SHALL request one inference frame from `kit/see`, build a sentence via
+`kit/see/sentence.js`, and display the result.
+
+**REQ-HM-10** When a describe result is available, the system SHALL write the
+sentence into an `aria-live="assertive"` region so that screen readers
+announce it immediately.
+
+**REQ-HM-11** When a describe result is available and the **"Speak results"**
+toggle is on (default: on), the system SHALL pass the sentence to `kit/speak`
+for audio output.
+
+**REQ-HM-12** While inference is in progress, the Describe button SHALL be
+disabled and show a loading indicator visible to sighted users and an
+`aria-busy="true"` state for screen readers.
+
+**REQ-HM-13** When inference completes or fails, the Describe button SHALL
+return to its enabled state.
+
+**Acceptance criteria**
+
+- AC-HM-9: After activation, the aria-live region contains the sentence from
+  `buildSentence` within 500 ms of `see:result` firing.
+- AC-HM-10: While inference is in progress, the Describe button has
+  `disabled` attribute and `aria-busy="true"`.
+- AC-HM-11: When Speak results is on, `kit/speak speak()` is called exactly
+  once per describe cycle.
+- AC-HM-12: When Speak results is off, `kit/speak speak()` is NOT called.
+- AC-HM-13: After inference, the Describe button is re-enabled regardless of
+  whether the result was a success or error.
+
+---
+
+## 4. Speak Results Toggle
+
+**REQ-HM-14** The page SHALL include a **"Speak results"** toggle (checkbox or
+switch) that enables or disables audio output from `kit/speak`.
+
+**REQ-HM-15** When the toggle changes, the system SHALL update `kit/speak`'s
+`enabled` state immediately so that the next describe cycle reflects the
+new setting.
+
+**REQ-HM-16** The toggle state SHALL persist in `sessionStorage` only (not
+`localStorage`); a fresh session resets to on.
+
+**Acceptance criteria**
+
+- AC-HM-14: Toggling "Speak results" off and triggering a describe cycle does
+  not produce audio (verify via spy on `kit/speak speak`).
+- AC-HM-15: Toggling "Speak results" on after it was off resumes audio on the
+  next describe cycle.
+- AC-HM-16: The toggle state is restored from `sessionStorage` on page reload
+  within the same session.
+
+---
+
+## 5. Mode Badge
+
+**REQ-HM-17** When the app is in basic mode, the system SHALL display a visible
+badge reading exactly **"Basic mode: names 80 common objects and their side."**
+
+**REQ-HM-18** When the app is in detail mode (Florence-2 active), the system
+SHALL replace the badge with **"Detail mode (WebGPU)"**.
+
+**REQ-HM-19** The badge SHALL be a live region (`aria-live="polite"`) so mode
+switches are announced to screen readers without interrupting other speech.
+
+**Acceptance criteria**
+
+- AC-HM-17: On load (before any detail model opt-in), the badge text is exactly
+  "Basic mode: names 80 common objects and their side."
+- AC-HM-18: After detail model loads and `see:result` fires in detail mode, the
+  badge text is exactly "Detail mode (WebGPU)".
+- AC-HM-19: The badge element has `aria-live="polite"`.
+
+---
+
+## 6. Detail Mode Opt-in
+
+**REQ-HM-20** When `gpuReady` is `true`, the system SHALL show an optional
+**"Detail (184 MB)"** button below the mode badge.
+
+**REQ-HM-21** When the user clicks "Detail (184 MB)", the system SHALL call
+`kit/see loadDetail()` and show a progress indicator with percentage and
+phase text sourced from `kit:progress` events.
+
+**REQ-HM-22** When the detail model finishes loading, the system SHALL hide the
+"Detail (184 MB)" button and update the mode badge (REQ-HM-18).
+
+**REQ-HM-23** When `gpuReady` is `false`, the **"Detail (184 MB)"** button SHALL
+NOT be rendered.
+
+**Acceptance criteria**
+
+- AC-HM-20: When `gpuReady` is `true`, the DOM contains a button with accessible
+  label "Detail (184 MB)".
+- AC-HM-21: When `gpuReady` is `false`, no such button is present in the DOM.
+- AC-HM-22: Clicking "Detail (184 MB)" calls `kit/see loadDetail()` once.
+- AC-HM-23: During detail model loading a progress indicator is visible with a
+  non-empty phase string.
+- AC-HM-24: After detail model load, the "Detail (184 MB)" button is removed
+  from the DOM.
+
+---
+
+## 7. Network Counter Panel
+
+**REQ-HM-24** The page SHALL display a persistent network counter panel showing:
+- total request count since page load,
+- total bytes since page load,
+- bytes broken down by origin,
+- the label **"Since load: 0 requests"** when request count is zero.
+
+**REQ-HM-25** The counter panel SHALL update in real time by polling
+`kit/net getTotals()` or reacting to a counter-change event no less than
+once per second.
+
+**REQ-HM-26** The counter panel SHALL always be visible (not collapsible in the
+default view) so privacy can be audited at a glance.
+
+**Acceptance criteria**
+
+- AC-HM-25: On a warm cache with no network activity, the panel shows "Since
+  load: 0 requests".
+- AC-HM-26: When a model fetch occurs, the panel updates within 1 s to reflect
+  the new byte count and origin.
+- AC-HM-27: The panel is present in the DOM at all times; it is not hidden by
+  any CSS class or attribute during normal operation.
+
+---
+
+## 8. Error States
+
+**REQ-HM-27** When camera access is denied, the system SHALL display an error
+message in the aria-live region, speak the error via `kit/speak`, and keep
+the Describe button disabled until the page is reloaded.
+
+**REQ-HM-28** When no camera is detected (device has no camera), the system SHALL
+display a distinct message from permission-denied, announce it, and speak it.
+
+**REQ-HM-29** When the basic model fails to load, the system SHALL display an
+error message, announce it via the aria-live region, speak it, and disable
+the Describe button.
+
+**REQ-HM-30** Each error state SHALL produce exactly one aria-live announcement
+and exactly one `kit/speak speak()` call. Retrying a failed state SHALL NOT
+produce a second announcement unless the user explicitly retries.
+
+**Acceptance criteria**
+
+- AC-HM-28: Camera-denied error text is present in the aria-live region and
+  `kit/speak speak()` is called exactly once.
+- AC-HM-29: No-camera error text is distinct from permission-denied text.
+- AC-HM-30: Model-load failure text is present in the aria-live region and
+  `kit/speak speak()` is called exactly once.
+- AC-HM-31: Exactly one announcement is produced per error event regardless of
+  how many times the error handler fires.
+- AC-HM-32: After any error, the Describe button has the `disabled` attribute.
+
+---
+
+## 9. Safety Text
+
+**REQ-HM-31** The safety text **"Not a mobility aid. Do not use it to identify
+medication or cross streets."** SHALL be visible on the page at all times,
+regardless of mode, error state, or model loading state.
+
+**REQ-HM-32** The safety text SHALL NOT be removable, hideable, or overridden by
+any user action or dynamic state change.
+
+**Acceptance criteria**
+
+- AC-HM-33: The safety text is present in the DOM in every application state
+  (loading, ready, error, detail mode).
+- AC-HM-34: No CSS class, attribute, or JavaScript mutation hides or removes the
+  safety text element during test-driven state transitions.
+
+---
+
+## 10. Accessibility Baseline
+
+**REQ-HM-33** All interactive controls SHALL have accessible names either via
+visible label text, `aria-label`, or `aria-labelledby`.
+
+**REQ-HM-34** The colour contrast of all text SHALL meet WCAG 2.1 AA (4.5:1 for
+normal text, 3:1 for large text).
+
+**REQ-HM-35** The page SHALL be operable by keyboard alone: Tab order covers all
+controls, Enter/Space activates buttons and toggles.
+
+**Acceptance criteria**
+
+- AC-HM-35: An axe-core accessibility audit on the loaded page reports zero
+  critical or serious violations.
+- AC-HM-36: All interactive elements have a computed accessible name (verified
+  via accessibility tree snapshot).
+- AC-HM-37: Navigating by Tab alone reaches: Describe button, Speak results
+  toggle, Detail button (when visible), network counter panel.
+
+---
+
+## Correctness Properties (for fast-check)
+
+| # | Property | fast-check strategy |
+|---|---|---|
+| P-HM-1 | Every error state (camera-denied, no-camera, model-failed) produces exactly one aria-live announcement | `fc.constantFrom('camera-denied','no-camera','model-failed')` applied to the error handler |
+| P-HM-2 | Every error state calls `kit/speak speak()` exactly once | same |
+| P-HM-3 | The Describe button is never enabled while `aria-busy="true"` on the same element | arbitrary activation sequence |
+| P-HM-4 | The safety text element is always in the DOM regardless of state transitions | `fc.array(fc.constantFrom('load','describe','error','detail'))` applied as state sequence |
+| P-HM-5 | The network counter's displayed request count equals `getTotals().requestCount` after any sequence of model loads | `fc.nat({max:50})` simulated requests |

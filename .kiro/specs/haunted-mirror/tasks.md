@@ -1,0 +1,140 @@
+# haunted-mirror — Tasks
+
+Each task is sized for one agent run. `→ REQ-HM-N` / `AC-HM-N` reference
+requirements.md. `→ P-HM-N` reference correctness properties. Tests are
+included in the same run as the code. Kit modules are imported from
+`../../kit/`; do not reimplement them.
+
+---
+
+- [ ] 1. **Create `index.html` page skeleton**
+  - Implement the full HTML structure from design.md §4: `<h1>`, safety text,
+    camera explainer, `<video>`, mode badge, Describe button, Detail button
+    (hidden), result region, Speak toggle, counter panel.
+  - Safety text must be static and outside any conditional rendering path.
+  - Add `<script type="module" src="main.js">`.
+  - Test (DOM snapshot): safety text is present; Describe is a `<button>`;
+    result region has `aria-live="assertive"`; mode badge has
+    `aria-live="polite"`.
+  - → REQ-HM-1, REQ-HM-2, REQ-HM-5, REQ-HM-10, REQ-HM-19, REQ-HM-31,
+    REQ-HM-32, AC-HM-5, AC-HM-33, AC-HM-34
+
+- [ ] 2. **Create `ui.js`: DOM helpers and Speak toggle persistence**
+  - Implement `applyUpdate(update)` covering all phases: loading, ready,
+    describing, error.
+  - Implement `bindDescribeButton`, `bindSpeakToggle`, `bindDetailButton`.
+  - Implement `readSpeakToggleState` / `writeSpeakToggleState` using
+    `sessionStorage`.
+  - Test: `applyUpdate({phase:'describing'})` sets `disabled` and
+    `aria-busy="true"` on the Describe button; `applyUpdate({phase:'ready'})`
+    clears both.
+  - Test: `readSpeakToggleState` returns `true` when no key is present.
+  - Test: `writeSpeakToggleState(false)` followed by `readSpeakToggleState`
+    returns `false`.
+  - → REQ-HM-3, REQ-HM-12, REQ-HM-13, REQ-HM-16, AC-HM-10, AC-HM-16
+
+- [ ] 3. **Create `camera.js`: camera init wrapper**
+  - Call `getUserMedia({ video: { facingMode: { ideal: 'environment' } } })`.
+  - On success, pass the stream to `kit/see init()` and assign it to the
+    `<video>` element.
+  - On `NotAllowedError` → reject with `{code:'camera-denied'}`.
+  - On `NotFoundError` → reject with `{code:'no-camera'}`.
+  - Test with a stubbed `getUserMedia`: success path attaches stream to video;
+    `NotAllowedError` rejects with `code:'camera-denied'`; `NotFoundError`
+    rejects with `code:'no-camera'`.
+  - → REQ-HM-6, REQ-HM-7, REQ-HM-8, AC-HM-6, AC-HM-7, AC-HM-8
+
+- [ ] 4. **Create `counter-panel.js`: network counter display**
+  - Poll `kit/net getTotals()` every 1 s via `setInterval`.
+  - Render: when `requestCount === 0`, show "Since load: 0 requests"; when
+    `requestCount > 0`, show count, total bytes, and per-origin breakdown.
+  - Export `start()` and `stop()` (stop clears the interval).
+  - Test: calling `start()` with a stubbed `getTotals()` returning count=0
+    sets the label to "Since load: 0 requests".
+  - Test: after `getTotals()` returns count=2, label no longer shows "0 requests"
+    and origin breakdown reflects `byOrigin`.
+  - → REQ-HM-24, REQ-HM-25, REQ-HM-26, AC-HM-25, AC-HM-26, AC-HM-27
+
+- [ ] 5. **Create `main.js`: entry point, app wiring, keyboard handlers**
+  - Sequence: `kit/net install` → `detect()` → `kit/speak init()` →
+    `counter-panel.start()` → render initial UI.
+  - Camera opened lazily on first Describe activation (call `camera.init()`).
+  - Wire Describe button via `ui.bindDescribeButton`: on activation, run one
+    describe cycle (gate on phase=ready; set describing; await `see:result`;
+    build sentence; `applyUpdate({result})`; speak if enabled).
+  - Wire Speak toggle: on change, update `speakEnabled` state and call
+    `kit/speak` with new enabled value.
+  - Wire Detail button: on click, call `kit/see loadDetail()`; listen to
+    `kit:progress` events; on completion hide button and update mode badge.
+  - Wire keyboard: Enter/Space on Describe button (delegated via `keydown` on
+    the button itself); ensure no double-fire when button is focused and Enter
+    triggers both `click` and `keydown`.
+  - Test: pressing Enter while Describe is focused fires exactly one describe
+    cycle.
+  - Test: pressing Space while Describe is focused fires exactly one describe
+    cycle.
+  - Test: Speak toggle off → `kit/speak speak()` not called after describe.
+  - Property test P-HM-3: Describe button is never enabled while `aria-busy`.
+  - → REQ-HM-3, REQ-HM-4, REQ-HM-5, REQ-HM-9, REQ-HM-11, REQ-HM-12,
+    REQ-HM-13, REQ-HM-14, REQ-HM-15, REQ-HM-21, AC-HM-1, AC-HM-2, AC-HM-3,
+    AC-HM-9, AC-HM-11, AC-HM-12, AC-HM-13
+
+- [ ] 6. **Mode badge and Detail opt-in UI**
+  - `applyUpdate({mode:'basic'})` sets badge text to exactly
+    "Basic mode: names 80 common objects and their side."
+  - `applyUpdate({mode:'detail'})` sets badge to "Detail mode (WebGPU)".
+  - When `gpuReady` is `true`, reveal the Detail button; when `gpuReady` is
+    `false`, the Detail button must not exist in the DOM.
+  - During detail load, show the progress indicator with `detailProgress`% and
+    `detailPhase` text.
+  - After detail load, remove the Detail button from the DOM.
+  - Test: `gpuReady=false` → Detail button absent from DOM.
+  - Test: `gpuReady=true` → Detail button present; click calls
+    `kit/see loadDetail()` once.
+  - Test: `applyUpdate({mode:'detail'})` sets badge text exactly.
+  - Test: after a `kit:progress` event with `{block:'see:detail', loaded:50,
+    total:100}`, progress indicator shows 50%.
+  - → REQ-HM-17, REQ-HM-18, REQ-HM-19, REQ-HM-20, REQ-HM-21, REQ-HM-22,
+    REQ-HM-23, AC-HM-17, AC-HM-18, AC-HM-19, AC-HM-20, AC-HM-21, AC-HM-22,
+    AC-HM-23, AC-HM-24
+
+- [ ] 7. **Error state handling**
+  - In `main.js`, handle `camera.init()` rejection by calling
+    `applyUpdate({error: message, phase:'error'})` and then `kit/speak speak(message)`.
+  - Guard with `if (state.lastError) return` to prevent duplicate announcements.
+  - Map `code:'camera-denied'` and `code:'no-camera'` to distinct messages.
+  - Handle `kit/see` model-load failure (listen for `see:error` event or catch
+    from init) → `'model-failed'` error state.
+  - Test: camera-denied fires `applyUpdate` with error message and sets
+    `aria-live` region content; `speak()` called once.
+  - Test: calling the same error handler a second time does not call `speak()`
+    again.
+  - Test: no-camera message is distinct from camera-denied message.
+  - Property test P-HM-1 & P-HM-2: error handler called N times → exactly one
+    announcement and one `speak()` call.
+  - → REQ-HM-27, REQ-HM-28, REQ-HM-29, REQ-HM-30, AC-HM-28, AC-HM-29,
+    AC-HM-30, AC-HM-31, AC-HM-32
+
+- [ ] 8. **Safety text invariant and static-content test**
+  - Add a test that walks every reachable app state (loading, ready, describing,
+    error, detail-loading, detail-ready) and asserts the safety text element is
+    present and not hidden in the DOM.
+  - Property test P-HM-4: apply arbitrary state sequences; safety text is always
+    in `document.body`.
+  - → REQ-HM-31, REQ-HM-32, AC-HM-33, AC-HM-34, P-HM-4
+
+- [ ] 9. **Accessibility audit and keyboard navigation test**
+  - Run axe-core against the loaded page in each major state; assert zero
+    critical/serious violations.
+  - Write a keyboard navigation test: Tab-sequence covers Describe, Speak
+    toggle, Detail button (when present), counter panel.
+  - Verify all interactive elements have a computed accessible name.
+  - → REQ-HM-33, REQ-HM-34, REQ-HM-35, AC-HM-35, AC-HM-36, AC-HM-37
+
+- [ ] 10. **Privacy and network counter integration test**
+  - Warm the model cache (or use a service worker stub), then reload the page.
+  - Assert `kit/net getTotals().requestCount` is 0.
+  - Assert the counter panel displays "Since load: 0 requests".
+  - Property test P-HM-5: after N simulated model fetches, panel count equals
+    `getTotals().requestCount`.
+  - → REQ-HM-8, REQ-HM-26, AC-HM-25, P-HM-5
