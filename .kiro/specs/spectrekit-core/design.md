@@ -1,0 +1,378 @@
+# spectrekit-core — Design
+
+Plain ES modules, no bundler, no framework. Every block is an async module
+with `init()` / `start()` / `stop()` and communicates via dispatched events
+or returned values. No shared mutable state crosses block boundaries.
+
+---
+
+## 1. Module Map
+
+```
+kit/
+├── detect/
+│   └── index.js          # capability detection (REQ-1 – REQ-3)
+├── see/
+│   ├── index.js          # camera + orchestration (REQ-4 – REQ-12)
+│   ├── basic.js          # COCO-SSD / EfficientDet-Lite0 runner
+│   ├── detail.js         # Florence-2 runner
+│   ├── side.js           # side mapping + front-camera mirror (REQ-6 – REQ-7)
+│   └── sentence.js       # sentence builder (REQ-13 – REQ-15)
+├── hear/
+│   └── index.js          # microphone + transcription (REQ-16 – REQ-19)
+├── speak/
+│   └── index.js          # speech synthesis + Kokoro fallback (REQ-20 – REQ-24)
+└── net/
+    ├── index.js          # fetch wrapper + counter (REQ-25 – REQ-28)
+    └── allowlist.js      # permitted origins (REQ-27)
+```
+
+Service worker lives at the repo root (`sw.js`), not inside `kit/`; it is
+app-shell code, not a kit block.
+
+---
+
+## 2. Data Shapes
+
+### 2.1 Detection (emitted by `kit/see/`)
+
+```js
+/**
+ * @typedef {Object} Detection
+ * @property {string}  label        - COCO class name or Florence sentence word
+ * @property {number}  score        - confidence in [0, 1]
+ * @property {Box}     box          - bounding box as frame fractions
+ * @property {'left'|'center'|'right'} side - from user's point of view
+ * @property {'basic'|'detail'}     mode
+ * @property {string}  [description] - full sentence from Florence-2 (detail only)
+ */
+
+/**
+ * @typedef {Object} Box
+ * @property {number} x  - left edge as fraction of frame width
+ * @property {number} y  - top edge as fraction of frame height
+ * @property {number} w  - width as fraction of frame width
+ * @property {number} h  - height as fraction of frame height
+ */
+```
+
+### 2.2 See result event
+
+```js
+// window or EventTarget
+new CustomEvent('see:result', {
+  detail: {
+    detections: Detection[],  // sorted by proximity then score
+    mode: 'basic' | 'detail',
+    frameTimestamp: DOMHighResTimeStamp,
+  }
+})
+```
+
+### 2.3 Progress event
+
+```js
+new CustomEvent('kit:progress', {
+  detail: {
+    block: 'see:basic' | 'see:detail' | 'hear' | 'speak:kokoro',
+    phase: 'download' | 'wasm-init' | 'model-init',
+    loaded: number,   // bytes
+    total:  number,   // bytes; 0 if unknown
+  }
+})
+```
+
+### 2.4 Hear segment event
+
+```js
+new CustomEvent('hear:segment', {
+  detail: {
+    text:    string,
+    startMs: number,
+    endMs:   number,
+  }
+})
+```
+
+### 2.5 Net record (internal)
+
+```js
+/**
+ * @typedef {Object} NetRecord
+ * @property {string} url
+ * @property {string} origin
+ * @property {number} bytes
+ * @property {number} timestamp  - Date.now()
+ * @property {boolean} allowed   - true when origin is on allow-list
+ */
+```
+
+### 2.6 Net totals (public)
+
+```js
+/**
+ * @typedef {Object} NetTotals
+ * @property {number}                requestCount
+ * @property {number}                totalBytes
+ * @property {Record<string,number>} byOrigin
+ * @property {number}                violations  - requests to non-allowed origins
+ */
+```
+
+---
+
+## 3. Module Interfaces
+
+### 3.1 `kit/detect/index.js`
+
+```js
+/**
+ * Run all capability checks.
+ * Safe to call multiple times; result is memoised.
+ * @returns {Promise<Capabilities>}
+ */
+export async function detect() {}
+
+/**
+ * @typedef {Object} Capabilities
+ * @property {boolean} gpuReady              - WebGPU + shader-f16 available
+ * @property {boolean} localVoicesAvailable  - ≥1 speechSynthesis localService voice
+ * @property {'user'|'environment'|null} facingMode - null before camera grant
+ */
+```
+
+### 3.2 `kit/see/index.js`
+
+```js
+/**
+ * @param {SeeConfig} config
+ * @returns {Promise<void>}
+ */
+export async function init(config) {}
+
+/** Start the inference loop. Dispatches 'see:result' on window. */
+export function start() {}
+
+/** Stop the inference loop and release camera. */
+export function stop() {}
+
+/**
+ * Load detail model in background.
+ * No-op if gpuReady is false. Dispatches 'kit:progress' events.
+ * @returns {Promise<void>}
+ */
+export async function loadDetail() {}
+
+/**
+ * @typedef {Object} SeeConfig
+ * @property {Capabilities}  capabilities
+ * @property {string}        wasmPaths      - base URL for ONNX WASM files
+ * @property {string}        basicModelUrl
+ * @property {string}        detailModelUrl
+ * @property {MediaStream}   [stream]       - optional pre-opened stream
+ */
+```
+
+### 3.3 `kit/see/side.js`
+
+```js
+/**
+ * Map a normalised box-centre-x to a side string.
+ * @param {number} cx          - box centre x as fraction of frame width [0,1]
+ * @param {boolean} isFrontCamera
+ * @returns {'left'|'center'|'right'}
+ */
+export function toSide(cx, isFrontCamera) {}
+```
+
+Thresholds: `< 0.4` → `'left'`; `0.4–0.6` → `'center'`; `> 0.6` → `'right'`.  
+When `isFrontCamera` is `true`, swap `'left'` and `'right'`.
+
+### 3.4 `kit/see/sentence.js`
+
+```js
+/**
+ * Build a short English sentence from a detection array.
+ * Pure, synchronous, deterministic.
+ * @param {Detection[]} detections
+ * @returns {string}
+ */
+export function buildSentence(detections) {}
+```
+
+Ordering rule: sort by `box.y + box.h` descending (closest to bottom of frame
+first), break ties by `score` descending. Take at most 2.
+
+Output forms:
+- 0 objects → `''`
+- 1 object  → `'A <label>. To your <side>.'`
+- 2 objects → `'A <label> to your <side> and a <label> to your <side>.'`
+
+### 3.5 `kit/hear/index.js`
+
+```js
+/**
+ * @param {HearConfig} config
+ * @returns {Promise<void>}
+ */
+export async function init(config) {}
+
+/** Start recording. Dispatches 'hear:segment' on window. */
+export async function start() {}
+
+/** Stop recording and release microphone. */
+export async function stop() {}
+
+/** Name of the loaded model: 'moonshine-tiny-int8' or 'whisper-tiny.en' */
+export function modelName() {}
+
+/**
+ * @typedef {Object} HearConfig
+ * @property {string} moonshineModelUrl
+ * @property {string} whisperModelUrl
+ * @property {string} wasmPaths
+ */
+```
+
+### 3.6 `kit/speak/index.js`
+
+```js
+/**
+ * @param {SpeakConfig} config
+ * @returns {Promise<void>}
+ */
+export async function init(config) {}
+
+/**
+ * Enqueue text. No-op when 'Speak results' toggle is false.
+ * @param {string} text
+ * @param {SpeakOptions} [options]
+ */
+export function speak(text, options) {}
+
+/** Cancel current utterance and clear queue. */
+export function cancel() {}
+
+/** @returns {boolean} */
+export function isSpeaking() {}
+
+/**
+ * @typedef {Object} SpeakConfig
+ * @property {boolean} localVoicesAvailable
+ * @property {string}  kokoroModelUrl
+ * @property {boolean} enabled              - mirrors the 'Speak results' toggle
+ */
+
+/**
+ * @typedef {Object} SpeakOptions
+ * @property {number} [rate]
+ * @property {number} [pitch]
+ * @property {number} [volume]
+ */
+```
+
+### 3.7 `kit/net/index.js`
+
+```js
+/**
+ * Install the fetch wrapper. Idempotent; safe to call once at app start.
+ * @param {NetConfig} [config]
+ */
+export function install(config) {}
+
+/** @returns {NetTotals} */
+export function getTotals() {}
+
+/** Reset all counters to zero (useful for tests). */
+export function reset() {}
+
+/**
+ * @typedef {Object} NetConfig
+ * @property {string[]} [extraAllowedOrigins] - merged with allowlist.js
+ */
+```
+
+### 3.8 `kit/net/allowlist.js`
+
+```js
+/** Permitted origins for outgoing requests. */
+export const ALLOWED_ORIGINS = [
+  'https://huggingface.co',
+  'https://cdn-lfs.huggingface.co',
+  // app own origin resolved at runtime via location.origin
+];
+```
+
+---
+
+## 4. Error Handling
+
+| Failure | Behaviour |
+|---|---|
+| WebGPU absent or shader-f16 missing | `gpuReady = false`; detail mode silently unavailable |
+| Florence-2 load throws | stays in basic mode; logs error to console |
+| Moonshine load throws | falls back to Whisper; logs reason to console |
+| No local speech voice | switches to Kokoro; no error thrown |
+| Kokoro load throws | `speak()` becomes a no-op; logs error to console |
+| Camera permission denied | `see.init()` rejects; caller shows a user-visible message |
+| Microphone permission denied | `hear.init()` rejects; caller shows a user-visible message |
+| Request to non-allowed origin | recorded in `violations`; logged to console; not blocked (observability only) |
+| Service worker install fails | page works online without offline caching; console warning |
+
+No block throws uncaught errors into `window.onerror`. All async init paths
+resolve/reject cleanly. Fallback paths are silent in the UI; details go to
+the console only.
+
+---
+
+## 5. Loading Order
+
+```
+1. kit/net install (synchronous, before any fetch)
+2. detect() — parallel:
+   a. navigator.gpu probe
+   b. speechSynthesis.getVoices() (after voiceschanged)
+3. kit/see/basic.js init  ← ONNX WASM + basic model  (emits kit:progress)
+4. kit/hear/index.js init ← Moonshine (or Whisper)   (emits kit:progress)
+5. kit/speak/index.js init ← local voice or Kokoro   (emits kit:progress)
+6. First see:result fires → buildSentence → speak
+7. kit/see/detail.js init [ONLY if gpuReady && user opted in] (background)
+```
+
+Steps 3–5 start in parallel. Step 6 fires as soon as step 3 and 5 are
+ready. Step 7 never blocks step 6.
+
+---
+
+## 6. Correctness Properties (for property-based tests with fast-check)
+
+The following properties hold for all valid inputs and are suitable for
+`fast-check` arbitraries. Each maps to acceptance criteria in requirements.md.
+
+| # | Property | fast-check strategy |
+|---|---|---|
+| P-1 | `buildSentence(dets)` contains at most 2 object references for any input array | `fc.array(detectionArb)` |
+| P-2 | `buildSentence([])` is always `''` | constant |
+| P-3 | `buildSentence` output length ≤ 120 characters for any ≤10 detections | `fc.array(detectionArb, {maxLength:10})` |
+| P-4 | `toSide(cx, false)` for cx in [0, 0.4) is always `'left'` | `fc.float({min:0, max:0.3999})` |
+| P-5 | `toSide(cx, false)` for cx in (0.6, 1] is always `'right'` | `fc.float({min:0.6001, max:1})` |
+| P-6 | `toSide(cx, true)` mirrors `toSide(cx, false)`: left↔right, center unchanged | `fc.float({min:0, max:1})` |
+| P-7 | `getTotals().totalBytes` equals `sum(records[*].bytes)` at all times | `fc.array(fc.nat())` applied as simulated requests |
+| P-8 | `getTotals().requestCount` equals `records.length` | same |
+| P-9 | queue depth never exceeds 2 pending utterances after any sequence of `speak()` calls | `fc.array(fc.string(), {maxLength:20})` |
+| P-10 | after `cancel()`, `isSpeaking()` is `false` and queue length is 0, regardless of prior state | arbitrary prior call sequence |
+| P-11 | a `Detection` with `score` outside [0, 1] is rejected or clamped before emission | `fc.float({min:-1, max:2})` |
+
+---
+
+## 7. Privacy Invariants
+
+These are enforced by design, not by tests alone.
+
+- Video frames are `ImageData` objects local to the inference call; they are
+  never assigned to module-level variables or passed outside `kit/see/`.
+- Audio buffers are released after each inference call in `kit/hear/`.
+- `kit/net/` wraps `fetch` but does not log request bodies or response bodies.
+- No `localStorage`, `IndexedDB`, or `sessionStorage` usage in any kit block.
+- All model storage is `CacheStorage` keyed by URL; no personal data is
+  co-located.

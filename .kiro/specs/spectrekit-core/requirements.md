@@ -1,0 +1,176 @@
+# spectrekit-core — Requirements
+
+EARS notation is used throughout.  
+Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
+
+---
+
+## 1. Capability Detection (`kit/detect/`)
+
+**REQ-1** While the page is loading, the system SHALL detect WebGPU availability by testing `navigator.gpu` and `adapter.features.has('shader-f16')`, then expose the result as a boolean `gpuReady`.
+
+**REQ-2** While the page is loading, the system SHALL enumerate speech synthesis voices after the `voiceschanged` event and expose `localVoicesAvailable` as true when at least one voice has `localService: true`.
+
+**REQ-3** While the user grants camera permission, the system SHALL report the resolved `facingMode` ('user' or 'environment') so downstream modules can apply the correct side mapping.
+
+**Acceptance criteria**
+
+- AC-1: When `navigator.gpu` is absent or `shader-f16` is not in the adapter feature set, `gpuReady` is `false`.
+- AC-2: When `navigator.gpu` is present and `shader-f16` is present, `gpuReady` is `true`.
+- AC-3: When `getVoices()` returns no entry with `localService: true`, `localVoicesAvailable` is `false`.
+- AC-4: When at least one voice has `localService: true`, `localVoicesAvailable` is `true`.
+- AC-5: The resolved `facingMode` matches the constraint accepted by `getUserMedia`.
+
+---
+
+## 2. See — Basic Mode (`kit/see/`)
+
+**REQ-4** When the see block is initialised, the system SHALL load COCO-SSD lite or EfficientDet-Lite0 via ONNX Runtime WASM using self-hosted `wasmPaths`; this model SHALL be the first model loaded.
+
+**REQ-5** While basic mode is running, the system SHALL run inference on each video frame and emit a result event containing an array of detections, where each detection has `label`, `score`, `box` (`{x,y,w,h}` as fractions of frame dimensions), and `side` (`'left'|'center'|'right'`).
+
+**REQ-6** When deriving `side`, the system SHALL apply the threshold rule: box-centre-x < 0.4 → `'left'`; 0.4–0.6 → `'center'`; > 0.6 → `'right'`.
+
+**REQ-7** When `facingMode` is `'user'`, the system SHALL swap `'left'` and `'right'` in the output so directions are from the user's point of view.
+
+**REQ-8** The system SHALL never store or transmit video frames; inference results SHALL be discarded after the result event is dispatched.
+
+**Acceptance criteria**
+
+- AC-6: A result event is emitted for each processed frame and contains at least `label`, `score`, `box`, and `side`.
+- AC-7: When box-centre-x is 0.2, `side` is `'left'` for environment camera and `'right'` for user (front) camera.
+- AC-8: When box-centre-x is 0.5, `side` is `'center'` for both facing modes.
+- AC-9: When box-centre-x is 0.8, `side` is `'right'` for environment camera and `'left'` for user camera.
+- AC-10: `score` is in the range [0, 1].
+- AC-11: No network request is made after WASM and model files are cached (net counter stays at zero).
+
+---
+
+## 3. See — Detail Mode (`kit/see/`)
+
+**REQ-9** When `gpuReady` is `true`, the system SHALL offer a 'Detail (184 MB)' opt-in that loads Florence-2-base-ft q4f16 via transformers.js v4 on WebGPU in the background.
+
+**REQ-10** When detail mode is active and a frame is processed, the system SHALL emit a result event whose detections include a `description` string (a full sentence from Florence-2) in addition to the basic fields.
+
+**REQ-11** When `gpuReady` is `false`, the system SHALL remain in basic mode silently without emitting an error.
+
+**REQ-12** While the detail model is loading, the system SHALL emit `progress` events with `{phase: string, loaded: number, total: number}` so the UI can show a progress indicator.
+
+**Acceptance criteria**
+
+- AC-12: When `gpuReady` is `false`, detail mode is never activated and no Florence-2 load is attempted.
+- AC-13: When detail mode is active, result events include a non-empty `description` field.
+- AC-14: `progress` events are emitted at least once per 10 MB of model data downloaded.
+- AC-15: The detail model loads silently in the background and does not block the first basic-mode result.
+
+---
+
+## 4. Sentence Builder (`kit/see/sentence.js`)
+
+**REQ-13** When a detection array is provided, the system SHALL produce a single English sentence of at most two objects, ordering by proximity (smallest box-centre distance from bottom of frame, i.e. largest y+h value) then by score descending as a tie-breaker.
+
+**REQ-14** When producing a sentence, the system SHALL use the form `'A <label>. To your <side>.'` for one object, or `'A <label> to your <side> and a <label> to your <side>.'` for two.
+
+**REQ-15** When the detection array is empty, the system SHALL return the empty string `''`.
+
+**Acceptance criteria**
+
+- AC-16: Given three detections, the sentence contains exactly two object references.
+- AC-17: Given one detection, the sentence matches the form `'A <label>. To your <side>.'`.
+- AC-18: Given zero detections, the sentence is `''`.
+- AC-19: The function is pure and synchronous (no I/O, no state).
+- AC-20: The sentence never exceeds 120 characters.
+
+---
+
+## 5. Hear (`kit/hear/`)
+
+**REQ-16** When the hear block is initialised, the system SHALL attempt to load Moonshine tiny int8; if that fails, it SHALL fall back to Whisper tiny.en and log the failure reason to the console only.
+
+**REQ-17** While recording is active, the system SHALL transcribe audio on-device and emit segment events with `{text: string, startMs: number, endMs: number}`.
+
+**REQ-18** The system SHALL record the name of the loaded transcription model in module state and expose it via a `modelName` getter.
+
+**REQ-19** The system SHALL never send audio data to a remote endpoint under any circumstances.
+
+**Acceptance criteria**
+
+- AC-21: When Moonshine loads successfully, `modelName` is `'moonshine-tiny-int8'`.
+- AC-22: When Moonshine fails to load, `modelName` is `'whisper-tiny.en'` and the failure is logged to the console.
+- AC-23: Each segment event carries `text`, `startMs`, and `endMs`.
+- AC-24: `startMs < endMs` for every segment.
+- AC-25: No outgoing network request is made after model files are cached.
+
+---
+
+## 6. Speak (`kit/speak/`)
+
+**REQ-20** When `speak(text)` is called and a local voice is available, the system SHALL use `speechSynthesis` restricted to voices where `localService: true`.
+
+**REQ-21** When no local voice is available, the system SHALL use the Kokoro-82M model for synthesis via AudioContext; it SHALL NOT call any remote TTS API.
+
+**REQ-22** The system SHALL maintain an utterance queue with a maximum depth of 2; when the queue is full, the oldest pending utterance SHALL be cancelled before the new one is enqueued.
+
+**REQ-23** When the 'Speak results' toggle is `false`, the system SHALL produce no audio output even when `speak()` is called.
+
+**REQ-24** When `cancel()` is called, the system SHALL stop the current utterance and clear the queue immediately.
+
+**Acceptance criteria**
+
+- AC-26: When `localVoicesAvailable` is `true`, the voice used has `localService: true`.
+- AC-27: When `localVoicesAvailable` is `false`, Kokoro is used and no network request is made after model load.
+- AC-28: When three `speak()` calls are made in rapid succession, only two utterances are queued.
+- AC-29: When the toggle is `false`, `isSpeaking()` returns `false` immediately after `speak()`.
+- AC-30: After `cancel()`, `isSpeaking()` returns `false` and the queue length is 0.
+
+---
+
+## 7. Network Counter (`kit/net/`)
+
+**REQ-25** The system SHALL wrap the global `fetch` function to intercept every outgoing request, recording `origin`, `url`, `bytes` (response `Content-Length` or measured body size), and `timestamp`.
+
+**REQ-26** The system SHALL expose `getTotals()` returning `{requestCount: number, totalBytes: number, byOrigin: Record<string, number>}`.
+
+**REQ-27** The system SHALL declare a static allow-list of permitted origins (Hugging Face model CDN and the app's own origin); the counter SHALL flag any request not on the allow-list.
+
+**REQ-28** When the network counter is queried after models are cached and the app is running offline, `requestCount` SHALL be 0.
+
+**Acceptance criteria**
+
+- AC-31: `getTotals().totalBytes` equals the sum of all recorded per-request bytes.
+- AC-32: `getTotals().requestCount` equals the number of recorded requests.
+- AC-33: `byOrigin['huggingface.co']` reflects only requests to that origin.
+- AC-34: A request to an origin not on the allow-list sets a `violations` counter ≥ 1.
+- AC-35: After model cache is warm and the app is loaded offline, `getTotals().requestCount` is 0.
+
+---
+
+## 8. Offline (`kit/net/`, service worker)
+
+**REQ-29** When the service worker is installed, it SHALL precache the app shell (HTML, CSS, entry JS, self-hosted WASM files).
+
+**REQ-30** When a model is downloaded for the first time, it SHALL be stored in the browser Cache API under a versioned cache name.
+
+**REQ-31** When the app loads with no network connection and all models are cached, all features SHALL be available without any network request.
+
+**Acceptance criteria**
+
+- AC-36: After first load and model download, disabling the network and reloading the page results in a fully functional app.
+- AC-37: The service worker responds to `fetch` events for the app shell from the cache without hitting the network.
+- AC-38: Cached model files are served from CacheStorage, not re-downloaded (net counter stays at 0 after warm cache).
+
+---
+
+## 9. Loading Order and Progress
+
+**REQ-32** On a fresh profile at a 10 Mbit/s connection, the system SHALL deliver the first spoken sentence within 60 seconds of page load.
+
+**REQ-33** The loading sequence SHALL be: (1) app shell, (2) ONNX WASM, (3) basic model, (4) first inference; detail model loads after (4) only when opted in.
+
+**REQ-34** The system SHALL emit `kit:progress` events on `window` with `{block: string, phase: string, loaded: number, total: number}` throughout model loading so the UI can display progress without polling.
+
+**Acceptance criteria**
+
+- AC-39: The first basic-mode result event fires before any detail-model loading begins.
+- AC-40: At least one `kit:progress` event is emitted per block during its load phase.
+- AC-41: On a throttled connection (10 Mbit/s, 20 ms RTT), time-to-first-sentence is ≤ 60 s (measured in a headless browser test).

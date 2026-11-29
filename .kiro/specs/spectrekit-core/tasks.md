@@ -1,0 +1,82 @@
+# spectrekit-core — Tasks
+
+Each task is sized for one agent run. `→ REQ-N` / `AC-N` reference
+requirements.md. Tests are included in the same run as the code.
+
+---
+
+- [ ] 1. **Create `kit/net/` block: fetch wrapper, counter, allow-list**
+  - Implement `install()`, `getTotals()`, `reset()` per design §3.7.
+  - Export `ALLOWED_ORIGINS` from `allowlist.js`.
+  - Include a test that wraps a stub fetch and asserts totals match recorded requests (`AC-31`, `AC-32`).
+  - Include a test that a request to a non-allowed origin increments `violations` (`AC-34`).
+  - → REQ-25, REQ-26, REQ-27
+
+- [ ] 2. **Create `kit/detect/` block**
+  - Implement `detect()` returning `{gpuReady, localVoicesAvailable, facingMode}`.
+  - Include a test with a stubbed `navigator.gpu` and `speechSynthesis.getVoices()` covering all four combinations of `gpuReady` × `localVoicesAvailable` (`AC-1`–`AC-4`).
+  - Include a test that `facingMode` is derived from the `getUserMedia` result (`AC-5`).
+  - → REQ-1, REQ-2, REQ-3
+
+- [ ] 3. **Create `kit/see/side.js`**
+  - Implement `toSide(cx, isFrontCamera)` with thresholds 0.4 / 0.6.
+  - Property tests P-4, P-5, P-6 with fast-check.
+  - Include exact-boundary tests at cx = 0.4 and cx = 0.6 (`AC-7`–`AC-9`).
+  - → REQ-6, REQ-7
+
+- [ ] 4. **Create `kit/see/sentence.js`**
+  - Implement `buildSentence(detections)`, pure and synchronous.
+  - Property tests P-1, P-2, P-3 with fast-check.
+  - Unit tests for 0, 1, 2, 3+ detections (`AC-16`–`AC-18`, `AC-20`).
+  - → REQ-13, REQ-14, REQ-15
+
+- [ ] 5. **Create `kit/see/basic.js`**
+  - Load COCO-SSD lite or EfficientDet-Lite0 via ONNX Runtime WASM, `wasmPaths` self-hosted.
+  - Emit `kit:progress` events during load.
+  - Test with a stub model that returns fixed boxes; assert result shape and score range (`AC-6`, `AC-10`).
+  - → REQ-4, REQ-12 (basic portion)
+
+- [ ] 6. **Create `kit/see/index.js` orchestration**
+  - Wire camera, basic runner, side mapping, event dispatch, and frame lifecycle.
+  - Test that a result event is emitted for each processed frame with `side` applied from `facingMode` (`AC-6`–`AC-9`).
+  - Test that frames are discarded after the event fires (no module-level reference to a frame object) (`REQ-8`).
+  - → REQ-5, REQ-6, REQ-7, REQ-8
+
+- [ ] 7. **Create `kit/see/detail.js`**
+  - Load Florence-2-base-ft q4f16 via transformers.js v4 on WebGPU, guarded by `gpuReady`.
+  - Emit `kit:progress` events with `{phase, loaded, total}`.
+  - Test that no load is attempted when `gpuReady` is `false` (`AC-12`).
+  - Test that detail results include `description` (`AC-13`).
+  - → REQ-9, REQ-10, REQ-11, REQ-12
+
+- [ ] 8. **Wire detail mode into `kit/see/index.js`**
+  - Add `loadDetail()` background path; assert it does not block the first basic result (`AC-15`).
+  - Assert silent fallback to basic mode when WebGPU is unavailable (`AC-12`).
+  - → REQ-9, REQ-11
+
+- [ ] 9. **Create `kit/hear/` block**
+  - Moonshine tiny int8 primary, Whisper tiny.en fallback, segment events with timestamps.
+  - Test `modelName()` in both paths (`AC-21`, `AC-22`).
+  - Test segment shape and `startMs < endMs` (`AC-23`, `AC-24`).
+  - Test that no network request occurs after models are cached (`AC-25`).
+  - → REQ-16, REQ-17, REQ-18, REQ-19
+
+- [ ] 10. **Create `kit/speak/` block**
+  - Local-voice path via `speechSynthesis` (localService only), Kokoro-82M fallback, queue/cancel, `enabled` toggle.
+  - Test voice selection with a stubbed `getVoices()` (`AC-26`).
+  - Property tests P-9 and P-10 for queue depth and cancel.
+  - Test that `enabled=false` silences output (`AC-29`).
+  - → REQ-20, REQ-21, REQ-22, REQ-23, REQ-24
+
+- [ ] 11. **Create service worker and CacheStorage layer**
+  - Precache app shell; versioned cache names for model files; `wasmPaths` self-hosted.
+  - Test that a reload with the network disabled serves from cache (`AC-36`, `AC-37`, `AC-38`).
+  - Test that the net counter shows 0 after warm cache (`AC-35`).
+  - → REQ-29, REQ-30, REQ-31
+
+- [ ] 12. **Implement loading order and progress orchestration**
+  - Sequence: net install → detect → basic/hear/speak in parallel → first sentence; detail opt-in last.
+  - Test that the first basic result fires before any detail load begins (`AC-39`).
+  - Test that `kit:progress` is emitted per block (`AC-40`).
+  - Headless test with network throttling to 10 Mbit/s: time-to-first-sentence ≤ 60 s (`AC-41`).
+  - → REQ-32, REQ-33, REQ-34
