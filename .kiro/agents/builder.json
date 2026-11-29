@@ -1,0 +1,55 @@
+{
+  "name": "builder",
+  "description": "Implements exactly one task from a spec per run. Follow all steering docs in .kiro/steering/. Read the spec, pick the first unchecked task, implement it, then tick it only after the output file exists on disk. Never edit docs/kiro-build-log.md. Do not introduce CDN URLs, secrets, or third-party dependencies. Stop after one task is complete.",
+  "tools": ["read", "write"],
+  "hooks": [
+    {
+      "name": "net-guard",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "sh scripts/hooks/net-guard.sh"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "secret-guard",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "sh scripts/hooks/secret-guard.sh"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "tests-after-write",
+      "trigger": "postToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "sh scripts/hooks/tests-after-write.sh"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "docs-on-stop",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "sh scripts/hooks/docs-on-stop.sh"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "model-size-check",
+      "trigger": "userPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "sh scripts/hooks/model-size-check.sh"
+      },
+      "timeout": 15
+    }
+  ]
+}
