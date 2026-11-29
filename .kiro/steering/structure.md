@@ -1,0 +1,34 @@
+---
+inclusion: always
+---
+
+# Structure
+
+Plain ES modules, no bundler. One folder per building block, one per app.
+
+```
+spectrekit/
+├── kit/
+│   ├── see/        # camera + detection: basic (COCO-SSD/EfficientDet WASM)
+│   │               # and detail (Florence-2, WebGPU) modes, side mapping
+│   ├── hear/       # microphone + transcription: Moonshine tiny, Whisper fallback
+│   ├── speak/      # speechSynthesis localService, Kokoro-82M fallback
+│   └── net/        # network counter: every request, origin, bytes
+├── apps/
+│   ├── haunted-mirror/   # live camera description app
+│   └── grandmas-tapes/   # record, transcribe, chaptered audiobook
+├── tests/          # browser tests, run headless where possible
+├── docs/           # usage, model credits, offline verification guide
+├── .kiro/steering/ # these files
+├── README.md
+└── LICENSE         # MIT
+```
+
+## Rules
+
+- kit/ blocks are app-agnostic: no app-specific imports inside kit/.
+- Apps compose blocks; apps never talk to models directly.
+- Shared UI primitives belong in the app or a small shared module, not kit/.
+- Every block exposes a minimal async init + start/stop API.
+- wasmPaths and model URLs live in kit/net/ or a shared config, not inline
+  in app code.
