@@ -23,8 +23,7 @@ if [ -z "$body" ]; then
     echo "[secret-guard] WARNING: could not locate write content in hook event" >&2
     exit 0
 fi
-body=$(printf '%s' "$body" | sed -e 's#\\/#/#g' -e 's/\\"/"/g' -e 's/\\n/
-/g' -e 's/\\\\/\\/g')
+body=$(printf '%s' "$body" | sed -e 's#\\/#/#g' -e 's/\\"/"/g' -e 's/\\n/ /g' -e 's/\\\\/\\/g')
 
 # --- extract paths ---------------------------------------------------------
 paths=$(printf '%s' "$raw" | grep -oE '"path"[[:space:]]*:[[:space:]]*"[^"]*"' \
