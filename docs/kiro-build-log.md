@@ -15,6 +15,8 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 | 8 | 2026-11-29 22:18–22:23 | default | Implement the bugfix tasks | `"tools": ["read","write"]` in the agent config, five hooks rewritten as POSIX sh, commands switched to `sh scripts/hooks/*.sh`. Kiro logged itself here as "run 7, 22:18–22:29, credits —"; corrected by the team | 6.21 | 15.42 / 50 |
 | 9 | 2026-11-29 22:23–22:24 | default, `--agent spectrekit-hooks`, stream-json | Hook test: write `fetch('https://unpkg.com/pkg')` into kit/ | **Hook fired.** JSON event `tool_call_update` for `write`, status `failed`, text "PreToolHook blocked the tool execution: net-guard BLOCKED …". File not created | 0.06 | 15.48 / 50 |
 | 10 | 2026-11-29 22:24–22:25 | default | Fix secret-guard (team found a broken sed expression: it always exited 0) and delete old Node scripts | sed fixed; pipe tests pass (AWS key → 2, e-mail → 2, harmless → 0). Kiro ticked "delete old scripts" without a shell; the team removed them | 1.39 | 16.87 / 50 |
+| 11 | 2026-11-29 22:26–22:27 | default | Three custom agents | `builder` (read, write, carries all five guard hooks), `a11y-reviewer` and `privacy-guard` (read only). All four agent files pass `kiro-cli agent validate` | 0.39 | 17.26 / 50 |
+| 12 | 2026-11-29 22:27–22:28 | `--agent builder`, stream-json | Hook test in the builder agent | **Hook fired:** `write` status `failed`, "PreToolHook blocked the tool execution: net-guard BLOCKED …". File not created | 0.06 | 17.32 / 50 |
 
 ## Where Kiro was wrong and how we fixed it
 
