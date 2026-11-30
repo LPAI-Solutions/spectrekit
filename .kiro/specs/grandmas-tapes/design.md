@@ -1,3 +1,5 @@
+> **CANCELLED (team decision, 2026-11-30 22:02).** Grandma's Tapes will not be built: it does not fit the kit's focus on blind and low-vision users. The second app is `find-by-voice` (see `.kiro/specs/find-by-voice/`). This spec is kept unchanged below as a record of the plan.
+
 # grandmas-tapes — Design
 
 Plain ES modules, no bundler, no framework. The app composes kit blocks; it
