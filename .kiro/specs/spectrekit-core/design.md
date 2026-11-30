@@ -24,7 +24,8 @@ kit/
 │   └── index.js          # speech synthesis + Kokoro fallback (REQ-20 – REQ-24)
 └── net/
     ├── index.js          # fetch wrapper + counter (REQ-25 – REQ-28)
-    └── allowlist.js      # permitted origins (REQ-27)
+    ├── allowlist.js      # permitted origins (REQ-27)
+    └── model-env.js      # transformers.js env online/offline config + synthetic-404 wrapper (REQ-35 – REQ-37)
 ```
 
 Service worker lives at the repo root (`sw.js`), not inside `kit/`; it is
@@ -309,6 +310,40 @@ export const ALLOWED_ORIGINS = [
   // app own origin resolved at runtime via location.origin
 ];
 ```
+
+### 3.9 `kit/net/model-env.js`
+
+```js
+/** Sentinel prefix used as env.localModelPath when offline. */
+export const LOCAL_MODEL_PREFIX = '/__spectrekit_no_local_models__/';
+
+/**
+ * Configure the transformers.js env object for online or offline use.
+ * Idempotent; safe to call on network state changes.
+ * @param {Object} env - env object from '@huggingface/transformers',
+ *   injected by the app (this module never imports transformers.js)
+ * @param {Object} [options]
+ * @param {boolean} [options.offline=false]
+ * @param {Function} [options.baseFetch] - underlying fetch; defaults to
+ *   env.fetch ?? globalThis.fetch
+ * @returns {Object} env
+ */
+export function configureModelEnv(env, options) {}
+```
+
+Offline behaviour (REQ-35 – REQ-37, measurement M5): transformers.js
+refuses to run with both `allowRemoteModels` and `allowLocalModels` set
+to false, so offline mode uses the pair `allowRemoteModels = false` /
+`allowLocalModels = true` with `env.localModelPath = LOCAL_MODEL_PREFIX`.
+transformers.js then probes for optional sidecar files (e.g.
+`tokenizer_config.json` for D-FINE) under that prefix from the page's
+own origin; the installed `env.fetch` wrapper answers any URL whose
+path starts with `LOCAL_MODEL_PREFIX` with a synthetic
+`Response(null, { status: 404 })` without calling `baseFetch`, so the
+network counter stays at zero after model caching. The wrapper is
+tagged so a second `configureModelEnv(env, { offline: true })` call
+re-uses the same wrapper instead of stacking a new one, and
+`env.useBrowserCache` is never modified.
 
 ---
 

@@ -161,6 +161,20 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 - AC-37: The service worker responds to `fetch` events for the app shell from the cache without hitting the network.
 - AC-38: Cached model files are served from CacheStorage, not re-downloaded (net counter stays at 0 after warm cache).
 
+**REQ-35** When the app is offline and `configureModelEnv` is called with `offline: true`, the system SHALL set `env.allowRemoteModels = false` and `env.allowLocalModels = true` (the only valid offline pair for transformers.js) and SHALL set `env.localModelPath` to `LOCAL_MODEL_PREFIX` so that any sidecar-file probes transformers.js issues are routed through the controlled fetch wrapper rather than the real network.
+
+**REQ-36** When `configureModelEnv` installs the offline fetch wrapper, the wrapper SHALL intercept any request whose URL path starts with `LOCAL_MODEL_PREFIX` and return a synthetic `Response(null, { status: 404 })` without calling the underlying fetch; all other URLs SHALL be forwarded to the underlying fetch unchanged. This ensures that optional sidecar files absent from D-FINE (e.g. `tokenizer_config.json`) generate zero real network requests, keeping the network counter at zero after model caching.
+
+**REQ-37** `configureModelEnv` SHALL be idempotent: calling it a second time with the same `offline` value SHALL apply the same configuration flags without installing an additional wrapper layer around an already-installed wrapper. The function SHALL never modify `env.useBrowserCache`.
+
+**Acceptance criteria**
+
+- AC-42: When `configureModelEnv(env, { offline: true })` is called, `env.allowRemoteModels` is `false`, `env.allowLocalModels` is `true`, and `env.localModelPath` equals `LOCAL_MODEL_PREFIX`.
+- AC-43: When the offline wrapper intercepts a URL whose path starts with `LOCAL_MODEL_PREFIX`, it returns a `Response` with `status: 404` and the underlying `baseFetch` is not called (call count remains 0).
+- AC-44: When the offline wrapper receives a URL that does not start with `LOCAL_MODEL_PREFIX`, it calls `baseFetch` exactly once and returns its result.
+- AC-45: Calling `configureModelEnv(env, { offline: true })` twice installs the same wrapper function (reference-equal); the second call does not add a second wrapping layer.
+- AC-46: For any string appended to `LOCAL_MODEL_PREFIX` as a URL path, `baseFetch` is never called (property test with fast-check).
+
 ---
 
 ## 9. Loading Order and Progress
