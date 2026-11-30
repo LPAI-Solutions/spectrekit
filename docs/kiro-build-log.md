@@ -19,7 +19,6 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 | 12 | 2026-11-29 22:27–22:28 | `--agent builder`, stream-json | Hook test in the builder agent | **Hook fired:** `write` status `failed`, "PreToolHook blocked the tool execution: net-guard BLOCKED …". File not created | 0.06 | 17.32 / 50 |
 | 13 | 2026-11-30 08:34–08:35 | `--agent builder`, stream-json, `--trust-tools=fs_read,fs_write` | Task 1 of `spectrekit-core` (kit/net) | Read the spec, then both `write` calls failed: "tool permission approval is not supported in non-interactive mode". **No file written.** Run stopped by the team | 0.33 | 17.65 / 50 |
 | 14 | 2026-11-30 08:35–08:37 | same, `--trust-tools=read,write` | Same task | Same failure, two `write` calls denied. **No file written** | 1.08 | 18.73 / 50 |
-
 | 15 | 2026-11-30 08:45–08:47 | `--agent builder` (now with `allowedTools: [read, write]`, set by the team), stream-json, no trust flag | Task 1 `kit/net` (fetch wrapper, counter, allow-list) | `package.json`, `kit/net/allowlist.js`, `kit/net/index.js` (191 lines), `tests/net.test.js` (286 lines), task 1 ticked. **Team ran the tests: 11 of 11 pass** with `node --test tests/*.test.js`. The `test` script `node --test tests/` fails on Node 22 (directory is not a module); that script line was dictated by the team's prompt, not Kiro's choice | 1.08 | 19.81 / 50 |
 ## Where Kiro was wrong and how we fixed it
 
