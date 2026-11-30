@@ -9,7 +9,7 @@ Plain ES modules, no bundler. One folder per building block, one per app.
 ```
 spectrekit/
 ├── kit/
-│   ├── see/        # camera + detection: basic (COCO-SSD/EfficientDet WASM)
+│   ├── see/        # camera + detection: basic (D-FINE small/nano, transformers.js WASM)
 │   │               # and detail (Florence-2, WebGPU) modes, side mapping
 │   ├── hear/       # microphone + transcription: Moonshine tiny, Whisper fallback
 │   ├── speak/      # speechSynthesis localService, Kokoro-82M fallback

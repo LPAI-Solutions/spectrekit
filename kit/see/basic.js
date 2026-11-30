@@ -1,17 +1,19 @@
 /**
  * kit/see/basic.js
  *
- * Basic-mode object detector using COCO-SSD lite or EfficientDet-Lite0
- * via ONNX Runtime WASM.
+ * Basic-mode object detector using D-FINE small (default) or D-FINE nano
+ * via the transformers.js object-detection pipeline on WASM.
  *
  * Design constraints
  * ------------------
  * - No bundler, no npm runtime dependencies.
- * - Does NOT import onnxruntime-web or any URL directly.
- * - The ONNX runtime and model are provided via dependency injection:
- *   config.loadModel(modelUrl, { wasmPaths, onProgress }) must return
+ * - Does NOT import transformers.js or any URL directly.
+ * - The pipeline and model are provided via dependency injection:
+ *   config.loadModel(modelId, { wasmPaths, onProgress, dtype }) must return
  *   an object with async detect(imageLike) → raw boxes.
- * - wasmPaths and the model URL come from config, never inline.
+ *   Use createTransformersLoader(pipeline) from transformers-loader.js.
+ * - wasmPaths and the model id come from config (see kit/config.js),
+ *   never inline.
  *
  * API
  * ---
@@ -26,10 +28,14 @@
 
 /**
  * @typedef {Object} BasicConfig
- * @property {string}   modelUrl     - URL of COCO-SSD / EfficientDet model
+ * @property {string}   modelUrl     - Hugging Face model id (e.g. from kit/config.js BASIC_MODEL.id)
+ *                                     or a URL for custom loaders; passed verbatim to loadModel.
  * @property {string}   wasmPaths    - Base URL for self-hosted ONNX WASM files
- * @property {Function} loadModel    - async (modelUrl, {wasmPaths, onProgress}) → ModelHandle
+ * @property {Function} loadModel    - async (modelId, {wasmPaths, onProgress, dtype}) → ModelHandle;
+ *                                     use createTransformersLoader(pipeline) from
+ *                                     kit/see/transformers-loader.js to create this.
  * @property {number}   [threshold]  - Score threshold in [0, 1]; default 0.5
+ * @property {string}   [dtype]      - Quantisation dtype forwarded to loadModel, e.g. 'q8' or 'fp32'
  */
 
 /**
@@ -116,6 +122,7 @@ export async function init(config) {
     wasmPaths,
     loadModel,
     threshold = 0.5,
+    dtype,
   } = config;
 
   if (typeof loadModel !== 'function') {
@@ -146,7 +153,7 @@ export async function init(config) {
 
   let handle;
   try {
-    handle = await loadModel(modelUrl, { wasmPaths, onProgress });
+    handle = await loadModel(modelUrl, { wasmPaths, onProgress, dtype });
   } catch (err) {
     const message =
       err instanceof Error

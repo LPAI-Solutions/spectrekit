@@ -31,7 +31,7 @@ requirements.md. Tests are included in the same run as the code.
   - → REQ-13, REQ-14, REQ-15
 
 - [x] 5. **Create `kit/see/basic.js`**
-  - Load COCO-SSD lite or EfficientDet-Lite0 via ONNX Runtime WASM, `wasmPaths` self-hosted.
+  - Load D-FINE small (default: `onnx-community/dfine_s_coco-ONNX`, q8, threshold 0.5) via the transformers.js object-detection pipeline on WASM, `wasmPaths` self-hosted; D-FINE nano (`onnx-community/dfine_n_coco-ONNX`, fp32, threshold 0.3) is the one-line alternative for slow devices, no automatic switching.
   - Emit `kit:progress` events during load.
   - Test with a stub model that returns fixed boxes; assert result shape and score range (`AC-6`, `AC-10`).
   - → REQ-4, REQ-12 (basic portion)

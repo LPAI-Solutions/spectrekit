@@ -14,7 +14,7 @@ kit/
 │   └── index.js          # capability detection (REQ-1 – REQ-3)
 ├── see/
 │   ├── index.js          # camera + orchestration (REQ-4 – REQ-12)
-│   ├── basic.js          # COCO-SSD / EfficientDet-Lite0 runner
+│   ├── basic.js          # D-FINE small (default) / D-FINE nano runner via transformers.js WASM
 │   ├── detail.js         # Florence-2 runner
 │   ├── side.js           # side mapping + front-camera mirror (REQ-6 – REQ-7)
 │   └── sentence.js       # sentence builder (REQ-13 – REQ-15)

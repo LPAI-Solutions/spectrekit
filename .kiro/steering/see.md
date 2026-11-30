@@ -8,8 +8,11 @@ fileMatchPattern: "kit/see/**"
 ## Responsibilities
 
 - Open the camera stream, pick the facing mode, derive side (left/center/right).
-- Basic mode: COCO-SSD lite or EfficientDet-Lite0 on ONNX WASM. Load first,
-  always available, 80 COCO classes.
+- Basic mode: D-FINE small (`onnx-community/dfine_s_coco-ONNX`, q8, threshold 0.5) via the transformers.js object-detection pipeline on WASM. Load first,
+  always available, 80 COCO classes. For slow devices, D-FINE nano
+  (`onnx-community/dfine_n_coco-ONNX`, fp32, threshold 0.3) is the
+  one-line alternative; change `BASIC_MODEL` in `kit/config.js`. No
+  automatic switching.
 - Detail mode: Florence-2-base-ft q4f16 via transformers.js v4 on WebGPU.
   Only activated when `navigator.gpu` exists and adapter reports `shader-f16`.
 

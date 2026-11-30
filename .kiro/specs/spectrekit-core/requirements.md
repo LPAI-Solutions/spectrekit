@@ -25,7 +25,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 ## 2. See — Basic Mode (`kit/see/`)
 
-**REQ-4** When the see block is initialised, the system SHALL load COCO-SSD lite or EfficientDet-Lite0 via ONNX Runtime WASM using self-hosted `wasmPaths`; this model SHALL be the first model loaded.
+**REQ-4** When the see block is initialised, the system SHALL load D-FINE small (`onnx-community/dfine_s_coco-ONNX`, dtype `q8`, score threshold 0.5) via the transformers.js object-detection pipeline on WASM using self-hosted `wasmPaths`; this model SHALL be the first model loaded. For slow devices, D-FINE nano (`onnx-community/dfine_n_coco-ONNX`, dtype `fp32`, score threshold 0.3) is a one-line alternative (change `BASIC_MODEL` in `kit/config.js`); no automatic switching occurs.
 
 **REQ-5** While basic mode is running, the system SHALL run inference on each video frame and emit a result event containing an array of detections, where each detection has `label`, `score`, `box` (`{x,y,w,h}` as fractions of frame dimensions), and `side` (`'left'|'center'|'right'`).
 
