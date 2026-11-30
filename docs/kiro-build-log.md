@@ -17,6 +17,8 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 | 10 | 2026-11-29 22:24–22:25 | default | Fix secret-guard (team found a broken sed expression: it always exited 0) and delete old Node scripts | sed fixed; pipe tests pass (AWS key → 2, e-mail → 2, harmless → 0). Kiro ticked "delete old scripts" without a shell; the team removed them | 1.39 | 16.87 / 50 |
 | 11 | 2026-11-29 22:26–22:27 | default | Three custom agents | `builder` (read, write, carries all five guard hooks), `a11y-reviewer` and `privacy-guard` (read only). All four agent files pass `kiro-cli agent validate` | 0.39 | 17.26 / 50 |
 | 12 | 2026-11-29 22:27–22:28 | `--agent builder`, stream-json | Hook test in the builder agent | **Hook fired:** `write` status `failed`, "PreToolHook blocked the tool execution: net-guard BLOCKED …". File not created | 0.06 | 17.32 / 50 |
+| 13 | 2026-11-30 08:34–08:35 | `--agent builder`, stream-json, `--trust-tools=fs_read,fs_write` | Task 1 of `spectrekit-core` (kit/net) | Read the spec, then both `write` calls failed: "tool permission approval is not supported in non-interactive mode". **No file written.** Run stopped by the team | 0.33 | 17.65 / 50 |
+| 14 | 2026-11-30 08:35–08:37 | same, `--trust-tools=read,write` | Same task | Same failure, two `write` calls denied. **No file written** | 1.08 | 18.73 / 50 |
 
 ## Where Kiro was wrong and how we fixed it
 
@@ -29,3 +31,5 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 - Root cause B — hooks invoked Node which is absent on the build machine: rewrote all five hook scripts as POSIX sh (`scripts/hooks/net-guard.sh`, `secret-guard.sh`, `tests-after-write.sh`, `docs-on-stop.sh`, `model-size-check.sh`), each with `#!/bin/sh` and grep/sed only, same logic and fail-open policy as the Node originals.
 - Changed all five hook `command` fields in the agent config from `node scripts/hooks/<name>.js` to `sh scripts/hooks/<name>.sh`.
 - After the team runs the verification commands (spec tasks 8–10) and the old `.js` files pass their checks, the old Node scripts can be deleted (spec task 11).
+
+4. **Headless runs cannot write without blanket tool trust (runs 13, 14, 2026-11-30).** `--trust-tools` with either tool naming is not enough in `--no-interactive` mode; Kiro asks for `--trust-all-tools`. Not a Kiro coding mistake, a permission gap in our setup. Open: the team decides how write permission is granted for the `builder` agent.
