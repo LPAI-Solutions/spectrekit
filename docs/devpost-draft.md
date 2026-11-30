@@ -43,7 +43,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 - **Kiro's first hooks never ran.** The agent had no tools, so the model printed a fake tool call and said the hook had fired. We only saw it in the JSON log. Kiro wrote a bugfix spec for its own mistake and fixed it.
 - **One stray request when offline.** The model library still asked our own server for an optional file. Kiro added a small module that answers that request locally. Measured afterwards: zero requests.
 
-- **Speech recognition with an accent.** A non-native English speaker read ten sentences in our test: 29.5 % word errors with the small on-device model. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
+- **Speech recognition.** 29.5 % word error rate on ten read sentences (moonshine-tiny, laptop microphone). So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
 
 ## Accomplishments that we're proud of
 

@@ -12,7 +12,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 | First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
 | Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
 | Network requests after the first load (offline test) | **0** |
-| Speech recognition (Moonshine tiny), non-native speaker, 10 sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
+| Speech recognition (moonshine-tiny, laptop microphone), 10 read sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
 
 | Built with Kiro | |
 |---|---|
