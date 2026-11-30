@@ -12,7 +12,7 @@ requirements.md. Tests are included in the same run as the code.
   - Include a test that a request to a non-allowed origin increments `violations` (`AC-34`).
   - → REQ-25, REQ-26, REQ-27
 
-- [ ] 2. **Create `kit/detect/` block**
+- [x] 2. **Create `kit/detect/` block**
   - Implement `detect()` returning `{gpuReady, localVoicesAvailable, facingMode}`.
   - Include a test with a stubbed `navigator.gpu` and `speechSynthesis.getVoices()` covering all four combinations of `gpuReady` × `localVoicesAvailable` (`AC-1`–`AC-4`).
   - Include a test that `facingMode` is derived from the `getUserMedia` result (`AC-5`).
