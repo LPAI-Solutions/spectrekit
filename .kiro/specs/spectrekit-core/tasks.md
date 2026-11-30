@@ -5,7 +5,7 @@ requirements.md. Tests are included in the same run as the code.
 
 ---
 
-- [ ] 1. **Create `kit/net/` block: fetch wrapper, counter, allow-list**
+- [x] 1. **Create `kit/net/` block: fetch wrapper, counter, allow-list**
   - Implement `install()`, `getTotals()`, `reset()` per design §3.7.
   - Export `ALLOWED_ORIGINS` from `allowlist.js`.
   - Include a test that wraps a stub fetch and asserts totals match recorded requests (`AC-31`, `AC-32`).

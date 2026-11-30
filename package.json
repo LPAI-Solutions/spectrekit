@@ -1,0 +1,12 @@
+{
+  "name": "spectrekit",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "fast-check": "^3.23.0"
+  }
+}
