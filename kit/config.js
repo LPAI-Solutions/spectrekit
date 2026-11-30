@@ -41,3 +41,34 @@ export const BASIC_MODELS = {
  * @type {{ id: string, dtype: string, threshold: number }}
  */
 export const BASIC_MODEL = BASIC_MODELS.small;
+
+/**
+ * Detail-mode model (Florence-2-base-ft, WebGPU only).
+ *
+ * dtype breakdown measured 2026-11-30 — the uniform 'q4f16' dtype
+ * fails with "invalid model … Subgraph output (logits) is an outer
+ * scope value". The working mix below is the team-validated
+ * per-component assignment that loads successfully on WebGPU.
+ *
+ * ~400 MB download; loaded only when the user explicitly clicks
+ * "Detail" and gpuReady is true.
+ *
+ * @type {{
+ *   id: string,
+ *   dtype: {
+ *     embed_tokens: string,
+ *     vision_encoder: string,
+ *     encoder_model: string,
+ *     decoder_model_merged: string,
+ *   }
+ * }}
+ */
+export const DETAIL_MODEL = {
+  id: 'onnx-community/Florence-2-base-ft',
+  dtype: {
+    embed_tokens: 'fp16',
+    vision_encoder: 'fp16',
+    encoder_model: 'q4',
+    decoder_model_merged: 'q4',
+  },
+};

@@ -16,6 +16,108 @@
  */
 
 /**
+ * Create a loadFlorence function bound to real transformers.js Florence-2
+ * classes (Florence2ForConditionalGeneration and AutoProcessor).
+ *
+ * This factory keeps detail.js free of any transformers.js import while
+ * still giving tests a clean stub injection point.
+ *
+ * Caption call sequence (team-validated):
+ *   processor = await AutoProcessor.from_pretrained(id)
+ *   model     = await Florence2ForConditionalGeneration.from_pretrained(
+ *                 id, { dtype, device, progress_callback })
+ *   inputs    = await processor(image, processor.construct_prompts(task))
+ *   ids       = await model.generate({ ...inputs, max_new_tokens: 60 })
+ *   text      = processor.batch_decode(ids, { skip_special_tokens: false })[0]
+ *   result    = processor.post_process_generation(text, task, image.size)[task]
+ *
+ * @param {Object} opts
+ * @param {Function} opts.Florence2ForConditionalGeneration - class with
+ *   static from_pretrained(id, options) → Promise<model>
+ * @param {Function} opts.AutoProcessor - class with
+ *   static from_pretrained(id) → Promise<processor>
+ * @returns {Function} loadFlorence(modelId, { dtype, device, onProgress })
+ *   → Promise<{ caption(imageLike) → Promise<string> }>
+ */
+export function createFlorenceLoader({ Florence2ForConditionalGeneration, AutoProcessor }) {
+  if (typeof Florence2ForConditionalGeneration !== 'function') {
+    throw new TypeError(
+      'createFlorenceLoader: Florence2ForConditionalGeneration must be a function/class',
+    );
+  }
+  if (typeof AutoProcessor !== 'function') {
+    throw new TypeError(
+      'createFlorenceLoader: AutoProcessor must be a function/class',
+    );
+  }
+
+  /**
+   * Load Florence-2 and return a caption handle.
+   *
+   * @param {string} modelId - Hugging Face model id
+   * @param {Object} [options]
+   * @param {Object}   [options.dtype]      - per-component dtype map (team-validated mix)
+   * @param {string}   [options.device]     - 'webgpu'
+   * @param {Function} [options.onProgress] - receives { phase, loaded, total }
+   * @returns {Promise<{ caption(imageLike): Promise<string> }>}
+   */
+  return async function loadFlorence(modelId, options = {}) {
+    const { dtype, device = 'webgpu', onProgress } = options;
+
+    if (typeof modelId !== 'string' || modelId === '') {
+      throw new TypeError('loadFlorence: modelId must be a non-empty string');
+    }
+
+    /**
+     * Forward a transformers.js progress_callback payload to onProgress.
+     *
+     * @param {{ status?: string, loaded?: number, total?: number }} data
+     */
+    function progress_callback(data) {
+      if (typeof onProgress !== 'function') return;
+      const status = data && data.status ? String(data.status) : 'progress';
+      const phase =
+        status === 'progress'  ? 'download' :
+        status === 'done'      ? 'model-init' :
+        status === 'initiate'  ? 'wasm-init' :
+        'download';
+      onProgress({
+        phase,
+        loaded: Number(data && data.loaded) || 0,
+        total:  Number(data && data.total)  || 0,
+      });
+    }
+
+    const TASK = '<CAPTION>';
+
+    // Load processor first (no progress; smaller, metadata only).
+    const processor = await AutoProcessor.from_pretrained(modelId);
+
+    // Load model — this triggers the large (~400 MB) download.
+    const model = await Florence2ForConditionalGeneration.from_pretrained(modelId, {
+      dtype,
+      device,
+      progress_callback,
+    });
+
+    return {
+      /**
+       * Generate a caption for a single image.
+       *
+       * @param {ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} imageLike
+       * @returns {Promise<string>}
+       */
+      async caption(imageLike) {
+        const inputs = await processor(imageLike, processor.construct_prompts(TASK));
+        const ids    = await model.generate({ ...inputs, max_new_tokens: 60 });
+        const text   = processor.batch_decode(ids, { skip_special_tokens: false })[0];
+        return processor.post_process_generation(text, TASK, imageLike.size)[TASK];
+      },
+    };
+  };
+}
+
+/**
  * Create a loadModel function bound to a transformers.js pipeline.
  *
  * @param {Function} pipeline - transformers.js `pipeline` function,

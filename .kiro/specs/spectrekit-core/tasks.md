@@ -42,7 +42,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test that frames are discarded after the event fires (no module-level reference to a frame object) (`REQ-8`).
   - → REQ-5, REQ-6, REQ-7, REQ-8
 
-- [ ] 7. **Create `kit/see/detail.js`**
+- [x] 7. **Create `kit/see/detail.js`**
   - Load Florence-2-base-ft q4f16 via transformers.js v4 on WebGPU, guarded by `gpuReady`.
   - Emit `kit:progress` events with `{phase, loaded, total}`.
   - Test that no load is attempted when `gpuReady` is `false` (`AC-12`).
