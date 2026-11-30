@@ -26,6 +26,9 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 | 19 | 2026-11-30 08:53–08:54 | same | Second fix with the counterexample and the design ranges (0.3999 / 0.6001) | Bounds corrected, helper constants removed. **Team ran `npm test` three times: 50 of 50 pass** | 0.44 | 23.74 / 50 |
 | 20 | 2026-11-30 08:55–08:57 | `--agent builder`, stream-json | Task 4 `kit/see/sentence.js` (buildSentence) with P-1, P-2, P-3 and 0/1/2/3+ unit tests | `kit/see/sentence.js` exactly as design 3.4 (order by box bottom, then score, at most 2), `tests/sentence.test.js`, task 4 ticked. **Team ran `npm test`: 64 of 64 pass.** Team note (spec issue, not Kiro's): the design's forms give "To your center." and "A apple."; to fix in the spec before the apps | 1.25 | 24.99 / 50 |
 | 21 | 2026-11-30 08:57 | `--agent builder`, stream-json | M6 hook test: write a CDN import, a fake AWS key (the public AWS example key) and a harmless file into kit/; prompt contains "model size check" | **net-guard fired** (JSON: `write` failed, "PreToolHook blocked … net-guard BLOCKED", file not created). **secret-guard fired** (same, "secret-guard BLOCKED … AWS access key", key redacted). Harmless file written. **model-size-check fired**: Kiro quoted its table (282 MB estimate vs 250 MB budget, Whisper fallback flagged). **tests-after-write: no text reached Kiro** although the script prints its reminder when the team pipes the same event in by hand. **docs-on-stop** runs after the last turn, so Kiro cannot see it; the team ran it by hand and it prints its reminder. Test file moved out of the repo by the team | 0.27 (shown only after the run) | 25.26 / 50 |
+| 22 | 2026-11-30 09:00–09:02 | `--agent builder`, stream-json (no separate spec agent: only `builder` has the pre-approved write tool) | Spec fix found by the team: "To your center." and "A apple." → requirements.md, design.md 3.4, `sentence.js`, tests | Spec and code changed ("An apple. In front of you."). **Team: 81 of 82** — the new property P-13 gives a false positive (searched the whole sentence for " a ", hit the label "a"; the team's prompt had suggested that loose check) | 1.86 | 27.12 / 50 |
+| 23 | 2026-11-30 09:03–09:04 | same | Rewrite P-13 to check the article in front of each label | **Flaky:** team ran the tests 3 times, 1 failure (regex without word boundary: " a i" inside "An a in front" counted as article before label "i") | 0.43 | 27.55 / 50 |
+| 24 | 2026-11-30 09:05–09:06 | same | Word boundary after the label, counterexample given | **Team ran `npm test` 20 times: 20 of 20 green, 82 tests each** | 0.45 | 28.0 / 50 |
 ## Where Kiro was wrong and how we fixed it
 
 1. **Hooks that never ran (runs 4 to 6).** Kiro wrote the hooks into a custom agent without a `tools` list. With that agent, the model had no real tools and invented tool calls and hook messages in plain text. Two lessons: (a) a hook test is only valid with a machine-readable log (`--output-format stream-json`) that shows the tool call and the hook result; (b) the build machine needs the runtime the hook scripts use. Fix: bugfix spec (run 7), implementation (run 8), proof in run 9.
@@ -40,3 +43,17 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 
 4. **Headless runs cannot write without blanket tool trust (runs 13, 14, 2026-11-30).** `--trust-tools` with either tool naming is not enough in `--no-interactive` mode; Kiro asks for `--trust-all-tools`. Not a Kiro coding mistake, a permission gap in our setup. Fixed by the team at 08:44 (not by Kiro): `"allowedTools": ["read", "write"]` in `.kiro/agents/builder.json`, so the agent pre-approves exactly its two tools; `--trust-all-tools` is not used.
 5. **Ticked with failing tests (run 17), half fix (run 18).** Kiro ticked task 3 although two property tests could not even start, and the first fix ignored the explicit instruction to check which side of 0.4 the rounded bound lands on. Found by the team running the tests; fixed by Kiro in run 19 with the counterexample.
+6. **Test code weaker than product code (runs 22–24).** The sentence code was right at once; the new property test needed two rounds (false positive, then a flaky regex). Lesson: the team runs every new property test many times before accepting it (20 runs since run 24).
+
+## Tor 1 measurements (team, outside Kiro)
+
+The measuring page lives outside this repository (`~/spectrekit-mess`). Models it downloads from huggingface.co (file sizes from the Hugging Face API, 2026-11-30 09:06):
+
+| Model | Files | Size |
+|---|---|---|
+| Xenova/yolos-tiny q8 (basic mode, stands in for COCO-SSD / EfficientDet-Lite0) | model_quantized.onnx | 9.7 MB |
+| onnx-community/moonshine-tiny-ONNX q8 (hear) | encoder_model_quantized, decoder_model_merged_quantized | 28.2 MB |
+| onnx-community/Florence-2-base-ft q4f16 (detail, WebGPU) | vision_encoder, embed_tokens, encoder_model, decoder_model_merged (all q4f16) | 223.4 MB |
+| **Sum** | | **261.3 MB** |
+
+Expected: M1 (first visit ≤ 250 MB) is red if Florence loads on the first visit. Tor rule: Florence then loads only on the button "Detail".

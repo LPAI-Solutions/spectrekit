@@ -18,8 +18,8 @@
  *   P-2:  buildSentence([]) is always ''.
  *   P-3:  buildSentence output length ≤ 120 characters for any ≤10 detections.
  *   P-12: output never contains "to your center" for any input.
- *   P-13: output never contains " a " or starts with "A " immediately before a
- *         vowel-initial label.
+ *   P-13: the article token directly before each label in the output is
+ *         "An"/"an" for vowel-initial labels, "A"/"a" otherwise.
  *
  * Uses node:test, node:assert, and fast-check.
  * No browser globals are needed; kit/see/sentence.js is pure and dependency-free.
@@ -478,28 +478,64 @@ describe('buildSentence — property tests', () => {
   });
 
   /**
-   * P-13: for any array containing at least one vowel-initial label, the
-   * output never uses the wrong article:
-   *   - " a " (lowercase, word-internal) must not appear before a vowel-initial word.
-   *   - Sentence start "A <vowel>" must not appear.
+   * P-13: for every detection whose label appears in the output, the word
+   * immediately before that label must be the correct article:
+   *   - "An" / "an" when the label starts with a vowel (a e i o u, case-insensitive)
+   *   - "A"  / "a"  otherwise
    *
-   * We test this by generating arrays where every label is vowel-initial and
-   * checking that no article–label boundary contains "A "/"a " before a vowel.
+   * Presence is detected with a word-boundary-aware regex so that a
+   * single-character label such as "a" or "i" is not falsely found inside
+   * a longer word (e.g. "An a in front" contains "a i" but "i" is not the
+   * label "i" — it is the word "in" with its first character). Both the
+   * presence check and the wrongPattern check append \b after the label.
    */
-  it('P-13: no wrong article before vowel-initial labels', () => {
+  it('P-13: correct article directly before each label in the output', () => {
     fc.assert(
-      fc.property(fc.array(vowelDetectionArb, { minLength: 1, maxLength: 10 }), (dets) => {
+      fc.property(fc.array(detectionArb, { minLength: 1, maxLength: 10 }), (dets) => {
         const sentence = buildSentence(dets);
-        // "A <vowel>" at start of sentence
-        assert.ok(
-          !/^A [aeiouAEIOU]/.test(sentence),
-          `Wrong article at start: ${sentence}`,
-        );
-        // " a <vowel>" anywhere in sentence (lowercase internal article)
-        assert.ok(
-          !/ a [aeiouAEIOU]/.test(sentence),
-          `Wrong article in body: ${sentence}`,
-        );
+        if (sentence === '') return; // empty output — nothing to check
+
+        // Collect the labels actually present in the sentence (at most 2).
+        // buildSentence may drop detections beyond the nearest two, so we
+        // only assert on labels the function chose to include.
+        const uniqueLabels = [...new Set(dets.map((d) => d.label))];
+
+        for (const label of uniqueLabels) {
+          const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+          // Check whether this label was included at all, using a
+          // word-boundary-aware pattern so a short label like "a" or "i"
+          // is not falsely matched inside a longer word or another label.
+          const presencePattern = new RegExp(
+            '(?:^|\\s)(?:[Aa]n? )' + escapedLabel + '(?=\\s|\\.|$)',
+          );
+          if (!presencePattern.test(sentence)) continue;
+
+          const startsWithVowel = /^[aeiou]/i.test(label);
+
+          if (startsWithVowel) {
+            // Every occurrence of <label> must be preceded by "An " or "an ";
+            // the word boundary \b after the label prevents matching the label
+            // as a prefix of a longer word or of another label.
+            const wrongPattern = new RegExp(
+              '(?:^|\\s)[Aa] ' + escapedLabel + '\\b',
+            );
+            assert.ok(
+              !wrongPattern.test(sentence),
+              `Wrong article "A/a" before vowel-initial label "${label}" in: ${sentence}`,
+            );
+          } else {
+            // Every occurrence of <label> must be preceded by "A " or "a ",
+            // not "An " / "an ".
+            const wrongPattern = new RegExp(
+              '(?:^|\\s)[Aa]n ' + escapedLabel + '\\b',
+            );
+            assert.ok(
+              !wrongPattern.test(sentence),
+              `Wrong article "An/an" before consonant-initial label "${label}" in: ${sentence}`,
+            );
+          }
+        }
       }),
       { numRuns: 1000 },
     );
