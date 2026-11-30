@@ -24,7 +24,7 @@ requirements.md. Tests are included in the same run as the code.
   - Include exact-boundary tests at cx = 0.4 and cx = 0.6 (`AC-7`–`AC-9`).
   - → REQ-6, REQ-7
 
-- [ ] 4. **Create `kit/see/sentence.js`**
+- [x] 4. **Create `kit/see/sentence.js`**
   - Implement `buildSentence(detections)`, pure and synchronous.
   - Property tests P-1, P-2, P-3 with fast-check.
   - Unit tests for 0, 1, 2, 3+ detections (`AC-16`–`AC-18`, `AC-20`).
