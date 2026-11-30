@@ -27,19 +27,13 @@ import { toSide } from '../kit/see/side.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/**
- * fc.float ranges must stay within 32-bit float bounds so the generated
- * value never accidentally rounds to a threshold boundary.
- *
- * We use Math.fround to get the nearest 32-bit float representation of a
- * constant, then advance/retreat by one ULP to stay strictly inside the
- * desired open interval.
- */
-
-/** Largest 32-bit float strictly less than 0.4. */
-const BELOW_04 = Math.fround(0.4) - Math.fround(Number.EPSILON) * Math.fround(0.4);
-/** Smallest 32-bit float strictly greater than 0.6. */
-const ABOVE_06 = Math.fround(0.6) + Math.fround(Number.EPSILON) * Math.fround(0.6);
+// ─── Property ranges ───────────────────────────────────────────────────────
+//
+// The thresholds are 0.4 and 0.6. Math.fround(0.4) is 0.4000000059604645,
+// which is LARGER than 0.4, so it must never be used as an upper bound for
+// the "below 0.4" band. The same holds for Math.fround(0.6) below 0.6.
+// Per design.md §6, we instead use constants that fround away from the
+// thresholds: Math.fround(0.3999) < 0.4 and Math.fround(0.6001) > 0.6.
 
 // ─── Exact-boundary unit tests (AC-7, AC-8, AC-9) ──────────────────────────
 
@@ -106,7 +100,7 @@ describe('toSide — property tests', () => {
   it('P-4: cx in [0, 0.4) → always left for env camera', () => {
     fc.assert(
       fc.property(
-        fc.float({ min: Math.fround(0), max: BELOW_04, noNaN: true }),
+        fc.float({ min: 0, max: Math.fround(0.3999), noNaN: true }),
         (cx) => {
           assert.equal(toSide(cx, false), 'left');
         },
@@ -123,7 +117,7 @@ describe('toSide — property tests', () => {
   it('P-5: cx in (0.6, 1] → always right for env camera', () => {
     fc.assert(
       fc.property(
-        fc.float({ min: ABOVE_06, max: Math.fround(1), noNaN: true }),
+        fc.float({ min: Math.fround(0.6001), max: 1, noNaN: true }),
         (cx) => {
           assert.equal(toSide(cx, false), 'right');
         },
