@@ -1,7 +1,14 @@
 {
   "name": "builder",
   "description": "Implements exactly one task from a spec per run. Follow all steering docs in .kiro/steering/. Read the spec, pick the first unchecked task, implement it, then tick it only after the output file exists on disk. Never edit docs/kiro-build-log.md. Do not introduce CDN URLs, secrets, or third-party dependencies. Stop after one task is complete.",
-  "tools": ["read", "write"],
+  "tools": [
+    "read",
+    "write"
+  ],
+  "allowedTools": [
+    "read",
+    "write"
+  ],
   "hooks": [
     {
       "name": "net-guard",
