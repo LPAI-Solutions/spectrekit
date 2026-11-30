@@ -6,14 +6,20 @@
  * Acceptance criteria covered:
  *   AC-16: Given three detections, the sentence contains exactly two object references.
  *   AC-17: Given one detection, the sentence matches 'A <label>. To your <side>.'
+ *           or 'An <label>. In front of you.' (etc.) per article and side-phrase rules.
+ *   AC-17a: "An" before vowel-initial labels; "A" otherwise.
+ *   AC-17b: "in front of you" for side 'center'; "to your center" never appears.
  *   AC-18: Given zero detections, the sentence is ''.
  *   AC-19: The function is pure and synchronous (no I/O, no state, input not mutated).
  *   AC-20: The sentence never exceeds 120 characters.
  *
  * Property tests (design.md §6):
- *   P-1: buildSentence(dets) contains at most 2 object references for any input array
- *   P-2: buildSentence([]) is always ''
- *   P-3: buildSentence output length ≤ 120 characters for any ≤10 detections
+ *   P-1:  buildSentence(dets) contains at most 2 object references for any input array.
+ *   P-2:  buildSentence([]) is always ''.
+ *   P-3:  buildSentence output length ≤ 120 characters for any ≤10 detections.
+ *   P-12: output never contains "to your center" for any input.
+ *   P-13: output never contains " a " or starts with "A " immediately before a
+ *         vowel-initial label.
  *
  * Uses node:test, node:assert, and fast-check.
  * No browser globals are needed; kit/see/sentence.js is pure and dependency-free.
@@ -27,21 +33,31 @@ import { buildSentence } from '../kit/see/sentence.js';
 
 // ─── Arbitrary: Detection (design.md §2.1) ─────────────────────────────────
 //
-// label:  1–35 chars from 'a'–'h'. The safe alphabet guarantees a label can
-//         never contain the substring 'your', so counting occurrences of
-//         'your' in the output equals the number of object references (each
-//         reference contributes exactly one 'your'). The 35-char cap keeps
-//         the two-object template (2 + 35 + 9 + 6 + 7 + 35 + 9 + 6 + 1 = 110)
-//         within the 120-character bound of AC-20 / P-3.
-// score:  32-bit float in [0, 1] (fround-safe bounds, no NaN).
-// box:    {x, y, w, h}, each a 32-bit float fraction in [0, 1].
-// side:   'left' | 'center' | 'right'.
-// mode:   'basic' | 'detail'.
-// description: optional, present in detail mode only; unused by the builder.
+// labelArb uses two alphabets:
+//   consonantFirstLabelArb — first char is a consonant from {b,c,d,f,g,h}
+//   vowelFirstLabelArb     — first char is a vowel from {a,e,i,o,u}
+//   labelArb               — mix of both (for general properties)
+//
+// All labels are limited to 35 chars from a safe alphabet that cannot spell
+// 'your', ensuring 'your'-counting stays valid for P-1.
 
-const labelArb = fc
-  .array(fc.constantFrom(...'abcdefgh'.split('')), { minLength: 1, maxLength: 35 })
+const SAFE_CHARS = 'abcdefgh'.split('');
+const VOWEL_CHARS = 'aeiou'.split('');
+const CONSONANT_CHARS = 'bcdfgh'.split('');
+
+const safeRestArb = fc
+  .array(fc.constantFrom(...SAFE_CHARS), { minLength: 0, maxLength: 34 })
   .map((chars) => chars.join(''));
+
+const consonantFirstLabelArb = fc
+  .tuple(fc.constantFrom(...CONSONANT_CHARS), safeRestArb)
+  .map(([first, rest]) => first + rest);
+
+const vowelFirstLabelArb = fc
+  .tuple(fc.constantFrom(...VOWEL_CHARS), safeRestArb)
+  .map(([first, rest]) => first + rest);
+
+const labelArb = fc.oneof(consonantFirstLabelArb, vowelFirstLabelArb);
 
 const fractionArb = fc.float({
   min: Math.fround(0),
@@ -67,12 +83,25 @@ const detectionArb = fc.record({
   description: fc.option(fc.constant('A cup on a table.'), { nil: undefined }),
 });
 
+// Detection where the label is guaranteed vowel-initial.
+const vowelDetectionArb = fc.record({
+  label: vowelFirstLabelArb,
+  score: fractionArb,
+  box: boxArb,
+  side: sideArb,
+  mode: fc.constantFrom('basic', 'detail'),
+  description: fc.option(fc.constant('An apple on a table.'), { nil: undefined }),
+});
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/** Count object references: each contributes exactly one 'your'. */
+/** Count object references: each contributes exactly one 'your' or 'in front of you'. */
 function countObjectReferences(sentence) {
-  const matches = sentence.match(/your/g);
-  return matches === null ? 0 : matches.length;
+  if (sentence === '') return 0;
+  // 'in front of you' and 'to your X' each mark one object.
+  const yourCount = (sentence.match(/your/g) || []).length;
+  const frontCount = (sentence.match(/in front of you/g) || []).length;
+  return yourCount + frontCount;
 }
 
 function makeDetection(overrides) {
@@ -94,37 +123,192 @@ describe('buildSentence — unit tests', () => {
     assert.equal(buildSentence([]), '');
   });
 
-  // AC-17
-  it('one detection → "A <label>. To your <side>."', () => {
-    const det = makeDetection({ label: 'cup', side: 'left' });
-    assert.equal(buildSentence([det]), 'A cup. To your left.');
+  // AC-17: consonant-initial label, non-center side
+  it('one consonant-initial label, left → "A cup. To your left."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'cup', side: 'left' })]),
+      'A cup. To your left.',
+    );
   });
 
-  it('one detection, other side values', () => {
+  it('one consonant-initial label, right → "A chair. To your right."', () => {
     assert.equal(
       buildSentence([makeDetection({ label: 'chair', side: 'right' })]),
       'A chair. To your right.',
     );
+  });
+
+  // AC-17a: vowel-initial label
+  it('one vowel-initial label (a) → "An apple. To your left."', () => {
     assert.equal(
-      buildSentence([makeDetection({ label: 'laptop', side: 'center' })]),
-      'A laptop. To your center.',
+      buildSentence([makeDetection({ label: 'apple', side: 'left' })]),
+      'An apple. To your left.',
     );
   });
 
-  // Two detections → both-object form (REQ-14)
-  it('two detections → "A <l> to your <s1> and a <l2> to your <s2>."', () => {
+  it('one vowel-initial label (e) → "An elephant. To your right."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'elephant', side: 'right' })]),
+      'An elephant. To your right.',
+    );
+  });
+
+  it('one vowel-initial label (i) → "An iron. To your left."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'iron', side: 'left' })]),
+      'An iron. To your left.',
+    );
+  });
+
+  it('one vowel-initial label (o) → "An orange. To your right."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'orange', side: 'right' })]),
+      'An orange. To your right.',
+    );
+  });
+
+  it('one vowel-initial label (u) → "An umbrella. To your left."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'umbrella', side: 'left' })]),
+      'An umbrella. To your left.',
+    );
+  });
+
+  it('vowel-initial label is case-insensitive (upper A)', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'Apple', side: 'left' })]),
+      'An Apple. To your left.',
+    );
+  });
+
+  it('vowel-initial label is case-insensitive (upper E)', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'Elephant', side: 'right' })]),
+      'An Elephant. To your right.',
+    );
+  });
+
+  // AC-17b: center side → "In front of you."
+  it('one consonant-initial label, center → "A laptop. In front of you."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'laptop', side: 'center' })]),
+      'A laptop. In front of you.',
+    );
+  });
+
+  it('one vowel-initial label, center → "An apple. In front of you."', () => {
+    assert.equal(
+      buildSentence([makeDetection({ label: 'apple', side: 'center' })]),
+      'An apple. In front of you.',
+    );
+  });
+
+  it('"to your center" never appears (single object)', () => {
+    const sentence = buildSentence([makeDetection({ label: 'cup', side: 'center' })]);
+    assert.ok(!sentence.includes('to your center'), `got: ${sentence}`);
+  });
+
+  // Two detections — both-object form (REQ-14)
+  it('two consonant-initial labels → "A cup to your left and a bottle to your right."', () => {
     const near = makeDetection({
       label: 'cup', side: 'left',
-      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 }, // y+h = 0.9, closer
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 }, // y+h = 0.9
     });
     const far = makeDetection({
       label: 'bottle', side: 'right',
       box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 }, // y+h = 0.3
     });
     assert.equal(
-      buildSentence([far, near]), // input order must not matter
+      buildSentence([far, near]),
       'A cup to your left and a bottle to your right.',
     );
+  });
+
+  it('vowel-initial first object → "An apple to your left and a cup to your right."', () => {
+    const near = makeDetection({
+      label: 'apple', side: 'left',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 }, // y+h = 0.9
+    });
+    const far = makeDetection({
+      label: 'cup', side: 'right',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 }, // y+h = 0.3
+    });
+    assert.equal(
+      buildSentence([far, near]),
+      'An apple to your left and a cup to your right.',
+    );
+  });
+
+  it('vowel-initial second object → "A cup to your left and an apple to your right."', () => {
+    const near = makeDetection({
+      label: 'cup', side: 'left',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 }, // y+h = 0.9
+    });
+    const far = makeDetection({
+      label: 'apple', side: 'right',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 }, // y+h = 0.3
+    });
+    assert.equal(
+      buildSentence([near, far]),
+      'A cup to your left and an apple to your right.',
+    );
+  });
+
+  it('both objects vowel-initial → "An apple to your left and an umbrella to your right."', () => {
+    const near = makeDetection({
+      label: 'apple', side: 'left',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 },
+    });
+    const far = makeDetection({
+      label: 'umbrella', side: 'right',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 },
+    });
+    assert.equal(
+      buildSentence([near, far]),
+      'An apple to your left and an umbrella to your right.',
+    );
+  });
+
+  it('center side in two-object form → "in front of you" (first object)', () => {
+    const near = makeDetection({
+      label: 'cup', side: 'center',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 },
+    });
+    const far = makeDetection({
+      label: 'bottle', side: 'right',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 },
+    });
+    const sentence = buildSentence([far, near]);
+    assert.equal(sentence, 'A cup in front of you and a bottle to your right.');
+    assert.ok(!sentence.includes('to your center'), `got: ${sentence}`);
+  });
+
+  it('center side in two-object form → "in front of you" (second object)', () => {
+    const near = makeDetection({
+      label: 'cup', side: 'left',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 },
+    });
+    const far = makeDetection({
+      label: 'bottle', side: 'center',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 },
+    });
+    const sentence = buildSentence([near, far]);
+    assert.equal(sentence, 'A cup to your left and a bottle in front of you.');
+    assert.ok(!sentence.includes('to your center'), `got: ${sentence}`);
+  });
+
+  it('both objects center side, vowel-initial → no "to your center"', () => {
+    const near = makeDetection({
+      label: 'apple', side: 'center',
+      box: { x: 0.1, y: 0.7, w: 0.2, h: 0.2 },
+    });
+    const far = makeDetection({
+      label: 'orange', side: 'center',
+      box: { x: 0.6, y: 0.1, w: 0.2, h: 0.2 },
+    });
+    const sentence = buildSentence([near, far]);
+    assert.equal(sentence, 'An apple in front of you and an orange in front of you.');
+    assert.ok(!sentence.includes('to your center'), `got: ${sentence}`);
   });
 
   // AC-16
@@ -154,7 +338,7 @@ describe('buildSentence — unit tests', () => {
     for (let i = 0; i < 7; i++) {
       dets.push(
         makeDetection({
-          label: `thing${i}`,
+          label: `hing${i}`, // 'h'-initial to stay consonant-initial safely
           side: 'left',
           box: { x: 0.1, y: i * 0.1, w: 0.2, h: 0.2 },
         }),
@@ -162,21 +346,22 @@ describe('buildSentence — unit tests', () => {
     }
     const sentence = buildSentence(dets);
     assert.equal(countObjectReferences(sentence), 2);
-    // Highest y+h is i = 6 → thing6, then i = 5 → thing5
-    assert.ok(sentence.includes('thing6'));
-    assert.ok(sentence.includes('thing5'));
-    assert.ok(!sentence.includes('thing4'));
+    // Highest y+h is i = 6 → hing6, then i = 5 → hing5
+    assert.ok(sentence.includes('hing6'));
+    assert.ok(sentence.includes('hing5'));
+    assert.ok(!sentence.includes('hing4'));
   });
 
   it('orders by proximity: largest y+h first regardless of input order', () => {
     const a = makeDetection({
-      label: 'a', box: { x: 0, y: 0.9, w: 0.05, h: 0.05 }, // y+h = 0.95
+      label: 'acorn', box: { x: 0, y: 0.9, w: 0.05, h: 0.05 }, // y+h = 0.95
     });
     const b = makeDetection({
-      label: 'b', box: { x: 0, y: 0.5, w: 0.05, h: 0.05 }, // y+h = 0.55
+      label: 'bench', box: { x: 0, y: 0.5, w: 0.05, h: 0.05 }, // y+h = 0.55
     });
-    assert.ok(buildSentence([b, a]).startsWith('A a to your'));
-    assert.ok(buildSentence([a, b]).startsWith('A a to your'));
+    // 'acorn' is closest; starts with vowel → 'An acorn …'
+    assert.ok(buildSentence([b, a]).startsWith('An acorn'));
+    assert.ok(buildSentence([a, b]).startsWith('An acorn'));
   });
 
   it('breaks proximity ties by score descending', () => {
@@ -192,16 +377,11 @@ describe('buildSentence — unit tests', () => {
     assert.ok(sentence.startsWith('A high'), `got: ${sentence}`);
   });
 
-  it('empty result for empty array regardless of array freshness', () => {
-    assert.equal(buildSentence([]), '');
-    assert.equal(buildSentence([]), '');
-  });
-
   // AC-19: purity — input is not mutated, output is deterministic
   it('does not mutate the input array or its detections', () => {
     const dets = [
-      makeDetection({ label: 'b', box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }),
-      makeDetection({ label: 'a', box: { x: 0.1, y: 0.8, w: 0.1, h: 0.1 } }),
+      makeDetection({ label: 'bench', box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }),
+      makeDetection({ label: 'acorn', box: { x: 0.1, y: 0.8, w: 0.1, h: 0.1 } }),
     ];
     const snapshot = JSON.stringify(dets);
     buildSentence(dets);
@@ -211,23 +391,33 @@ describe('buildSentence — unit tests', () => {
 
   // AC-20: explicit worst-case length check
   it('output never exceeds 120 characters (worst case)', () => {
-    const long1 = 'a'.repeat(35);
-    const long2 = 'b'.repeat(35);
+    const long1 = 'b' + 'a'.repeat(34); // consonant-initial, 35 chars
+    const long2 = 'b' + 'a'.repeat(34);
     const sentence = buildSentence([
       makeDetection({ label: long1, side: 'center', box: { x: 0, y: 0.9, w: 0.1, h: 0.05 } }),
       makeDetection({ label: long2, side: 'center', box: { x: 0, y: 0.5, w: 0.1, h: 0.1 } }),
     ]);
-    assert.ok(sentence.length <= 120, `length was ${sentence.length}`);
+    assert.ok(sentence.length <= 120, `length was ${sentence.length}: ${sentence}`);
+  });
+
+  it('output never exceeds 120 characters (vowel-initial worst case)', () => {
+    // "An" is one char longer than "A", so verify the bound holds here too.
+    const long1 = 'a' + 'b'.repeat(34); // vowel-initial, 35 chars
+    const long2 = 'a' + 'b'.repeat(34);
+    const sentence = buildSentence([
+      makeDetection({ label: long1, side: 'left', box: { x: 0, y: 0.9, w: 0.1, h: 0.05 } }),
+      makeDetection({ label: long2, side: 'right', box: { x: 0, y: 0.5, w: 0.1, h: 0.1 } }),
+    ]);
+    assert.ok(sentence.length <= 120, `length was ${sentence.length}: ${sentence}`);
   });
 });
 
-// ─── Property tests (P-1, P-2, P-3) ────────────────────────────────────────
+// ─── Property tests (P-1, P-2, P-3, P-12, P-13) ────────────────────────────
 
 describe('buildSentence — property tests', () => {
   /**
    * P-1: buildSentence(dets) contains at most 2 object references for any
-   * input array. Object references are counted as occurrences of 'your',
-   * which labels from the safe alphabet can never produce.
+   * input array.
    */
   it('P-1: at most 2 object references for any input array', () => {
     fc.assert(
@@ -256,8 +446,7 @@ describe('buildSentence — property tests', () => {
 
   /**
    * P-3: buildSentence output length ≤ 120 characters for any ≤10 detections.
-   * Labels are capped at 35 characters by labelArb, so the two-object
-   * template cannot exceed 110 characters.
+   * Labels are capped at 35 characters by labelArb.
    */
   it('P-3: output length ≤ 120 for any ≤10 detections', () => {
     fc.assert(
@@ -266,6 +455,50 @@ describe('buildSentence — property tests', () => {
         assert.ok(
           sentence.length <= 120,
           `length ${sentence.length} > 120 for: ${sentence}`,
+        );
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  /**
+   * P-12: output never contains "to your center" for any input.
+   */
+  it('P-12: output never contains "to your center"', () => {
+    fc.assert(
+      fc.property(fc.array(detectionArb, { maxLength: 10 }), (dets) => {
+        const sentence = buildSentence(dets);
+        assert.ok(
+          !sentence.includes('to your center'),
+          `"to your center" found in: ${sentence}`,
+        );
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  /**
+   * P-13: for any array containing at least one vowel-initial label, the
+   * output never uses the wrong article:
+   *   - " a " (lowercase, word-internal) must not appear before a vowel-initial word.
+   *   - Sentence start "A <vowel>" must not appear.
+   *
+   * We test this by generating arrays where every label is vowel-initial and
+   * checking that no article–label boundary contains "A "/"a " before a vowel.
+   */
+  it('P-13: no wrong article before vowel-initial labels', () => {
+    fc.assert(
+      fc.property(fc.array(vowelDetectionArb, { minLength: 1, maxLength: 10 }), (dets) => {
+        const sentence = buildSentence(dets);
+        // "A <vowel>" at start of sentence
+        assert.ok(
+          !/^A [aeiouAEIOU]/.test(sentence),
+          `Wrong article at start: ${sentence}`,
+        );
+        // " a <vowel>" anywhere in sentence (lowercase internal article)
+        assert.ok(
+          !/ a [aeiouAEIOU]/.test(sentence),
+          `Wrong article in body: ${sentence}`,
         );
       }),
       { numRuns: 1000 },

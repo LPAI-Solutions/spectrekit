@@ -5,12 +5,47 @@
  *
  * REQ-13: Sort by proximity (largest box.y + box.h first), then by score
  *         descending as a tie-breaker. Take at most 2 objects.
- * REQ-14: One object  → 'A <label>. To your <side>.'
+ * REQ-14: Article rule — "An"/"an" before vowel-initial labels (a e i o u,
+ *         case-insensitive), "A"/"a" otherwise.
+ *         Side-phrase rule — "in front of you" for side 'center';
+ *         "to your <side>" for 'left' and 'right'.
+ *         One object  → 'A <label>. To your <side>.'
+ *                     / 'An <label>. In front of you.'
  *         Two objects → 'A <label> to your <side> and a <label> to your <side>.'
  * REQ-15: Empty array → ''.
  *
  * Pure, synchronous, deterministic. No I/O, no browser globals, no imports.
  */
+
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u']);
+
+/**
+ * Return "An" or "A" (or lowercase "an" / "a") based on the first character
+ * of the label.
+ *
+ * @param {string} label
+ * @param {boolean} [capitalise=false]
+ * @returns {string}
+ */
+function article(label, capitalise = false) {
+  const isVowel = VOWELS.has(label[0].toLowerCase());
+  if (capitalise) return isVowel ? 'An' : 'A';
+  return isVowel ? 'an' : 'a';
+}
+
+/**
+ * Return the side phrase for a given side value.
+ * 'center' → 'in front of you'
+ * 'left'   → 'to your left'
+ * 'right'  → 'to your right'
+ *
+ * @param {'left'|'center'|'right'} side
+ * @returns {string}
+ */
+function sidePhrase(side) {
+  if (side === 'center') return 'in front of you';
+  return `to your ${side}`;
+}
 
 /**
  * Build a short English sentence from a detection array.
@@ -36,10 +71,17 @@ export function buildSentence(detections) {
 
   if (top.length === 1) {
     const { label, side } = top[0];
-    return `A ${label}. To your ${side}.`;
+    const art = article(label, true);
+    const phrase = sidePhrase(side);
+    // Capitalise first word of phrase: 'in front of you' → 'In front of you'
+    const phraseCapital = phrase[0].toUpperCase() + phrase.slice(1);
+    return `${art} ${label}. ${phraseCapital}.`;
   }
 
   // Two objects
   const [first, second] = top;
-  return `A ${first.label} to your ${first.side} and a ${second.label} to your ${second.side}.`;
+  return (
+    `${article(first.label, true)} ${first.label} ${sidePhrase(first.side)} ` +
+    `and ${article(second.label)} ${second.label} ${sidePhrase(second.side)}.`
+  );
 }

@@ -205,8 +205,15 @@ first), break ties by `score` descending. Take at most 2.
 
 Output forms:
 - 0 objects → `''`
-- 1 object  → `'A <label>. To your <side>.'`
+- 1 object  → `'A <label>. To your <side>.'` / `'An <label>. In front of you.'`
 - 2 objects → `'A <label> to your <side> and a <label> to your <side>.'`
+
+Article rule: use `"An"` / `"an"` when the label's first character is a vowel
+(`a e i o u`, case-insensitive); use `"A"` / `"a"` otherwise.
+
+Side-phrase rule: use `"in front of you"` when `side === 'center'`; use
+`"to your <side>"` for `'left'` and `'right'`. The phrase "to your center"
+must never appear in output.
 
 ### 3.5 `kit/hear/index.js`
 
@@ -354,6 +361,8 @@ The following properties hold for all valid inputs and are suitable for
 | P-1 | `buildSentence(dets)` contains at most 2 object references for any input array | `fc.array(detectionArb)` |
 | P-2 | `buildSentence([])` is always `''` | constant |
 | P-3 | `buildSentence` output length ≤ 120 characters for any ≤10 detections | `fc.array(detectionArb, {maxLength:10})` |
+| P-12 | `buildSentence` output never contains the substring `"to your center"` for any input | `fc.array(detectionArb)` |
+| P-13 | `buildSentence` output never contains `" a "` or starts with `"A "` immediately before a vowel-initial label | `fc.array(detectionArb)` with vowel-initial labels |
 | P-4 | `toSide(cx, false)` for cx in [0, 0.4) is always `'left'` | `fc.float({min:0, max:0.3999})` |
 | P-5 | `toSide(cx, false)` for cx in (0.6, 1] is always `'right'` | `fc.float({min:0.6001, max:1})` |
 | P-6 | `toSide(cx, true)` mirrors `toSide(cx, false)`: left↔right, center unchanged | `fc.float({min:0, max:1})` |

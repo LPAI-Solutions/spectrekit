@@ -69,14 +69,16 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 **REQ-13** When a detection array is provided, the system SHALL produce a single English sentence of at most two objects, ordering by proximity (smallest box-centre distance from bottom of frame, i.e. largest y+h value) then by score descending as a tie-breaker.
 
-**REQ-14** When producing a sentence, the system SHALL use the form `'A <label>. To your <side>.'` for one object, or `'A <label> to your <side> and a <label> to your <side>.'` for two.
+**REQ-14** When producing a sentence, the system SHALL use the article "An" before labels whose first character is a vowel (a, e, i, o, u, case-insensitive) and "A" otherwise. For side `'center'` the system SHALL use "in front of you" instead of "to your center". The resulting forms are: one object → `'A <label>. To your <side>.'` / `'An <label>. In front of you.'`; two objects → `'A <label> to your <side> and a <label> to your <side>.'` with matching article and side-phrase for each object.
 
 **REQ-15** When the detection array is empty, the system SHALL return the empty string `''`.
 
 **Acceptance criteria**
 
 - AC-16: Given three detections, the sentence contains exactly two object references.
-- AC-17: Given one detection, the sentence matches the form `'A <label>. To your <side>.'`.
+- AC-17: Given one detection, the sentence matches the form `'A <label>. To your <side>.'` for consonant-initial labels and non-center sides, `'An <label>. To your <side>.'` for vowel-initial labels and non-center sides, and `'An <label>. In front of you.'` / `'A <label>. In front of you.'` for side `'center'`.
+- AC-17a: The article "An" is used when the label's first character is a, e, i, o, or u (case-insensitive); "A" is used otherwise.
+- AC-17b: The phrase "in front of you" is used instead of "to your center" whenever side is `'center'`; the phrase "to your center" never appears in any output.
 - AC-18: Given zero detections, the sentence is `''`.
 - AC-19: The function is pure and synchronous (no I/O, no state).
 - AC-20: The sentence never exceeds 120 characters.
