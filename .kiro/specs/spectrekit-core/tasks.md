@@ -30,7 +30,7 @@ requirements.md. Tests are included in the same run as the code.
   - Unit tests for 0, 1, 2, 3+ detections (`AC-16`–`AC-18`, `AC-20`).
   - → REQ-13, REQ-14, REQ-15
 
-- [ ] 5. **Create `kit/see/basic.js`**
+- [x] 5. **Create `kit/see/basic.js`**
   - Load COCO-SSD lite or EfficientDet-Lite0 via ONNX Runtime WASM, `wasmPaths` self-hosted.
   - Emit `kit:progress` events during load.
   - Test with a stub model that returns fixed boxes; assert result shape and score range (`AC-6`, `AC-10`).
