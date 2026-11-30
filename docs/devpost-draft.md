@@ -10,6 +10,12 @@ SpectreKit: Haunted Mirror and Find by Voice (working titles)
 
 A small kit that sees, hears and speaks, for blind people. Your camera and your voice never leave your device.
 
+## In short (first screen)
+
+- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
+- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 234 tests, 19 properties, green 10 times in a row.
+- **Exactly how we used Kiro:** 30 headless Kiro CLI runs, each logged with time and credits (46.45 in total), every Kiro mistake with its fix. **[update after the last run]**
+
 ## Inspiration
 
 Many apps that describe the world for blind people send the camera picture to a server. That means an account, a connection, and somebody else's computer looking into your kitchen. In 2020 an estimated 43.3 million people were blind (The Lancet Global Health, 2021). We wanted to show that the useful part can run in the browser, on the device, with nothing sent anywhere.
@@ -19,7 +25,7 @@ Many apps that describe the world for blind people send the camera picture to a 
 SpectreKit is a skeleton with three blocks: **see**, **hear** and **speak**. We built two different apps from the same blocks.
 
 - **Haunted Mirror** looks once when you press Enter and says what is in front of you and on which side: "A cup to your left and a chair in front of you." With WebGPU, a detail button gives a full sentence.
-- **Find by Voice** listens first. You say "find my cup". The app watches through the camera and tells you as soon as it sees the cup: "Cup, to your left." If it does not know a word, it says so: "I do not know that one."
+- **Find by Voice** listens first. You say "find my cup". The app watches through the camera and tells you as soon as it sees the cup: "Cup, to your left." If it does not know a word, it says so: "I do not know that one." **[when built]** An optional guiding sound comes from the side where the cup is and beats faster as the cup moves to the centre of the picture, with a final tone and "Right in front of you." It uses plain Web Audio, no extra download.
 
 No account, no server, no tracking. A network counter on the page shows every request; after the first load it stays at zero, and the apps work offline. **[when built]**
 
@@ -36,6 +42,8 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 - **Speed on an old laptop.** Our first object model needed 13 seconds per picture on an Intel MacBook. The fastest one we found was AGPL-licensed, so we did not use it. We measured the free alternatives on ten test pictures and picked D-FINE small: 8 of 10 right, 1.3 s per picture on that laptop.
 - **Kiro's first hooks never ran.** The agent had no tools, so the model printed a fake tool call and said the hook had fired. We only saw it in the JSON log. Kiro wrote a bugfix spec for its own mistake and fixed it.
 - **One stray request when offline.** The model library still asked our own server for an optional file. Kiro added a small module that answers that request locally. Measured afterwards: zero requests.
+
+- **Speech recognition with an accent.** One of us read ten English sentences as a non-native speaker: 29.5 % word errors with the small on-device model. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
 
 ## Accomplishments that we're proud of
 

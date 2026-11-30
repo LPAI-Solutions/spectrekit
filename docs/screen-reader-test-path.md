@@ -40,6 +40,7 @@ Turn off the monitor or close your eyes for steps 3 to 9. Use only the keyboard 
 9. **Time limit.** Search for something that is not in the room. Pass: after the time limit you hear "I could not see it yet. Try turning slowly."
 10. **No sound only.** Pass: every message you heard from the app voice is also in the live region, and nothing is shown only by colour.
 11. **Offline.** Turn off Wi-Fi, reload, repeat step 4 and 5. Pass: it still works.
+12. **Guiding sound (optional, only if built).** With headphones, search for the cup and move the camera. Pass: the sound comes from the side where the cup is, beats faster as the cup gets central, ends with a final tone and "Right in front of you."; there is no sound while the cup is out of view; the switch turns it off; with "Speak results" off it is silent.
 
 ## Log
 

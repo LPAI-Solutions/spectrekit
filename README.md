@@ -7,6 +7,20 @@
 
 SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser. There is no account, no server and no tracking.
 
+| Measured on a weak laptop (Intel Core i5, 4 cores, 8 GB, Chrome) | |
+|---|---|
+| First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
+| Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
+| Network requests after the first load (offline test) | **0** |
+| Speech recognition (Moonshine tiny), non-native speaker, 10 sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
+
+| Built with Kiro | |
+|---|---|
+| Kiro CLI runs, each logged with time and credits | **30**, 46.45 credits ([build log](docs/kiro-build-log.md)) |
+| Specs → tasks → tests | every task from a Kiro spec; **234 tests**, **19 fast-check property tests**, green 10 times in a row |
+| Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
+| Kiro's mistakes, found and fixed | all listed in the build log |
+
 **Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 28 MB. The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline.
 
 ## Two apps on one kit
@@ -24,6 +38,8 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers (median 5.4 s per picture on an Intel MacBook Pro with a Core i5 and 8 GB).
 - **Find by Voice** only finds those 80 objects. For anything else it says "I do not know that one."
 - Directions come only from where the object is in the picture: left, in front, right. The apps do not measure distance.
+- **[when built]** Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.
+- Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
 
 ## Safety
 
