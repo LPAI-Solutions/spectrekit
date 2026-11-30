@@ -47,6 +47,20 @@ Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive`), driven by the team'
 5. **Ticked with failing tests (run 17), half fix (run 18).** Kiro ticked task 3 although two property tests could not even start, and the first fix ignored the explicit instruction to check which side of 0.4 the rounded bound lands on. Found by the team running the tests; fixed by Kiro in run 19 with the counterexample.
 6. **Test code weaker than product code (runs 22–24).** The sentence code was right at once; the new property test needed two rounds (false positive, then a flaky regex). Lesson: the team runs every new property test many times before accepting it (20 runs since run 24).
 
+## Which hooks really reach Kiro (known limit, 2026-11-30)
+
+Measured in run 21 with `--output-format stream-json`:
+
+| Hook | Trigger | Fires? | Reaches the model? |
+|---|---|---|---|
+| net-guard | preToolUse (write) | yes | yes: blocks the write (exit 2), message in the tool result |
+| secret-guard | preToolUse (write) | yes | yes: blocks the write (exit 2), message in the tool result |
+| model-size-check | userPromptSubmit | yes | yes: its table is quoted by Kiro |
+| tests-after-write | postToolUse (write) | script works when the team pipes the event in | **no**: nothing reached Kiro |
+| docs-on-stop | stop | runs after the last answer | **no**: by design it comes after Kiro's last word |
+
+Explanation (team, not re-verified inside Kiro CLI 3.7.1, 0 credits spent): in the hook model Kiro CLI inherited from Amazon Q Developer CLI, stdout is added to the model's context only for agentSpawn and userPromptSubmit; preToolUse can block with exit code 2; postToolUse and stop output is not given back to the model. So tests-after-write and docs-on-stop act as reminders for humans in an interactive session, not as feedback to the agent. The team therefore runs `npm test` itself after every run (see the table above).
+
 ## Tor 1 measurements (team, outside Kiro)
 
 The measuring page lives outside this repository (`~/spectrekit-mess`). Models it downloads from huggingface.co (file sizes from the Hugging Face API, 2026-11-30 09:06):
