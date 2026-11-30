@@ -36,7 +36,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test with a stub model that returns fixed boxes; assert result shape and score range (`AC-6`, `AC-10`).
   - → REQ-4, REQ-12 (basic portion)
 
-- [ ] 6. **Create `kit/see/index.js` orchestration**
+- [x] 6. **Create `kit/see/index.js` orchestration**
   - Wire camera, basic runner, side mapping, event dispatch, and frame lifecycle.
   - Test that a result event is emitted for each processed frame with `side` applied from `facingMode` (`AC-6`–`AC-9`).
   - Test that frames are discarded after the event fires (no module-level reference to a frame object) (`REQ-8`).

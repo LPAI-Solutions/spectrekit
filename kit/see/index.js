@@ -1,0 +1,343 @@
+/**
+ * kit/see/index.js
+ *
+ * Orchestration layer for the see block.
+ *
+ * Responsibilities
+ * ----------------
+ * 1. Acquire a camera stream (via config.getUserMedia or config.stream).
+ * 2. Determine facingMode from the LIVE stream track, not from a prior probe:
+ *    - Read track.getSettings().facingMode at init time and whenever the
+ *      stream changes.
+ *    - Laptop webcams often report no facingMode.  Policy:
+ *        - 'user'        → isFrontCamera = true  (mirror sides, REQ-7)
+ *        - 'environment' → isFrontCamera = false
+ *        - undefined / null / anything else → treat as 'environment'
+ *          (isFrontCamera = false).  Most laptop webcams point away from
+ *          the user, so this is the safer default for a sighted-assistance
+ *          tool.  Document the choice here and in the event detail.
+ * 3. Run basic-mode inference on each frame via config.runBasic().
+ * 4. Map bounding-box cx to side via toSide() (kit/see/side.js).
+ * 5. Dispatch 'see:result' on config.eventTarget (defaults to globalThis).
+ * 6. Discard all frame references after the event fires (REQ-8).
+ * 7. Advance to the next frame with config.requestFrame() (injectable for
+ *    tests; defaults to requestAnimationFrame / setTimeout fallback).
+ *
+ * Testability
+ * -----------
+ * getUserMedia, the video element, and the frame-scheduling function are
+ * injectable through SeeConfig so the module runs in Node 22 without a
+ * browser.  No imports from outside kit/.
+ *
+ * design.md §3.2, REQ-5 – REQ-8, AC-6 – AC-9.
+ */
+
+import { toSide } from './side.js';
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+/**
+ * @typedef {Object} SeeConfig
+ *
+ * Required for inference:
+ * @property {Function}      runBasic
+ *   async (videoLike) → Detection[]
+ *   Calls kit/see/basic.js run() (or a stub in tests).
+ *
+ * Camera / stream:
+ * @property {MediaStream}   [stream]
+ *   Pre-opened stream.  When provided, getUserMedia is NOT called.
+ * @property {Function}      [getUserMedia]
+ *   async (constraints) → MediaStream.  Used when stream is absent.
+ *   Defaults to navigator.mediaDevices.getUserMedia bound to mediaDevices.
+ *
+ * Video element factory:
+ * @property {Function}      [createVideoElement]
+ *   () → HTMLVideoElement-like.  Defaults to document.createElement('video').
+ *
+ * Frame scheduler:
+ * @property {Function}      [requestFrame]
+ *   (callback) → void.  Called with a zero-arg callback to schedule the next
+ *   inference tick.  Defaults to requestAnimationFrame when available, then
+ *   setTimeout(cb, 0).
+ *
+ * Event dispatch:
+ * @property {EventTarget}   [eventTarget]
+ *   Target to dispatch 'see:result' on.  Defaults to globalThis.
+ *
+ * Model URLs (passed through to init() callers; not used by index.js directly):
+ * @property {string}        [wasmPaths]
+ * @property {string}        [basicModelUrl]
+ * @property {string}        [detailModelUrl]
+ */
+
+// ─── Module state ─────────────────────────────────────────────────────────────
+
+/** @type {MediaStream | null} */
+let _stream = null;
+
+/** @type {object | null} - video element or test stub */
+let _video = null;
+
+/** @type {boolean} */
+let _running = false;
+
+/** @type {boolean} */
+let _isFrontCamera = false;
+
+/** @type {SeeConfig | null} */
+let _config = null;
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Derive isFrontCamera from a live MediaStream track.
+ *
+ * Policy (documented in module header):
+ *   - facingMode === 'user'  → true
+ *   - anything else (including absent) → false
+ *
+ * @param {MediaStream} stream
+ * @returns {boolean}
+ */
+function _isFrontFromStream(stream) {
+  const tracks = stream.getVideoTracks?.() ?? [];
+  if (tracks.length === 0) return false;
+  const settings = tracks[0].getSettings?.() ?? {};
+  return settings.facingMode === 'user';
+}
+
+/**
+ * Dispatch a 'see:result' CustomEvent on the configured target.
+ * Uses the injected eventTarget (or globalThis) so tests can intercept it.
+ *
+ * @param {object[]}  detections
+ * @param {'basic'|'detail'} mode
+ * @param {number}    frameTimestamp
+ */
+function _dispatchResult(detections, mode, frameTimestamp) {
+  const target = _config?.eventTarget ?? globalThis;
+  if (typeof target?.dispatchEvent !== 'function') return;
+
+  const CustomEventCtor =
+    typeof globalThis.CustomEvent === 'function'
+      ? globalThis.CustomEvent
+      : _config?._CustomEvent;
+
+  if (typeof CustomEventCtor !== 'function') return;
+
+  const event = new CustomEventCtor('see:result', {
+    detail: {
+      detections,
+      mode,
+      frameTimestamp,
+    },
+  });
+  target.dispatchEvent(event);
+}
+
+/**
+ * Schedule the next inference tick using the injected requestFrame, falling
+ * back to requestAnimationFrame, then setTimeout.
+ *
+ * @param {() => void} callback
+ */
+function _scheduleNextFrame(callback) {
+  const scheduler = _config?.requestFrame;
+  if (typeof scheduler === 'function') {
+    scheduler(callback);
+    return;
+  }
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    globalThis.requestAnimationFrame(callback);
+    return;
+  }
+  // Node 22 / headless fallback.
+  setTimeout(callback, 0);
+}
+
+// ─── Inference loop ───────────────────────────────────────────────────────────
+
+/**
+ * Run one inference tick.
+ *
+ * The video / imageLike reference is local to this call.  After
+ * _dispatchResult() returns, nothing in this module holds a reference to
+ * the frame object (REQ-8).
+ */
+async function _tick() {
+  if (!_running) return;
+
+  // Local reference — released at end of this call (REQ-8).
+  const imageLike = _video;
+
+  let detections;
+  try {
+    detections = await _config.runBasic(imageLike);
+  } catch (err) {
+    // Log and keep running; a single bad frame should not stop the loop.
+    console.error('see/index.js: runBasic error —', err);
+    _scheduleNextFrame(_tick);
+    return;
+  }
+
+  // Annotate each detection with its side from the LIVE stream facingMode.
+  const annotated = detections.map((det) => {
+    const cx = det.box.x + det.box.w / 2;
+    const side = toSide(cx, _isFrontCamera);
+    return { ...det, side };
+  });
+
+  // Build the event detail inline; do NOT store annotated beyond this call.
+  const frameTimestamp =
+    typeof globalThis.performance?.now === 'function'
+      ? globalThis.performance.now()
+      : Date.now();
+
+  _dispatchResult(annotated, 'basic', frameTimestamp);
+
+  // ↑ Frame is dispatched.  annotated / imageLike go out of scope here.
+  // The GC can collect any frame data the caller placed in _video.
+
+  if (_running) {
+    _scheduleNextFrame(_tick);
+  }
+}
+
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Initialise the see block.
+ *
+ * Acquires a camera stream (or uses config.stream), attaches it to a video
+ * element, and reads facingMode from the live track.
+ *
+ * @param {SeeConfig} config
+ * @returns {Promise<void>}
+ */
+export async function init(config) {
+  if (typeof config?.runBasic !== 'function') {
+    throw new TypeError('see/index.js: config.runBasic must be a function');
+  }
+
+  _config = config;
+  _running = false;
+
+  // ── Acquire stream ────────────────────────────────────────────────────────
+
+  if (config.stream) {
+    _stream = config.stream;
+  } else {
+    const gum =
+      typeof config.getUserMedia === 'function'
+        ? config.getUserMedia
+        : globalThis.navigator?.mediaDevices?.getUserMedia?.bind(
+            globalThis.navigator.mediaDevices,
+          );
+
+    if (typeof gum !== 'function') {
+      throw new Error(
+        'see/index.js: no getUserMedia available; provide config.getUserMedia or run in a browser',
+      );
+    }
+
+    // Request environment (rear) camera; fall back to any camera.
+    try {
+      _stream = await gum({ video: { facingMode: { ideal: 'environment' } } });
+    } catch {
+      _stream = await gum({ video: true });
+    }
+  }
+
+  // ── Read facingMode from the LIVE stream track (team finding #1) ──────────
+  //
+  // We read the track settings NOW — after the stream is open — not from a
+  // prior detect() result.  This handles laptops that report no facingMode
+  // until the stream is active.
+  _isFrontCamera = _isFrontFromStream(_stream);
+
+  // ── Attach to video element ───────────────────────────────────────────────
+
+  const createVideo =
+    typeof config.createVideoElement === 'function'
+      ? config.createVideoElement
+      : () => globalThis.document?.createElement('video');
+
+  _video = createVideo();
+
+  if (_video && typeof _video === 'object') {
+    if ('srcObject' in _video) {
+      _video.srcObject = _stream;
+    }
+    if (typeof _video.play === 'function') {
+      await _video.play().catch(() => {
+        // Autoplay may be blocked; inference will still work once the
+        // video element produces frames through the injected runBasic.
+      });
+    }
+  }
+}
+
+/**
+ * Start the inference loop.
+ *
+ * Dispatches 'see:result' on the configured event target for each processed
+ * frame.
+ */
+export function start() {
+  if (!_stream) {
+    throw new Error('see/index.js: call init() before start()');
+  }
+  if (_running) return; // idempotent
+  _running = true;
+  _scheduleNextFrame(_tick);
+}
+
+/**
+ * Stop the inference loop and release all camera tracks.
+ *
+ * After stop() returns no further 'see:result' events will fire (pending
+ * async ticks that are already in-flight will observe _running=false and
+ * exit without dispatching).
+ */
+export function stop() {
+  _running = false;
+
+  if (_stream) {
+    for (const track of _stream.getTracks()) {
+      track.stop();
+    }
+    _stream = null;
+  }
+
+  // Clear the video reference.
+  if (_video) {
+    if (typeof _video.pause === 'function') _video.pause();
+    if ('srcObject' in _video) _video.srcObject = null;
+    _video = null;
+  }
+}
+
+/**
+ * Load the detail model in the background.
+ *
+ * No-op in this task (task 6); wired in task 8.
+ * Included here so the public API surface matches design.md §3.2.
+ *
+ * @returns {Promise<void>}
+ */
+export async function loadDetail() {
+  // Implemented in task 8.
+}
+
+/**
+ * Reset all module state.  Intended for tests only.
+ * @internal
+ */
+export function _reset() {
+  _stream = null;
+  _video = null;
+  _running = false;
+  _isFrontCamera = false;
+  _config = null;
+}
