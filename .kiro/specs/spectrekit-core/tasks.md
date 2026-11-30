@@ -49,7 +49,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test that detail results include `description` (`AC-13`).
   - → REQ-9, REQ-10, REQ-11, REQ-12
 
-- [ ] 8. **Wire detail mode into `kit/see/index.js`**
+- [x] 8. **Wire detail mode into `kit/see/index.js`**
   - Add `loadDetail()` background path; assert it does not block the first basic result (`AC-15`).
   - Assert silent fallback to basic mode when WebGPU is unavailable (`AC-12`).
   - → REQ-9, REQ-11

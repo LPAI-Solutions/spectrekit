@@ -34,6 +34,18 @@
 
 import { toSide } from './side.js';
 
+// ─── Detail-mode state ────────────────────────────────────────────────────────
+
+/**
+ * Injected detail module. Set by loadDetail(); null until then.
+ * Shape: { loadDetail(), describe(imageLike), isLoaded() }
+ * @type {{ loadDetail: Function, describe: Function, isLoaded: Function }|null}
+ */
+let _detail = null;
+
+/** Capabilities object provided to loadDetail(). @type {{ gpuReady: boolean }|null} */
+let _caps = null;
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 /**
@@ -319,15 +331,66 @@ export function stop() {
 }
 
 /**
- * Load the detail model in the background.
+ * Wire in the detail module and start loading Florence-2 in the background.
  *
- * No-op in this task (task 6); wired in task 8.
- * Included here so the public API surface matches design.md §3.2.
+ * Must be called explicitly (e.g. when the user clicks a "Detail" button).
+ * Never called automatically — the basic loop must not block waiting for it.
  *
- * @returns {Promise<void>}
+ * Silent no-op when capabilities.gpuReady is false (AC-12).
+ * Fires-and-forgets the detail load so the first basic result is unaffected
+ * (AC-15). Load errors are logged to the console but do not propagate.
+ *
+ * @param {{
+ *   capabilities: { gpuReady: boolean },
+ *   detail: { loadDetail: Function, describe: Function, isLoaded: Function },
+ * }} detailConfig
+ * @returns {void}  — intentionally synchronous; caller must NOT await
  */
-export async function loadDetail() {
-  // Implemented in task 8.
+export function loadDetail(detailConfig) {
+  const { capabilities, detail } = detailConfig ?? {};
+
+  if (!capabilities || !detail) return; // bad call → silently ignore
+
+  _caps = capabilities;
+  _detail = detail;
+
+  // Guard: gpuReady false → never attempt the load. AC-12.
+  if (!_caps.gpuReady) return;
+
+  // Fire-and-forget: do NOT await. This keeps the basic loop unblocked and
+  // ensures the first 'see:result' fires before any detail work starts
+  // (AC-15). Errors are caught here so an unhandled rejection is never
+  // surfaced to the caller.
+  detail.loadDetail().catch((err) => {
+    console.error('see/index.js: detail model load failed —', err);
+  });
+}
+
+/**
+ * Describe a frame with the detail model when it is loaded, otherwise
+ * fall back silently to a basic-mode shaped result (AC-12).
+ *
+ * @param {ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} imageLike
+ * @returns {Promise<{ description?: string, mode: 'detail'|'basic' }>}
+ */
+export async function describeDetail(imageLike) {
+  if (_detail && _detail.isLoaded()) {
+    try {
+      return await _detail.describe(imageLike);
+    } catch (err) {
+      // Fall through to basic fallback on any describe error.
+      console.error('see/index.js: describeDetail error, falling back —', err);
+    }
+  }
+
+  // Silent fallback: run basic inference and return as a basic result (AC-12).
+  if (_config && typeof _config.runBasic === 'function') {
+    const detections = await _config.runBasic(imageLike);
+    return { detections, mode: 'basic' };
+  }
+
+  // No config (e.g. called before init) — return an empty basic result.
+  return { detections: [], mode: 'basic' };
 }
 
 /**
@@ -340,4 +403,6 @@ export function _reset() {
   _running = false;
   _isFrontCamera = false;
   _config = null;
+  _detail = null;
+  _caps = null;
 }
