@@ -101,7 +101,7 @@ tasks 1–3.
   - → REQ-FV-3, REQ-FV-8, REQ-FV-10, REQ-FV-31, REQ-FV-34, REQ-FV-36,
     AC-FV-1, AC-FV-8, AC-FV-9, AC-FV-30, AC-FV-33, AC-FV-35
 
-- [ ] 5. **Create `search-loop.js`: rate-limited inference loop**
+- [x] 5. **Create `search-loop.js`: rate-limited inference loop**
   - Implement `search(config)` per design §3.3: listen to `see:result`
     events, enforce ≤ 2 fps (MIN_INTERVAL_MS 500 ms), report first match
     and subsequent side changes (at most every SIDE_REPORT_INTERVAL_MS 2000
