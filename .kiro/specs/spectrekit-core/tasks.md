@@ -61,7 +61,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test that no network request occurs after models are cached (`AC-25`).
   - → REQ-16, REQ-17, REQ-18, REQ-19
 
-- [ ] 10. **Create `kit/speak/` block**
+- [x] 10. **Create `kit/speak/` block**
   - Local-voice path via `speechSynthesis` (localService only), Kokoro-82M fallback, queue/cancel, `enabled` toggle.
   - Test voice selection with a stubbed `getVoices()` (`AC-26`).
   - Property tests P-9 and P-10 for queue depth and cancel.

@@ -17,3 +17,4 @@ the team's own agent outside Kiro. Everything else in this repository comes from
 | 2026-11-30 | `README.md` (draft, full rewrite for two apps) | team (agent Jarvine) | text for humans, facts from the build log and the Tor 1 measurements |
 | 2026-11-30 | `docs/kiro-report.md`, `docs/devpost-draft.md` | team (agent Jarvine) | report and submission text, numbers taken from `docs/kiro-build-log.md` |
 | 2026-11-30 | `docs/screen-reader-test-path.md` | team (agent Jarvine) | manual test path for NVDA and VoiceOver; results must come from a person listening |
+| 2026-12-01 | checkbox of task 10 in `.kiro/specs/spectrekit-core/tasks.md` | team (agent Jarvine) | Kiro run 33 was throttled by the service after writing code and tests; team verified tests (10 of 10 green) and ticked the box. Code and tests are Kiro's |
