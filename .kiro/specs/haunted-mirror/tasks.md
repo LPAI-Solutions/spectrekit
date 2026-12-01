@@ -79,7 +79,7 @@ included in the same run as the code. Kit modules are imported from
     REQ-HM-13, REQ-HM-14, REQ-HM-15, REQ-HM-21, AC-HM-1, AC-HM-2, AC-HM-3,
     AC-HM-9, AC-HM-11, AC-HM-12, AC-HM-13
 
-- [ ] 6. **Mode badge and Detail opt-in UI**
+- [x] 6. **Mode badge and Detail opt-in UI**
   - `applyUpdate({mode:'basic'})` sets badge text to exactly
     "Basic mode: names 80 common objects and their side."
   - `applyUpdate({mode:'detail'})` sets badge to "Detail mode (WebGPU)".

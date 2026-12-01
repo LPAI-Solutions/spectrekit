@@ -221,11 +221,28 @@ export function setSpeakToggleChecked(enabled) {
 }
 
 /**
- * Hide the Detail button after the detail model has loaded
- * (REQ-HM-22; the button's DOM lifecycle for the gpuReady reveal is
- * handled by the mode-badge task).
+ * Detail button lifecycle, step 1 (REQ-HM-20, REQ-HM-23): when WebGPU is
+ * ready the button (hidden in index.html) is revealed; otherwise it is
+ * removed from the DOM. Call before bindDetailButton.
+ * @param {boolean} gpuReady
+ */
+export function setDetailAvailable(gpuReady) {
+  const btn = el('detail-btn');
+  if (!btn) return;
+  if (gpuReady) btn.removeAttribute('hidden');
+  else removeElement(btn);
+}
+
+/**
+ * Detail button lifecycle, step 2 (REQ-HM-22, AC-HM-24): remove the
+ * button from the DOM after the detail model has loaded.
  */
 export function hideDetailButton() {
   const btn = el('detail-btn');
-  if (btn) btn.setAttribute('hidden', '');
+  if (btn) removeElement(btn);
+}
+
+function removeElement(node) {
+  if (typeof node.remove === 'function') node.remove();
+  else node.parentNode?.removeChild?.(node);
 }

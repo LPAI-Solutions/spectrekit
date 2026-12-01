@@ -90,6 +90,7 @@ class FakeElement {
 class FakeDocument {
   constructor(elements) {
     this._byId = new Map(elements.map((e) => [e.id, e]));
+    for (const e of elements) e.remove = () => this._byId.delete(e.id);
   }
   getElementById(id) { return this._byId.get(id) ?? null; }
 }
@@ -426,12 +427,11 @@ describe('main.js — Speak results toggle', () => {
 // ─── Detail wiring ───────────────────────────────────────────────────────────
 
 describe('main.js — Detail opt-in wiring', () => {
-  it('is a no-op without WebGPU (REQ-HM-23)', async () => {
+  it('is a no-op without WebGPU: the Detail button is not in the DOM (REQ-HM-23)', async () => {
     const { doc, loadDetail } = await makeApp({
       capabilities: { gpuReady: false, localVoicesAvailable: true, facingMode: null },
     });
-    doc.getElementById('detail-btn').click();
-    await flush();
+    assert.equal(doc.getElementById('detail-btn'), null);
     assert.equal(loadDetail.calls, 0);
   });
 
@@ -466,7 +466,7 @@ describe('main.js — Detail opt-in wiring', () => {
       doc.getElementById('mode-badge').textContent,
       'Detail mode (WebGPU)',
     );
-    assert.equal(doc.getElementById('detail-btn').hidden, true, 'Detail button hidden after load (REQ-HM-22)');
+    assert.equal(doc.getElementById('detail-btn'), null, 'Detail button removed after load (REQ-HM-22)');
   });
 });
 

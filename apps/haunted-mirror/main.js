@@ -201,6 +201,9 @@ export async function createApp(deps = {}) {
   docRef?.getElementById?.('describe-btn')?.focus?.();
 
   // ── Step 8: wiring ───────────────────────────────────────────────────────
+  // REQ-HM-20 / REQ-HM-23: reveal Detail only with WebGPU, else remove it.
+  // Must run before bindDetailButton.
+  uiMod.setDetailAvailable?.(Boolean(state.capabilities?.gpuReady));
   uiMod.bindDescribeButton(onDescribe);
   uiMod.bindSpeakToggle(onSpeakToggle);
   uiMod.bindDetailButton(onDetailRequest);
