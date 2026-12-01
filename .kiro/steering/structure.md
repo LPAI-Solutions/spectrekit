@@ -12,7 +12,7 @@ spectrekit/
 │   ├── see/        # camera + detection: basic (D-FINE small/nano, transformers.js WASM)
 │   │               # and detail (Florence-2, WebGPU) modes, side mapping
 │   ├── hear/       # microphone + transcription: Moonshine tiny, Whisper fallback
-│   ├── speak/      # speechSynthesis localService, Kokoro-82M fallback
+│   ├── speak/      # speechSynthesis localService only (no fallback voice; Kokoro-82M removed in run 74)
 │   └── net/        # network counter: every request, origin, bytes
 ├── apps/
 │   ├── haunted-mirror/   # live camera description app

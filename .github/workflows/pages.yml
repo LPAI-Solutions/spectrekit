@@ -1,0 +1,70 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Copy vendor files
+        run: npm run vendor
+
+      - name: Build _site
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -eu
+          rm -rf _site
+          mkdir _site
+          cp index.html _site/index.html
+          cp -R apps _site/apps
+          cp -R kit _site/kit
+          cp -R vendor _site/vendor
+          cp -R onnx-wasm _site/onnx-wasm
+          rm -rf _site/apps/grandmas-tapes
+          find _site -name .gitkeep -delete
+          sed -i "s|href=\"#source-link\"|href=\"${SOURCE_URL}\"|" _site/index.html
+          if grep -q 'href="#source-link"' _site/index.html; then
+            echo "source link was not set" >&2
+            exit 1
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

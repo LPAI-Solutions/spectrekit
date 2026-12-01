@@ -22,14 +22,20 @@ if [ "$triggered" -eq 0 ]; then
     exit 0
 fi
 
-# Budget: 250 MB = 262144000 bytes
-BUDGET_MB=250
+# Two budgets (MB):
+#   always loaded (basic + speech): 60
+#   optional on request (detail):   250
+ALWAYS_BUDGET_MB=60
+OPTIONAL_BUDGET_MB=250
+BASIC_MB=11.2
+SPEECH_MB=32.1
+DETAIL_MB=223.0
 
 # --- model inventory from kit/config.js ------------------------------------
 # Sizes: D-FINE small q8 from kit/config.js; Moonshine and Florence-2 as
 # stated in README.md (measured download of the speech model: 32.1 MB).
 {
-    echo "📊 model-size-check (${BUDGET_MB} MB budget from .kiro/specs/spectrekit-core)"
+    echo "📊 model-size-check (budgets: always loaded ${ALWAYS_BUDGET_MB} MB, optional on request ${OPTIONAL_BUDGET_MB} MB)"
     echo ""
     echo "Models in use (kit/config.js):"
     echo "    11.2 MB  D-FINE small q8, onnx-community/dfine_s_coco-ONNX (basic mode, WASM)"
@@ -54,7 +60,13 @@ BUDGET_MB=250
     fi
 
     echo ""
-    echo "Basic mode + speech: 43.3 MB. With Detail: 266.3 MB of ${BUDGET_MB}.0 MB (107%)."
-    echo "⚠️  The three models together are over the budget by 16.3 MB; Detail is optional and loads only on request."
+    awk -v basic="$BASIC_MB" -v speech="$SPEECH_MB" -v detail="$DETAIL_MB" \
+        -v ab="$ALWAYS_BUDGET_MB" -v ob="$OPTIONAL_BUDGET_MB" 'BEGIN {
+        always = basic + speech
+        printf "Always loaded (basic + speech): %.1f MB of %d MB (%d%%).\n", always, ab, always * 100 / ab
+        if (always > ab) printf "⚠️  Always-loaded models are over the budget by %.1f MB.\n", always - ab
+        printf "Optional on request (Detail):   %.1f MB of %d MB (%d%%).\n", detail, ob, detail * 100 / ob
+        if (detail > ob) printf "⚠️  The detail model is over its budget by %.1f MB.\n", detail - ob
+    }'
 }
 exit 0
