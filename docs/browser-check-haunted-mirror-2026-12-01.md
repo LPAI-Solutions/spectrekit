@@ -129,7 +129,7 @@ Team work, no Kiro run, no code changed. Commit `880f444`, served from a copy of
 
 The street video used in the checks above was only a test input. The apps are not meant for streets ("Do not use it to cross streets"), so no street scene is used in the video, in screenshots for the submission or in the README. From now on the fake camera shows an indoor picture (two cats on a couch with two remote controls).
 
-## Re-check after Kiro run 69 (F11), 21:33–21:42
+## Re-check after Kiro run 69 (F11), 21:31–21:36
 
 Team work, no Kiro run, no code changed. Commit `02904d4`, sound off as before, **indoor picture** as fake camera (two cats on a couch, two remote controls), fresh profile each run. Three runs of the same script.
 
