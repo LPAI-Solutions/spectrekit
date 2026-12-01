@@ -58,8 +58,18 @@ Nine steering files. The ones that did the most: `privacy.md` (no network after 
 
 Not used. The kit has no server and needs no outside data, so we kept the build offline as well.
 
+## What green tests did not catch
+
+All tests were green when we found these. Each one came from looking at the running apps or reading the code with fresh eyes, and each fix went back through Kiro with the measurement in the prompt.
+
+- **The camera frames never reached the detector (F1).** Tests stubbed the pipeline. Found in Chrome on day 2; fixed by Kiro run 44.
+- **Detail mode could never finish.** The Detail button downloaded the Florence-2 model, but no code path ever asked it for a description; the tests faked the event the kit never sent. A separate read-only review agent found it; Kiro run 73 wired it and replaced the fake-event tests with a test through the real loop.
+- **The first Describe on a first visit sometimes timed out (F12).** Our first guess (two downloads competing) was wrong, and Kiro built a fix for the wrong cause (run 70). Logging every event in the browser showed the camera and the model were fine, but the detection loop was driven by `requestAnimationFrame`, which Chrome pauses in a covered window. Run 75 moved it to a timer. A blind user may well have the window covered or the screen dark, so this mattered.
+- **Speech recognition of single words.** 6 of 20 object names were understood when read alone, 10 of 20 came back empty. The same speaker read 20 short sentences ("find my cup"): 13 of 20. Kiro run 72 changed the app to ask for a sentence, to ask again once, and to offer a list of the 80 objects for screen-reader users, with the real transcripts as test cases.
+
 ## What we would tell another team
 
 1. Read the JSON log, not the summary. A summary can say "done" when nothing was written.
 2. Run the tests yourself after each run, many times for new property tests.
 3. Log every run with its credits. That log is this report.
+4. Check the running app, not only the tests. Measure before you fix: our first guess for F12 was wrong.
