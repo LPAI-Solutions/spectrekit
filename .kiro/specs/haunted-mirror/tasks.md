@@ -19,7 +19,7 @@ included in the same run as the code. Kit modules are imported from
   - → REQ-HM-1, REQ-HM-2, REQ-HM-5, REQ-HM-10, REQ-HM-19, REQ-HM-31,
     REQ-HM-32, AC-HM-5, AC-HM-33, AC-HM-34
 
-- [ ] 2. **Create `ui.js`: DOM helpers and Speak toggle persistence**
+- [x] 2. **Create `ui.js`: DOM helpers and Speak toggle persistence**
   - Implement `applyUpdate(update)` covering all phases: loading, ready,
     describing, error.
   - Implement `bindDescribeButton`, `bindSpeakToggle`, `bindDetailButton`.
