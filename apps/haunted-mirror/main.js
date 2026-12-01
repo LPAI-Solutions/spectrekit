@@ -35,7 +35,7 @@ import { buildSentence } from '../../kit/see/sentence.js';
 import * as detailKit from '../../kit/see/detail.js';
 import { createFlorenceLoader } from '../../kit/see/transformers-loader.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
-import { registerOffline } from '../../kit/offline/register.js';
+import { registerOffline, createDeferredRegistration } from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as ui from './ui.js';
@@ -52,6 +52,18 @@ const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
 
 /** Spec: never silent for more than 10 seconds. */
 const CYCLE_TIMEOUT_MS = 10000;
+
+/**
+ * F12: limit for the first wait after the vision model has finished
+ * loading. On a first visit the first frame can take longer than 10 s
+ * (measured: the model took about 13 s to load, then the first frame ran
+ * past 10 s while the page was still busy). 30 s is three times the normal
+ * limit: it covers the slow first frame seen in Chrome with room to spare,
+ * and is still short enough for a real camera fault to be reported. The
+ * user hears "Still loading." every 10 s of it. Later cycles use
+ * CYCLE_TIMEOUT_MS.
+ */
+export const FIRST_CYCLE_TIMEOUT_MS = 30000;
 
 /** Error key → message shown and spoken (design.md §6). */
 const ERROR_MESSAGES = {
@@ -94,7 +106,7 @@ async function loadTransformersModule() {
 // ─── Offline use (REQ-HM-42) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '2';
+export const OFFLINE_VERSION = '3';
 
 /** The app's own worker, relative to the page. */
 export const OFFLINE_SW_URL = './sw.js';
@@ -193,6 +205,8 @@ export async function createApp(deps = {}) {
   const build = deps.buildSentence ?? buildSentence;
   const docRef =
     deps.document ?? (typeof document !== 'undefined' ? document : null);
+  // F12: deferred offline registration (arm/hold/release/trigger); optional.
+  const offline = deps.offline ?? null;
 
   // The event target kit/see dispatches 'see:result' on. When a
   // cameraConfig carries its own target (tests), that one wins.
@@ -263,14 +277,23 @@ export async function createApp(deps = {}) {
    * Wait for the outcome of one cycle: the next 'see:result', a
    * 'see:error', or the timeout, whichever comes first. Never waits for
    * ever (spec: never silent for more than 10 seconds).
+   *
+   * The wait is a chain of 10 s steps. After each step short of `limitMs`
+   * the user hears "Still loading." (only the first wait after the model
+   * has loaded runs longer than one step, see FIRST_CYCLE_TIMEOUT_MS); the
+   * camera error is only reported when `limitMs` is used up.
+   * @param {number} limitMs CYCLE_TIMEOUT_MS or FIRST_CYCLE_TIMEOUT_MS
    * @returns {Promise<{type: 'result'|'error'|'timeout', detail?: object}>}
    */
-  function waitForOutcome() {
+  function waitForOutcome(limitMs) {
     const setTimer = deps.setTimeout ?? globalThis.setTimeout;
     const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout;
     return new Promise((resolve) => {
       let timer = null;
+      let waited = 0;
+      let done = false;
       const finish = (outcome) => {
+        done = true;
         seeTarget.removeEventListener('see:result', onResult);
         seeTarget.removeEventListener('see:error', onError);
         clearTimer(timer);
@@ -278,12 +301,31 @@ export async function createApp(deps = {}) {
       };
       const onResult = (ev) => finish({ type: 'result', detail: ev?.detail ?? {} });
       const onError = (ev) => finish({ type: 'error', detail: ev?.detail ?? {} });
+      const arm = () => {
+        timer = setTimer(onStep, CYCLE_TIMEOUT_MS);
+        timer?.unref?.(); // a pending cycle must not keep Node alive
+      };
+      const onStep = () => {
+        if (done) return;
+        waited += CYCLE_TIMEOUT_MS;
+        if (waited >= limitMs) {
+          finish({ type: 'timeout' });
+          return;
+        }
+        uiMod.applyUpdate({ result: MODEL_STILL_LOADING_MESSAGE });
+        if (state.speakEnabled) speakMod.speak(MODEL_STILL_LOADING_MESSAGE);
+        arm();
+      };
       seeTarget.addEventListener('see:result', onResult);
       seeTarget.addEventListener('see:error', onError);
-      timer = setTimer(() => finish({ type: 'timeout' }), CYCLE_TIMEOUT_MS);
-      timer?.unref?.(); // a pending cycle must not keep Node alive
+      arm();
     });
   }
+
+  // F12: the first wait after the first model load gets the longer limit.
+  let visionLoadSeen = false;   // 'see:model-loading' came during this init
+  let visionLoaded = false;     // a model load has finished in this session
+  let firstWaitPending = false; // next waitForOutcome is the first one
 
   /**
    * F8: while the basic model downloads (camera.init is pending), tell
@@ -315,6 +357,7 @@ export async function createApp(deps = {}) {
       timer?.unref?.();
     };
     const onLoading = () => {
+      visionLoadSeen = true;
       if (started || stopped) return;
       started = true;
       say(MODEL_LOADING_MESSAGE);
@@ -344,6 +387,7 @@ export async function createApp(deps = {}) {
     state.describeCycles += 1;
     state.lastError = null; // each cycle starts clean; a press retries
     uiMod.applyUpdate({ phase: 'describing' });
+    offline?.hold?.(); // F12: no worker download in the middle of a cycle
 
     try {
       // Camera is opened lazily, on the first activation (REQ-HM-6).
@@ -359,6 +403,10 @@ export async function createApp(deps = {}) {
             eventTarget: cameraConfig.eventTarget ?? seeTarget,
           });
           state.cameraReady = true;
+          // F12: the model has just finished loading for the first time.
+          if (visionLoadSeen && !visionLoaded) firstWaitPending = true;
+          if (visionLoadSeen) visionLoaded = true;
+          visionLoadSeen = false;
         } finally {
           stopWatching();
         }
@@ -367,7 +415,9 @@ export async function createApp(deps = {}) {
       // Listen before starting the loop so no event is missed. start() is
       // idempotent; it also restarts a loop that stopped after
       // 'see:error' (frames-failing).
-      const outcome = waitForOutcome();
+      const limitMs = firstWaitPending ? FIRST_CYCLE_TIMEOUT_MS : CYCLE_TIMEOUT_MS;
+      firstWaitPending = false; // only the first wait gets the longer limit
+      const outcome = waitForOutcome(limitMs);
       cameraMod.start?.();
 
       const { type, detail } = await outcome;
@@ -396,6 +446,8 @@ export async function createApp(deps = {}) {
       // F9: Describe was disabled during the cycle, so the browser dropped
       // its focus; give it back now that the button is enabled again.
       focusDescribe();
+      // F12: the first result is in; now the offline worker may download.
+      offline?.trigger?.();
     } catch (err) {
       handleError(err);
     }
@@ -500,6 +552,7 @@ export async function createApp(deps = {}) {
     uiMod.applyUpdate({ error: message, phase: 'ready' });
     if (state.speakEnabled) speakMod.speak(message);
     focusDescribe();
+    offline?.release?.(); // F12: no result; the idle timer may run again
   }
 
   /**
@@ -526,10 +579,15 @@ export async function createApp(deps = {}) {
 // Node (tests) has no window, so importing this module never boots.
 
 if (typeof window !== 'undefined') {
-  createApp()
+  // F12: the worker is registered after the first result, or after an idle
+  // delay; never during the first model load or the first frame.
+  const offline = createDeferredRegistration({
+    register: () => registerOfflineWorker(),
+  });
+  createApp({ offline })
     .catch((err) => {
       console.error('haunted-mirror: boot failed —', err);
     })
     // After the page has started; not awaited, so it never delays Describe.
-    .then(() => { void registerOfflineWorker(); });
+    .then(() => { offline.arm(); });
 }

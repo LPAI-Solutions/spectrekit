@@ -17,9 +17,10 @@ import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
-import { createApp } from '../apps/haunted-mirror/main.js';
+import { createApp, FIRST_CYCLE_TIMEOUT_MS } from '../apps/haunted-mirror/main.js';
 import * as ui from '../apps/haunted-mirror/ui.js';
 import { buildSentence } from '../kit/see/sentence.js';
+import { createDeferredRegistration } from '../kit/offline/register.js';
 
 // ─── CustomEvent shim (older Node versions lack the global) ─────────────────
 
@@ -223,6 +224,7 @@ async function makeApp(opts = {}) {
     document: doc,
     cameraConfig: { eventTarget },
     loadDetail: loadDetail.load,
+    offline: opts.offline,
     ...(opts.setTimeout ? { setTimeout: opts.setTimeout, clearTimeout: opts.clearTimeout } : {}),
   });
 
@@ -504,15 +506,28 @@ describe('main.js — P-HM-3', () => {
 
 // ─── F3: errors and timeouts never leave Describe disabled ───────────────────
 
-/** Fake timer: captures callbacks and delays; fire() runs the latest. */
+/**
+ * Fake timer: captures callbacks and delays; fire() runs the latest.
+ * pending() is the number of timers that were set and neither cleared nor fired.
+ */
 function makeFakeTimer() {
+  const active = new Set();
   const t = {
     delays: [],
     cbs: [],
     cleared: 0,
-    setTimeout(cb, ms) { t.delays.push(ms); t.cbs.push(cb); return t.cbs.length; },
-    clearTimeout() { t.cleared += 1; },
-    fire() { t.cbs[t.cbs.length - 1](); },
+    setTimeout(cb, ms) {
+      t.delays.push(ms);
+      t.cbs.push(cb);
+      active.add(t.cbs.length);
+      return t.cbs.length;
+    },
+    clearTimeout(id) { t.cleared += 1; active.delete(id); },
+    fire() {
+      active.delete(t.cbs.length);
+      t.cbs[t.cbs.length - 1]();
+    },
+    pending() { return active.size; },
   };
   return t;
 }
@@ -715,6 +730,7 @@ async function makeLoadingApp(opts = {}) {
     cameraConfig: { eventTarget },
     setTimeout: timer.setTimeout,
     clearTimeout: timer.clearTimeout,
+    offline: opts.offline,
   });
   return { app, doc, eventTarget, cam, speak, timer };
 }
@@ -772,19 +788,102 @@ describe('main.js — F8 model loading', () => {
     assert.deepEqual(speak.spoken, [LOADING, 'A cup. To your left.']);
   });
 
-  it('model ready but no see:result within 10 s: the existing timeout message', async () => {
+  it('model ready but no frame: first wait is 30 s, "Still loading." at 10 s and 20 s, camera error only at 30 s (F12)', async () => {
+    const { doc, cam, speak, timer } = await makeLoadingApp();
+    const btn = doc.getElementById('describe-btn');
+    const region = doc.getElementById('result-region');
+    btn.click();
+    await flush();
+    cam.release();
+    await flush();
+    assert.equal(FIRST_CYCLE_TIMEOUT_MS, 30000);
+
+    timer.fire(); // 10 s after the model is ready
+    await flush();
+    assert.equal(region.textContent, 'Still loading.');
+    assert.equal(btn.disabled, true, 'still in the cycle, no camera error');
+    assert.notEqual(region.textContent, TIMEOUT_MSG);
+
+    timer.fire(); // 20 s
+    await flush();
+    assert.equal(region.textContent, 'Still loading.');
+    assert.equal(btn.disabled, true);
+    assert.deepEqual(speak.spoken, [LOADING, 'Still loading.', 'Still loading.']);
+
+    timer.fire(); // 30 s: now the camera error
+    await flush();
+    assert.equal(region.textContent, TIMEOUT_MSG);
+    assert.deepEqual(speak.spoken, [LOADING, 'Still loading.', 'Still loading.', TIMEOUT_MSG]);
+    assert.equal(btn.disabled, false);
+    assert.deepEqual(timer.delays, [10000, 10000, 10000, 10000], 'every step is 10 s: never silent longer');
+  });
+
+  it('a frame at 25 s still gives the sentence, with no camera error (F12)', async () => {
+    const { doc, eventTarget, cam, speak, timer } = await makeLoadingApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    cam.release();
+    await flush();
+    timer.fire();
+    timer.fire();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, 'A cup. To your left.');
+    assert.deepEqual(speak.spoken, [LOADING, 'Still loading.', 'Still loading.', 'A cup. To your left.']);
+  });
+
+  it('the second cycle (and a retry after the long timeout) still times out at 10 s (F12)', async () => {
+    const { doc, eventTarget, cam, speak, timer } = await makeLoadingApp();
+    const btn = doc.getElementById('describe-btn');
+    const region = doc.getElementById('result-region');
+    btn.click();
+    await flush();
+    cam.release();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    const spokenBefore = speak.spoken.length;
+
+    btn.click(); // second cycle: the camera is ready, no new model load
+    await flush();
+    assert.equal(cam.initCalls, 1);
+    timer.fire(); // 10 s
+    await flush();
+    assert.equal(region.textContent, TIMEOUT_MSG, 'camera error at 10 s, no "Still loading."');
+    assert.deepEqual(speak.spoken.slice(spokenBefore), [TIMEOUT_MSG]);
+    assert.equal(btn.disabled, false);
+  });
+
+  it('after the long first wait has timed out, the retry also uses 10 s (F12)', async () => {
     const { doc, cam, speak, timer } = await makeLoadingApp();
     const btn = doc.getElementById('describe-btn');
     btn.click();
     await flush();
     cam.release();
     await flush();
+    timer.fire();
+    timer.fire();
+    timer.fire(); // 30 s: error
+    await flush();
+    const spokenBefore = speak.spoken.length;
 
-    timer.fire(); // the cycle timeout is the latest timer
+    btn.click();
+    await flush();
+    timer.fire();
     await flush();
     assert.equal(doc.getElementById('result-region').textContent, TIMEOUT_MSG);
-    assert.deepEqual(speak.spoken, [LOADING, TIMEOUT_MSG]);
-    assert.equal(btn.disabled, false);
+    assert.deepEqual(speak.spoken.slice(spokenBefore), [TIMEOUT_MSG]);
+  });
+
+  it('a camera that sends no loading event keeps the 10 s limit on the first cycle', async () => {
+    const timer = makeFakeTimer();
+    const { doc } = await makeApp({ setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout });
+    doc.getElementById('describe-btn').click();
+    await flush();
+    timer.fire();
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, TIMEOUT_MSG);
   });
 
   it('a stale "still loading" timer does nothing after the model is ready', async () => {
@@ -895,5 +994,117 @@ describe('main.js — F9 focus after the cycle', () => {
     timer.fire();
     await flush();
     assertReadyAndFocused(doc, 'timeout');
+  });
+});
+
+// ─── F12: the offline worker is registered after the first result ───────────
+
+/** A deferred registration on fake timers; `registered` counts register() calls. */
+function makeOffline(registerImpl) {
+  const idle = makeFakeTimer();
+  const registered = [];
+  const offline = createDeferredRegistration({
+    register: async () => {
+      registered.push('register');
+      return registerImpl?.();
+    },
+    setTimeout: idle.setTimeout,
+    clearTimeout: idle.clearTimeout,
+  });
+  return { offline, idle, registered };
+}
+
+describe('main.js — F12 deferred offline registration', () => {
+  it('no registration before the first result; registered after it, once', async () => {
+    const { offline, registered } = makeOffline();
+    const { doc, eventTarget } = await makeApp({ offline });
+    offline.arm(); // what the bootstrap does after createApp()
+    const btn = doc.getElementById('describe-btn');
+
+    btn.click();
+    await flush();
+    assert.deepEqual(registered, [], 'not while the first cycle runs');
+
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.deepEqual(registered, ['register'], 'after the first sentence');
+
+    btn.click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.deepEqual(registered, ['register'], 'still once');
+  });
+
+  it('an empty result ("nothing recognised") also counts as the first result', async () => {
+    const { offline, registered } = makeOffline();
+    const { doc, eventTarget } = await makeApp({ offline });
+    offline.arm();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, []);
+    await flush();
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('while a cycle runs the idle timer is stopped; the worker does not start in the middle of the model load', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const { doc } = await makeApp({ offline });
+    offline.arm();
+    assert.equal(idle.pending(), 1);
+
+    doc.getElementById('describe-btn').click();
+    await flush();
+    assert.equal(idle.pending(), 0, 'idle timer held during the cycle');
+    assert.deepEqual(registered, []);
+  });
+
+  it('no cycle at all: registered after the idle delay', async () => {
+    const { offline, idle, registered } = makeOffline();
+    await makeApp({ offline });
+    offline.arm();
+    assert.deepEqual(idle.delays, [30000]);
+    assert.deepEqual(registered, []);
+    idle.fire();
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('a failed cycle (no result) does not register; the idle timer runs again', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const { doc } = await makeApp({
+      offline,
+      camera: { async init() { throw { code: 'camera-denied', message: 'x' }; }, start() {}, stop() {} },
+    });
+    offline.arm();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    assert.deepEqual(registered, []);
+    assert.equal(idle.pending(), 1, 'idle timer re-armed after the failure');
+    idle.fire();
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('a registration that fails does not change the cycle', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const { offline, registered } = makeOffline(() => { throw new Error('SecurityError'); });
+    const { doc, eventTarget, speak } = await makeApp({ offline });
+    offline.arm();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.deepEqual(registered, ['register']);
+    assert.equal(doc.getElementById('result-region').textContent, 'A cup. To your left.');
+    assert.deepEqual(speak.spoken, ['A cup. To your left.']);
+    assert.equal(doc.getElementById('describe-btn').disabled, false);
+  });
+
+  it('the app works without an offline helper (tests, older callers)', async () => {
+    const { doc, eventTarget } = await makeApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, 'A cup. To your left.');
   });
 });

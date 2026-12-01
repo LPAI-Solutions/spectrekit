@@ -397,7 +397,8 @@ and a `shell-manifest.json` next to it with a `version` and the list
 the app folder because a worker under `kit/offline/` only controls
 `/kit/offline/` and a plain static host cannot send `Service-Worker-Allowed`.
 `main.js` SHALL register it with `registerOffline` from
-`kit/offline/register.js` only after the page has started. Registration SHALL
+`kit/offline/register.js` only after the page has started, and at the time
+REQ-FV-49 sets (after the first finished cycle, or after an idle delay). Registration SHALL
 NOT delay the first Find, and a missing `serviceWorker` or a failed
 registration SHALL NOT change anything else in the app.
 
@@ -417,7 +418,7 @@ Hugging Face. The flag is read again at every model load, not only the first.
 - AC-FV-50: `apps/find-by-voice/sw.js` imports the kit worker. `main.js`
   calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
   after `createApp()` has finished, and without awaiting it in the Find path.
-  A registration that rejects or throws, and a browser without
+  (When it is called: AC-FV-55.) A registration that rejects or throws, and a browser without
   `serviceWorker`, leave start-up unchanged.
   Covered by `tests/offline-apps.test.js`.
 - AC-FV-51: The kit worker resolves relative `shellUrls` against the worker's
@@ -432,6 +433,47 @@ Hugging Face. The flag is read again at every model load, not only the first.
 - AC-FV-53 (team step, Chrome): after one online visit, with the network off
   the page reloads, the worker shows "activated and is running", Find works
   with the cached models, and the panel shows "Since load: 0 requests".
+
+---
+
+## 12. First Visit
+
+Added after finding F12 of the Haunted Mirror browser check
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, 21:31–21:36), which applies
+to this app in the same way: on a first visit the model load and the offline
+worker's download (about 42 MB) run at the same time, and the first frame
+after the model is ready is slow. Find by Voice has no 10 s camera error: its
+search timeout is 60 s (REQ-FV-23) and starts only when the camera and model
+are ready, so no limit needs to grow here. What applies is the rule that the
+user is never without a message, and the worker download. Existing numbers are
+unchanged.
+
+**REQ-FV-49** After the vision model has finished loading for the first time,
+and until the first frame has been read, the search status message SHALL be
+"Still loading." (every 10 s) and not "Still looking.". Later searches say
+"Still looking." from the start. The search timeout of REQ-FV-23 is not
+shortened. The offline worker (REQ-FV-47) SHALL be registered only after the
+first finished cycle (the first find, or any cycle that ends with a message
+and not with an error or a stop), or after the page has been idle for 30 s
+with no cycle running. While a cycle runs the idle timer is stopped; after a
+cycle that ends in an error or a stop it starts again. A failed or missing
+registration SHALL NOT change anything else in the app.
+
+**Acceptance criteria**
+
+- AC-FV-54: With a vision model that has just been loaded and no frame read
+  yet, the 10 s status message of a search is "Still loading."; after the first
+  `see:result` it is "Still looking."; in a later search it is "Still looking."
+  from the start; without a model download it is always "Still looking.". The
+  search timeout stays 60 s.
+  Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-55: The worker is not registered before the first finished cycle and
+  is registered once after it (first find, "I do not know that one.", too long,
+  declined or search timeout); an error or a stop does not register and starts
+  the idle timer again; with no cycle the worker is registered after 30 s; a
+  registration that throws or rejects leaves the cycle unchanged.
+  Covered by `tests/find-by-voice-main.test.js` and
+  `tests/offline-deferred.test.js`.
 
 ---
 

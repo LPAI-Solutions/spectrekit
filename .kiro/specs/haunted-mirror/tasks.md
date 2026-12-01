@@ -197,3 +197,28 @@ included in the same run as the code. Kit modules are imported from
     check, not part of this task.
   - → REQ-HM-41, REQ-HM-42, REQ-HM-43, AC-HM-46, AC-HM-47, AC-HM-48,
     AC-HM-49, AC-HM-50
+
+- [x] 12. **First visit (finding F12)**
+  - `main.js`: the first wait for a result after the first vision-model load
+    gets `FIRST_CYCLE_TIMEOUT_MS` (30 s) instead of 10 s; `waitForOutcome`
+    waits in 10 s steps and says "Still loading." after each step short of the
+    limit; the camera error comes only when the limit is used up. The retry
+    after that timeout and every later cycle keep 10 s.
+  - `kit/offline/register.js`: add `createDeferredRegistration` (idle delay
+    30 s; `arm`, `hold`, `release`, `trigger`; registers once; never throws).
+    `main.js` calls `hold()` at the start of a cycle, `trigger()` after the
+    first result, `release()` after a failed cycle; the bootstrap calls
+    `arm()` after `createApp()` settled. Registration never blocks start-up.
+  - `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json`
+    both changed from `"2"` to `"3"` (the shell files changed).
+  - Tests (`tests/haunted-mirror-main.test.js`, `tests/offline-deferred.test.js`,
+    `tests/offline-apps.test.js`, fake timers): the first cycle after a model
+    load says "Still loading." at 10 s and 20 s and reports the camera error at
+    30 s; a frame before that gives the sentence; the second cycle and a retry
+    time out at 10 s; no registration before the first result, one after it;
+    idle registration with no cycle; a failed cycle does not register; a
+    failing registration is harmless.
+  - Done when the code and the Node tests exist. Re-running the first visit in
+    Chrome (fresh profile, 3 runs, 10 Mbit/s) is a team step in the browser
+    check, not part of this task.
+  - → REQ-HM-44, AC-HM-51, AC-HM-52

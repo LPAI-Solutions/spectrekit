@@ -23,6 +23,72 @@
  */
 
 /**
+ * How long the page may stay idle before the worker is registered anyway
+ * (F12: the worker downloads about 42 MB, which must not compete with the
+ * first model load and the first frame).
+ */
+export const IDLE_REGISTER_MS = 30000;
+
+/**
+ * Delay a registration until the first successful result, or until the page
+ * has been idle for `idleMs`. The registration runs at most once and never
+ * throws; a failing `register` is logged and ignored.
+ *
+ * Calls (all safe to repeat, none throws):
+ *   arm()     start the idle timer (after the page has started)
+ *   hold()    a cycle is running: stop the idle timer, so the download does
+ *             not start in the middle of a first model load
+ *   release() a cycle ended without a result: start the idle timer again
+ *   trigger() the first successful result: register now
+ *
+ * @param {{ register: Function, idleMs?: number,
+ *           setTimeout?: Function, clearTimeout?: Function }} options
+ * @returns {{ arm: Function, hold: Function, release: Function,
+ *             trigger: Function, started: () => boolean }}
+ */
+export function createDeferredRegistration({
+  register,
+  idleMs = IDLE_REGISTER_MS,
+  setTimeout: setTimer = (...args) => globalThis.setTimeout(...args),
+  clearTimeout: clearTimer = (...args) => globalThis.clearTimeout(...args),
+} = {}) {
+  let timer = null;
+  let started = false;
+
+  const stopTimer = () => {
+    if (timer !== null) {
+      clearTimer(timer);
+      timer = null;
+    }
+  };
+
+  const trigger = () => {
+    if (started) return;
+    started = true;
+    stopTimer();
+    try {
+      Promise.resolve(register?.()).catch((err) => {
+        console.warn('[kit/offline] deferred registration failed:', err);
+      });
+    } catch (err) {
+      console.warn('[kit/offline] deferred registration failed:', err);
+    }
+  };
+
+  const arm = () => {
+    if (started) return;
+    stopTimer();
+    timer = setTimer(() => {
+      timer = null;
+      trigger();
+    }, idleMs);
+    timer?.unref?.(); // a pending idle timer must not keep Node alive
+  };
+
+  return { arm, hold: stopTimer, release: arm, trigger, started: () => started };
+}
+
+/**
  * Register the offline worker.
  *
  * @param {{ swUrl: string, version: string, navigatorImpl?: Object }} options

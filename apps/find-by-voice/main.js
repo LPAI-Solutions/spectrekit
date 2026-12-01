@@ -48,7 +48,7 @@ import * as speakKit from '../../kit/speak/index.js';
 import * as hearKit from '../../kit/hear/index.js';
 import { spokenName as kitSpokenName } from '../../kit/see/spoken-names.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
-import { registerOffline } from '../../kit/offline/register.js';
+import { registerOffline, createDeferredRegistration } from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as mic from './mic.js';
@@ -175,7 +175,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '2';
+export const OFFLINE_VERSION = '3';
 
 /** The app's own worker, relative to the page. */
 export const OFFLINE_SW_URL = './sw.js';
@@ -277,6 +277,19 @@ export async function createApp(deps = {}) {
   let guidancePlayer = deps.guidancePlayer ?? null; // otherwise created on first use
   let guidanceCleanup = null;
 
+  // F12: deferred offline registration (arm/hold/release/trigger); optional.
+  const offline = deps.offline ?? null;
+
+  // F12: until the first frame has been read after the first vision model
+  // load, the search ticker says "Still loading." (the first frame can be
+  // slow while the page is busy). Find has no 10 s camera limit: its search
+  // timeout is 60 s and starts only after the model is ready, so no limit
+  // needs to grow here.
+  let visionLoadSeen = false;    // 'see:model-loading' came during this init
+  let visionLoaded = false;      // a vision load has finished in this session
+  let firstFramePending = false; // loaded, but no frame has come yet
+  eventTarget.addEventListener('see:result', () => { firstFramePending = false; });
+
   // ── Boot (steps 1–5) ───────────────────────────────────────────────────────
   uiMod.applyUpdate({ phase: 'loading', mode: 'basic' });
 
@@ -320,14 +333,17 @@ export async function createApp(deps = {}) {
     return t;
   }
 
-  /** Repeat `text` every STATUS_INTERVAL_MS until stop() (10 s rule). */
+  /**
+   * Repeat `text` every STATUS_INTERVAL_MS until stop() (10 s rule).
+   * `text` may be a function, read each time, for a message that changes.
+   */
   function startTicker(text) {
     let timer = null;
     let stopped = false;
     const schedule = () => {
       timer = unref(setTimer(() => {
         if (stopped) return;
-        say(text);
+        say(typeof text === 'function' ? text() : text);
         schedule();
       }, STATUS_INTERVAL_MS));
     };
@@ -358,7 +374,10 @@ export async function createApp(deps = {}) {
       ticker?.stop();
       ticker = startTicker(MESSAGES.stillLoading);
     };
-    const onSee = onEvent(MESSAGES.modelLoading);
+    const onSee = () => {
+      visionLoadSeen = true;
+      onEvent(MESSAGES.modelLoading)();
+    };
     const onHear = onEvent(MESSAGES.speechLoading);
     eventTarget.addEventListener('see:model-loading', onSee);
     eventTarget.addEventListener('hear:model-loading', onHear);
@@ -403,6 +422,10 @@ export async function createApp(deps = {}) {
           eventTarget: cfg.eventTarget ?? eventTarget,
         });
         state.cameraReady = true;
+        // F12: the vision model has just finished loading for the first time.
+        if (visionLoadSeen && !visionLoaded) firstFramePending = true;
+        if (visionLoadSeen) visionLoaded = true;
+        visionLoadSeen = false;
       })().finally(() => { cameraInit = null; });
     }
     return cameraInit;
@@ -459,6 +482,7 @@ export async function createApp(deps = {}) {
     state.targetSpokenName = null;
     say(message, { phase: 'ready' });
     focusFind();
+    offline?.trigger?.(); // F12: a cycle has finished; the worker may download
   }
 
   /**
@@ -477,6 +501,7 @@ export async function createApp(deps = {}) {
     uiMod.applyUpdate({ error: message, phase: 'error' });
     if (state.speakEnabled) speakMod.speak(message);
     focusFind();
+    offline?.release?.(); // F12: no finished cycle; the idle timer may run again
   }
 
   /**
@@ -504,6 +529,7 @@ export async function createApp(deps = {}) {
     state.targetSpokenName = null;
     say(MESSAGES.stopped, { phase: 'ready' });
     focusFind();
+    offline?.release?.(); // a stop is not a result; the idle timer may run again
     return true;
   }
 
@@ -595,6 +621,7 @@ export async function createApp(deps = {}) {
     state.cycles += 1;
     state.lastError = null;
     uiMod.applyUpdate({ phase: 'listening' });
+    offline?.hold?.(); // F12: no worker download in the middle of a cycle
 
     // A cancelled cycle may leave the camera open when a pending init
     // finished late; release it unless a newer cycle is running.
@@ -687,7 +714,9 @@ export async function createApp(deps = {}) {
     uiMod.applyUpdate({ phase: 'searching' });
     say(`Looking for ${state.targetSpokenName}.`);
 
-    let ticker = startTicker(MESSAGES.stillLooking);
+    let ticker = startTicker(
+      () => (firstFramePending ? MESSAGES.stillLoading : MESSAGES.stillLooking),
+    );
 
     // The search timeout starts here, after camera and model are ready.
     searchHandle = searchFn({
@@ -703,6 +732,7 @@ export async function createApp(deps = {}) {
         // The size note is shown, not spoken.
         uiMod.applyUpdate({ result: msg.note ? `${msg.text} ${msg.note}` : msg.text });
         if (state.speakEnabled) speakMod.speak(msg.text);
+        offline?.trigger?.(); // F12: first find; the worker may download now
       },
       onTimeout(message) {
         if (token !== cycle) return;
@@ -756,10 +786,15 @@ export async function createApp(deps = {}) {
 // Node (tests) has no window, so importing this module never boots.
 
 if (typeof window !== 'undefined') {
-  createApp()
+  // F12: the worker is registered after the first finished cycle, or after
+  // an idle delay; never during the first model load or the first frame.
+  const offline = createDeferredRegistration({
+    register: () => registerOfflineWorker(),
+  });
+  createApp({ offline })
     .catch((err) => {
       console.error('find-by-voice: boot failed —', err);
     })
     // After the page has started; not awaited, so it never delays Find.
-    .then(() => { void registerOfflineWorker(); });
+    .then(() => { offline.arm(); });
 }

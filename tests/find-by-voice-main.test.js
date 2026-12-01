@@ -18,6 +18,7 @@ import {
 } from '../apps/find-by-voice/main.js';
 import * as ui from '../apps/find-by-voice/ui.js';
 import { search as realSearch } from '../apps/find-by-voice/search-loop.js';
+import { createDeferredRegistration } from '../kit/offline/register.js';
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
 
@@ -546,5 +547,206 @@ describe('voice words', () => {
     assert.equal(parseYesNo('Yeah'), 'yes');
     assert.equal(parseYesNo('nope'), 'no');
     assert.equal(parseYesNo('maybe'), null);
+  });
+});
+
+// ─── F12: first frame after the first model load; deferred worker ───────────
+
+/** Fake timers for the idle delay of the offline registration. */
+function makeIdleTimer() {
+  const t = {
+    delays: [],
+    cbs: [],
+    cleared: new Set(),
+    setTimeout(cb, ms) { t.delays.push(ms); t.cbs.push(cb); return t.cbs.length; },
+    clearTimeout(id) { t.cleared.add(id); },
+    pending() { return t.cbs.filter((_, i) => !t.cleared.has(i + 1)).length; },
+    fire() {
+      const i = t.cbs.findLastIndex((_, k) => !t.cleared.has(k + 1));
+      assert.ok(i >= 0, 'an idle timer is pending');
+      t.cleared.add(i + 1);
+      t.cbs[i]();
+    },
+  };
+  return t;
+}
+
+function makeOffline(registerImpl) {
+  const idle = makeIdleTimer();
+  const registered = [];
+  const offline = createDeferredRegistration({
+    register: async () => {
+      registered.push('register');
+      return registerImpl?.();
+    },
+    setTimeout: idle.setTimeout,
+    clearTimeout: idle.clearTimeout,
+  });
+  return { offline, idle, registered };
+}
+
+/** Next 10 s status timer that has not run or been cleared yet. */
+function pendingTick(r) {
+  return r.timers.find((t) => t.ms === 10000 && !t.cleared && !t.fired);
+}
+
+function runTick(r) {
+  const tick = pendingTick(r);
+  assert.ok(tick, 'a 10 s status timer is pending');
+  tick.fired = true;
+  tick.fn();
+}
+
+const announceLoading = async (target) => {
+  target.dispatchEvent(new CustomEvent('see:model-loading'));
+};
+
+describe('first search after the first model load (F12)', () => {
+  it('says "Still loading." every 10 s until the first frame, then "Still looking."', async () => {
+    const r = rig({ script: ['cup'], onCameraInit: announceLoading });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+
+    runTick(r);
+    assert.equal(r.region.textContent, MESSAGES.stillLoading);
+    runTick(r);
+    assert.equal(r.region.textContent, MESSAGES.stillLoading);
+    assert.deepEqual(
+      r.spoken.filter((s) => s === MESSAGES.stillLoading).length,
+      2,
+    );
+
+    r.eventTarget.dispatchEvent(new CustomEvent('see:result', { detail: { detections: [] } }));
+    runTick(r);
+    assert.equal(r.region.textContent, MESSAGES.stillLooking);
+  });
+
+  it('a later search, after a frame was read, says "Still looking." from the start', async () => {
+    const r = rig({ script: ['cup', 'cup'], onCameraInit: announceLoading });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    r.eventTarget.dispatchEvent(new CustomEvent('see:result', { detail: { detections: [] } }));
+    r.log.searches[0].cfg.onTimeout('I could not see it yet. Try turning slowly.');
+
+    r.find.keyDown('Enter'); // camera was released: init runs again, the model is already loaded
+    await settle();
+    assert.equal(r.log.searches.length, 2);
+    runTick(r);
+    assert.equal(r.region.textContent, MESSAGES.stillLooking);
+  });
+
+  it('without a model download the ticker stays "Still looking."', async () => {
+    const r = rig({ script: ['cup'] });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    runTick(r);
+    assert.equal(r.region.textContent, MESSAGES.stillLooking);
+  });
+
+  it('the search timeout is not shortened: the first search still gets the 60 s of search-loop.js', async () => {
+    const r = rig({ script: ['cup'], onCameraInit: announceLoading, realSearch: true });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    const searchTimer = r.timers.find((t) => t.ms === 60000);
+    assert.ok(searchTimer, 'search timeout is 60 s, more than the 30 s of Haunted Mirror');
+  });
+});
+
+describe('deferred offline registration (F12)', () => {
+  it('no registration before the first finished cycle; registered after it, once', async () => {
+    const { offline, registered } = makeOffline();
+    const r = rig({ script: ['blah', 'blah'], match: () => null, deps: { offline } });
+    await r.create();
+    offline.arm(); // what the bootstrap does after createApp()
+
+    r.find.keyDown('Enter');
+    await settle();
+    // endCycle("I do not know that one.") is the end of the first cycle.
+    assert.deepEqual(registered, ['register']);
+
+    r.find.keyDown('Enter');
+    await settle();
+    assert.deepEqual(registered, ['register'], 'still once');
+  });
+
+  it('while a cycle runs, nothing is registered and the idle timer is stopped', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const r = rig({ script: ['cup'], deps: { offline } });
+    await r.create();
+    offline.arm();
+    assert.equal(idle.pending(), 1);
+
+    r.find.keyDown('Enter');
+    await settle(); // searching: no result yet
+    assert.equal(idle.pending(), 0, 'idle timer held during the cycle');
+    assert.deepEqual(registered, []);
+  });
+
+  it('the first find registers the worker', async () => {
+    const { offline, registered } = makeOffline();
+    const r = rig({ script: ['cup'], deps: { offline } });
+    await r.create();
+    offline.arm();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.deepEqual(registered, []);
+    r.log.searches[0].cfg.onFound({ side: 'left', box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, first: true });
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('a stop is not a result: no registration, the idle timer runs again', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const r = rig({ script: ['cup'], deps: { offline } });
+    await r.create();
+    offline.arm();
+    r.find.keyDown('Enter');
+    await settle();
+    r.doc.key('Escape');
+    assert.deepEqual(registered, []);
+    assert.equal(idle.pending(), 1);
+    idle.fire();
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('a failed cycle does not register; the idle timer runs again', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const r = rig({
+      cameraError: { code: 'camera-denied', message: ERROR_MESSAGES['camera-denied'] },
+      deps: { offline },
+    });
+    await r.create();
+    offline.arm();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.deepEqual(registered, []);
+    assert.equal(idle.pending(), 1);
+  });
+
+  it('no cycle at all: registered after the idle delay', async () => {
+    const { offline, idle, registered } = makeOffline();
+    const r = rig({ deps: { offline } });
+    await r.create();
+    offline.arm();
+    assert.deepEqual(idle.delays, [30000]);
+    idle.fire();
+    assert.deepEqual(registered, ['register']);
+  });
+
+  it('a registration that fails does not change the cycle', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const { offline, registered } = makeOffline(() => { throw new Error('SecurityError'); });
+    const r = rig({ script: ['blah'], match: () => null, deps: { offline } });
+    const app = await r.create();
+    offline.arm();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.deepEqual(registered, ['register']);
+    assert.equal(r.region.textContent, MESSAGES.unknown);
+    assert.equal(app.state.phase, 'ready');
+    assertEnabledFocused(r);
   });
 });

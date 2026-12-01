@@ -291,7 +291,8 @@ message for more than 10 s.
 **REQ-HM-37** The system SHALL start the 10 s describe-cycle timeout only when
 the model is ready. When a cycle exceeds the timeout, the system SHALL
 announce the timeout message once and return to phase `ready` as described in
-REQ-HM-27.
+REQ-HM-27. The first wait after the first model load has a longer limit
+(REQ-HM-44).
 
 **REQ-HM-38** When a describe cycle ends (result, nothing recognised, error or
 timeout), the system SHALL place the focus on the Describe button.
@@ -320,7 +321,8 @@ once and return to phase `ready` as described in REQ-HM-27.
   Covered by `tests/haunted-mirror-main.test.js`.
 - AC-HM-41: When no result arrives within 10 s after the model is ready, the
   timeout message is announced exactly once and spoken exactly once, and the
-  state of AC-HM-32 holds.
+  state of AC-HM-32 holds. (Not in the first wait after the first model load:
+  there the limit is 30 s, AC-HM-51.)
   Covered by `tests/haunted-mirror-main.test.js`.
 - AC-HM-42: After every cycle end (result, nothing recognised, error,
   timeout), `document.activeElement` is the Describe button, which is enabled
@@ -363,7 +365,8 @@ and a `shell-manifest.json` next to it with a `version` and the list
 `kit/offline/` would only control `/kit/offline/`, and a plain static host
 cannot send `Service-Worker-Allowed`, so the worker lives in the app folder.
 `main.js` SHALL register it with `registerOffline` from
-`kit/offline/register.js` only after the page has started. Registration SHALL
+`kit/offline/register.js` only after the page has started, and at the time
+REQ-HM-44 sets (after the first result, or after an idle delay). Registration SHALL
 NOT delay the first Describe, and a missing `serviceWorker` or a failed
 registration SHALL NOT change anything else in the app.
 
@@ -384,7 +387,7 @@ load.
 - AC-HM-47: `apps/haunted-mirror/sw.js` imports the kit worker. `main.js`
   calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
   after `createApp()` has finished, and without awaiting it in the Describe
-  path. A registration that rejects or throws, and a browser without
+  path (when it is called: AC-HM-52). A registration that rejects or throws, and a browser without
   `serviceWorker`, leave start-up unchanged.
   Covered by `tests/offline-apps.test.js`.
 - AC-HM-48: The kit worker resolves relative `shellUrls` against the worker's
@@ -398,6 +401,51 @@ load.
 - AC-HM-50 (team step, Chrome): after one online visit, with the network off
   the page reloads, the worker shows "activated and is running", Describe
   works with the cached model, and the panel shows "Since load: 0 requests".
+
+---
+
+## 13. First Visit
+
+Added after the re-check of 2026-12-01 21:31–21:36
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, finding F12). Measured in
+Chrome on a first visit with a fresh profile, 1 of 3 runs: "Loading the
+vision model…" for about 13 s, then at about 20 s "Nothing came back from the
+camera. Please press Describe to try again."; the second press gave the right
+sentence. Likely cause (not proven): the model load and the offline worker's
+download of the shell files (about 42 MB) ran at the same time, and the first
+frame after the model was ready took longer than the 10 s cycle limit. A
+first visit is the case a jury sees. Existing numbers are unchanged.
+
+**REQ-HM-44** On a first visit the app SHALL not report the camera error
+("Nothing came back from the camera…") before 30 s have passed since the
+vision model finished loading. This longer limit applies only to the first
+wait for a result after the model has finished loading for the first time;
+every later cycle keeps the 10 s limit (REQ-HM-37). During the longer limit
+the app SHALL say "Still loading." every 10 s, so the user is never without a
+message for more than 10 s. The offline worker (REQ-HM-42) SHALL be
+registered only after the first result of a cycle (the first sentence, or the
+"nothing recognised" message), or after the page has been idle for 30 s with
+no cycle running. While a cycle runs the idle timer is stopped; after a cycle
+that ends without a result it starts again. A failed or missing registration
+SHALL NOT change anything else in the app.
+
+**Acceptance criteria**
+
+- AC-HM-51: With a camera whose model load has just finished and no frame
+  arriving: at 10 s and at 20 s the app says "Still loading." (shown and
+  spoken) and does not show the camera error; at 30 s it shows and speaks the
+  camera error once, and Describe is enabled and focused. A frame before 30 s
+  gives the normal sentence. In the second cycle, and in a retry after the
+  30 s timeout, the camera error comes at 10 s. A camera that never announces a
+  model download keeps the 10 s limit.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-52: The worker is not registered before the first result and is
+  registered once after it; a cycle that ends in an error does not register
+  and starts the idle timer again; with no cycle the worker is registered
+  after 30 s; a registration that throws or rejects leaves the cycle result
+  unchanged.
+  Covered by `tests/haunted-mirror-main.test.js` and
+  `tests/offline-deferred.test.js`.
 
 ---
 

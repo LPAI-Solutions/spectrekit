@@ -240,7 +240,7 @@ for (const app of APPS) {
       );
     });
 
-    it('registration runs after createApp() in the bootstrap, not awaited, never inside the app', () => {
+    it('registration is deferred (F12): the bootstrap arms an idle timer after createApp() settled and never calls the registration directly', () => {
       const src = stripComments(read(path.join(appDir(app), 'main.js')));
       const marker = "if (typeof window !== 'undefined')";
       const at = src.indexOf(marker);
@@ -250,9 +250,13 @@ for (const app of APPS) {
 
       assert.equal(head.split('registerOfflineWorker(').length - 1, 1, 'only the definition, no call inside createApp or elsewhere');
       assert.equal(head.includes('registerOffline('), false, 'main.js calls registerOffline only through the helper');
-      assert.match(bootstrap, /createApp\(\)[\s\S]*registerOfflineWorker\(\)/, 'called after createApp()');
-      assert.doesNotMatch(bootstrap, /await\s+registerOfflineWorker/, 'not awaited');
-      assert.match(bootstrap, /\.catch\([\s\S]*\.then\(/, 'runs also when the app failed to boot, after .catch');
+
+      const direct = /register:\s*\(\)\s*=>\s*registerOfflineWorker\(\)/;
+      assert.match(bootstrap, direct, 'the worker registration is only the callback of the deferred registration');
+      assert.equal(bootstrap.replace(direct, '').includes('registerOfflineWorker('), false, 'no other call');
+      assert.match(bootstrap, /createDeferredRegistration\(/);
+      assert.match(bootstrap, /createApp\(\{\s*offline\s*\}\)[\s\S]*\.catch\([\s\S]*\.then\([\s\S]*offline\.arm\(\)/, 'idle timer armed after createApp, also when it failed to boot');
+      assert.doesNotMatch(bootstrap, /await\s/, 'nothing is awaited');
     });
 
     it('configures the model env from navigator.onLine in the one loader function', () => {

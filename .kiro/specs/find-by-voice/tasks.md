@@ -255,3 +255,26 @@ tasks 1–3.
     check, not part of this task.
   - → REQ-FV-46, REQ-FV-47, REQ-FV-48, AC-FV-49, AC-FV-50, AC-FV-51,
     AC-FV-52, AC-FV-53
+
+- [x] 10. **First visit (finding F12)**
+  - `main.js`: until the first frame after the first vision-model load, the
+    10 s search status message is "Still loading." (then "Still looking."); the
+    search timeout (60 s, already longer than the 30 s first limit of Haunted
+    Mirror, and started only when the model is ready) is not changed. Find has
+    no 10 s camera error, so there is no limit to extend.
+  - `kit/offline/register.js` `createDeferredRegistration` (made in
+    haunted-mirror task 12). `main.js` calls `hold()` when Find is pressed,
+    `trigger()` at the first find and at every normal cycle end, `release()`
+    after an error or a stop; the bootstrap calls `arm()` after `createApp()`
+    settled. Registration never blocks start-up.
+  - `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json`
+    both changed from `"2"` to `"3"`.
+  - Tests (`tests/find-by-voice-main.test.js`, `tests/offline-deferred.test.js`,
+    `tests/offline-apps.test.js`, fake timers): "Still loading." until the
+    first frame, "Still looking." afterwards and in later searches; search
+    timeout stays 60 s; no registration before the first finished cycle, one
+    after it; idle registration with no cycle; error and stop do not register;
+    a failing registration is harmless.
+  - Done when the code and the Node tests exist. A first-visit run in Chrome
+    is a team step in the browser check, not part of this task.
+  - → REQ-FV-49, AC-FV-54, AC-FV-55

@@ -513,3 +513,36 @@ apps/find-by-voice/
 - The models stay with transformers.js (`env.useBrowserCache`); the worker
   does not cache them.
 - Team step: offline reload in Chrome after one online visit and one Find.
+
+---
+
+## 13. First Visit (REQ-FV-49)
+
+Finding F12 of the Haunted Mirror browser check, same design as section 11 of
+`.kiro/specs/haunted-mirror/design.md`.
+
+**No longer first limit here.** Find by Voice has no 10 s camera error. The
+search timeout (`SEARCH_TIMEOUT_MS`, 60 s in `search-loop.js`) is started by
+`search()`, which `main.js` calls only when the camera and the model are
+ready, and it is already longer than the 30 s of Haunted Mirror. It is not
+changed.
+
+**"Still loading." until the first frame.** `main.js` notes when
+`camera.init` dispatched `see:model-loading` and no vision load had finished
+before; after that load `firstFramePending` is true until the first
+`see:result` arrives. The search ticker (`startTicker`, every 10 s) now takes a
+function for its text: it says "Still loading." while `firstFramePending`, and
+"Still looking." after. In later searches (the camera is opened again for
+every search, but the model is already loaded) it says "Still looking." from
+the start. The ticker is the 10 s rule: the user is never without a message
+for more than 10 s.
+
+**Deferred worker.** Same `createDeferredRegistration` as in Haunted Mirror
+(`kit/offline/register.js`). `createApp({ offline })` calls `hold()` when Find
+is pressed, `trigger()` at the first find and at every normal cycle end
+(`endCycle`: "I do not know that one.", too long, declined, search timeout),
+and `release()` after an error (`failCycle`) or a stop (`cancelCycle`). The
+bootstrap calls `arm()` after `createApp()` settled (30 s idle timer).
+
+**Shell version.** `OFFLINE_VERSION` and `version` in `shell-manifest.json`
+are both `"3"`.

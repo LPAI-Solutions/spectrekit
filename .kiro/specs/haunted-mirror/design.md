@@ -279,7 +279,7 @@ back-off, and dispatches `see:error`. A successful frame resets the count.
 | No camera device | `'no-camera'` | "No camera was found on this device." |
 | Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
 | Detail model load failed | — | Silent in UI; mode badge stays at "Basic mode…"; error logged to console |
-| Cycle timeout (10 s after model ready) | `'timeout'` | "Nothing came back from the camera. Please press Describe to try again." |
+| Cycle timeout (10 s after model ready; 30 s for the first wait after the first model load, REQ-HM-44) | `'timeout'` | "Nothing came back from the camera. Please press Describe to try again." |
 | 5 failing frames in a row (`see:error`) | `'frames-failing'` | Message text set in the implementation; announced once |
 
 After every error in this table (except the silent detail failure) the app
@@ -394,9 +394,10 @@ the constant `TRANSFORMERS_SRC`; that file is listed explicitly.
 test keeps the two equal. Bump both whenever a listed file changes.
 
 **Registration.** `registerOfflineWorker()` in `main.js` calls
-`registerOffline({ swUrl: './sw.js', version })`. The browser bootstrap runs
-it after `createApp()` has settled and does not await it, so it cannot delay
-the first Describe. The helper catches everything; `registerOffline` already
+`registerOffline({ swUrl: './sw.js', version })`. It is not called at start-up:
+the browser bootstrap hands a deferred registration to `createApp()`, which
+runs it after the first result or after an idle delay (section 11), so the
+download cannot delay or compete with the first Describe. The helper catches everything; `registerOffline` already
 returns `null` without `navigator.serviceWorker`.
 
 **Models.** The worker never caches model files (see `sw-core.js`).
@@ -420,3 +421,39 @@ wraps the page's `fetch`.
 
 **Team step.** Real offline reload in Chrome: serve, visit once online, press
 Describe once (models cached), network off, reload.
+
+---
+
+## 11. First Visit (REQ-HM-44)
+
+Finding F12 of the browser check: on a first visit the model load and the
+worker's download of the shell files (about 42 MB) ran at the same time, and
+the first frame after the model was ready took longer than the 10 s cycle
+limit.
+
+**Longer first limit.** `waitForOutcome(limitMs)` in `main.js` waits in steps
+of 10 s. After every step short of `limitMs` it shows and speaks "Still
+loading."; when `limitMs` is used up it returns the timeout, which the existing
+`failCycle('timeout', …)` path announces. `FIRST_CYCLE_TIMEOUT_MS` is 30 s,
+three times the normal `CYCLE_TIMEOUT_MS`: it covers the first frame that ran
+past 10 s in Chrome with room to spare, and a real camera fault is still
+reported within half a minute. The longer limit is used once: the app notes
+that `camera.init` dispatched `see:model-loading` (a real download or load)
+and that no load had finished before; the next `waitForOutcome` then gets 30 s
+and the flag is cleared whatever the outcome. A retry after that timeout, and
+every later cycle, uses 10 s. A camera that never announces a load (the
+camera already open, tests) keeps 10 s. Because the steps are 10 s long, the
+user never waits longer than 10 s without a message.
+
+**Deferred worker.** `createDeferredRegistration` in `kit/offline/register.js`
+holds the registration back. `createApp({ offline })` calls `hold()` when a
+cycle starts, `trigger()` after the first result (sentence or "nothing
+recognised") and `release()` when a cycle ends in an error. The browser
+bootstrap calls `arm()` once `createApp()` has settled: a 30 s idle timer that
+registers the worker if no cycle has started. The registration runs once and
+is wrapped so that a throwing or rejecting `register` is logged and ignored
+(`registerOfflineWorker()` itself never throws).
+
+**Shell version.** `main.js` and the manifest changed, and the worker serves
+the shell from its cache first, so `OFFLINE_VERSION` and `version` in
+`shell-manifest.json` are now both `"3"` (a test keeps them equal).
