@@ -74,7 +74,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test that the net counter shows 0 after warm cache (`AC-35`).
   - → REQ-29, REQ-30, REQ-31
 
-- [ ] 12. **Implement loading order and progress orchestration**
+- [x] 12. **Implement loading order and progress orchestration**
   - Sequence: net install → detect → basic/hear/speak in parallel → first sentence; detail opt-in last.
   - Test that the first basic result fires before any detail load begins (`AC-39`).
   - Test that `kit:progress` is emitted per block (`AC-40`).
