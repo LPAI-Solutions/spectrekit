@@ -35,6 +35,7 @@ import { buildSentence } from '../../kit/see/sentence.js';
 import * as detailKit from '../../kit/see/detail.js';
 import { createFlorenceLoader } from '../../kit/see/transformers-loader.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
+import { registerOffline } from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as ui from './ui.js';
@@ -71,11 +72,50 @@ const FRAMES_FAILING_MESSAGE =
 const NOTHING_SEEN_MESSAGE =
   'I do not see anything I know. Try pointing the camera somewhere else.';
 
+/**
+ * Import the self-hosted transformers.js and set its env for the current
+ * online/offline state (REQ-HM-43). Used by the basic and the Detail path;
+ * the flag is read on every call, so a model loaded after the network went
+ * away does not wait for Hugging Face.
+ */
 async function loadTransformersModule() {
   try {
-    return await import(TRANSFORMERS_SRC);
+    const mod = await import(TRANSFORMERS_SRC);
+    if (mod?.env) {
+      configureModelEnv(mod.env, { offline: !globalThis.navigator?.onLine });
+    }
+    return mod;
   } catch (err) {
     console.error('main.js: self-hosted transformers.js not available —', err);
+    return null;
+  }
+}
+
+// ─── Offline use (REQ-HM-42) ────────────────────────────────────────────────
+
+/** Same value as "version" in shell-manifest.json (tests keep them equal). */
+export const OFFLINE_VERSION = '1';
+
+/** The app's own worker, relative to the page. */
+export const OFFLINE_SW_URL = './sw.js';
+
+/**
+ * Register the app's service worker. Never throws and never rejects: where
+ * serviceWorker is missing registerOffline returns null, and any other
+ * failure is logged and ignored, so the app starts the same way.
+ *
+ * @param {{ register?: Function, navigatorImpl?: object }} [opts] test hooks
+ * @returns {Promise<object|null>}
+ */
+export async function registerOfflineWorker({ register = registerOffline, navigatorImpl } = {}) {
+  try {
+    return (await register({
+      swUrl: OFFLINE_SW_URL,
+      version: OFFLINE_VERSION,
+      navigatorImpl,
+    })) ?? null;
+  } catch (err) {
+    console.warn('main.js: offline worker not registered —', err);
     return null;
   }
 }
@@ -98,9 +138,6 @@ async function browserCameraConfig(seeTarget) {
   const wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
   const transformers = await loadTransformersModule();
   if (transformers?.env) {
-    configureModelEnv(transformers.env, {
-      offline: !globalThis.navigator?.onLine,
-    });
     const wasm = transformers.env.backends?.onnx?.wasm;
     if (wasm) wasm.wasmPaths = wasmPaths;
   }
@@ -489,7 +526,10 @@ export async function createApp(deps = {}) {
 // Node (tests) has no window, so importing this module never boots.
 
 if (typeof window !== 'undefined') {
-  createApp().catch((err) => {
-    console.error('haunted-mirror: boot failed —', err);
-  });
+  createApp()
+    .catch((err) => {
+      console.error('haunted-mirror: boot failed —', err);
+    })
+    // After the page has started; not awaited, so it never delays Describe.
+    .then(() => { void registerOfflineWorker(); });
 }

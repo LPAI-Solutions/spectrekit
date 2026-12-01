@@ -48,6 +48,7 @@ import * as speakKit from '../../kit/speak/index.js';
 import * as hearKit from '../../kit/hear/index.js';
 import { spokenName as kitSpokenName } from '../../kit/see/spoken-names.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
+import { registerOffline } from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as mic from './mic.js';
@@ -147,21 +148,57 @@ export function parseYesNo(text) {
 
 let _transformers; // undefined = not tried yet; null = not available
 
+/**
+ * Import the self-hosted transformers.js once and set its env for the
+ * current online/offline state on EVERY call (REQ-FV-48): the camera path
+ * and the microphone path may run minutes apart, and the network can go
+ * away in between.
+ */
 async function loadTransformers() {
-  if (_transformers !== undefined) return _transformers;
-  try {
-    const mod = await import(TRANSFORMERS_SRC);
-    if (mod?.env) {
-      configureModelEnv(mod.env, { offline: !globalThis.navigator?.onLine });
-      const wasm = mod.env.backends?.onnx?.wasm;
-      if (wasm) wasm.wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
+  if (_transformers === undefined) {
+    try {
+      _transformers = await import(TRANSFORMERS_SRC);
+    } catch (err) {
+      console.error('main.js: self-hosted transformers.js not available —', err);
+      _transformers = null;
     }
-    _transformers = mod;
-  } catch (err) {
-    console.error('main.js: self-hosted transformers.js not available —', err);
-    _transformers = null;
   }
-  return _transformers;
+  const mod = _transformers;
+  if (mod?.env) {
+    configureModelEnv(mod.env, { offline: !globalThis.navigator?.onLine });
+    const wasm = mod.env.backends?.onnx?.wasm;
+    if (wasm) wasm.wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
+  }
+  return mod;
+}
+
+// ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
+
+/** Same value as "version" in shell-manifest.json (tests keep them equal). */
+export const OFFLINE_VERSION = '1';
+
+/** The app's own worker, relative to the page. */
+export const OFFLINE_SW_URL = './sw.js';
+
+/**
+ * Register the app's service worker. Never throws and never rejects: where
+ * serviceWorker is missing registerOffline returns null, and any other
+ * failure is logged and ignored, so the app starts the same way.
+ *
+ * @param {{ register?: Function, navigatorImpl?: object }} [opts] test hooks
+ * @returns {Promise<object|null>}
+ */
+export async function registerOfflineWorker({ register = registerOffline, navigatorImpl } = {}) {
+  try {
+    return (await register({
+      swUrl: OFFLINE_SW_URL,
+      version: OFFLINE_VERSION,
+      navigatorImpl,
+    })) ?? null;
+  } catch (err) {
+    console.warn('main.js: offline worker not registered —', err);
+    return null;
+  }
 }
 
 async function browserCameraConfig(eventTarget) {
@@ -719,7 +756,10 @@ export async function createApp(deps = {}) {
 // Node (tests) has no window, so importing this module never boots.
 
 if (typeof window !== 'undefined') {
-  createApp().catch((err) => {
-    console.error('find-by-voice: boot failed —', err);
-  });
+  createApp()
+    .catch((err) => {
+      console.error('find-by-voice: boot failed —', err);
+    })
+    // After the page has started; not awaited, so it never delays Find.
+    .then(() => { void registerOfflineWorker(); });
 }

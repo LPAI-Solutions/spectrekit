@@ -340,6 +340,67 @@ once and return to phase `ready` as described in REQ-HM-27.
 
 ---
 
+## 12. Offline Use
+
+Added after the browser check of 2026-12-01
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, finding F10). Measured in
+Chrome: the app never registers a service worker, there is no
+`shell-manifest.json`, and with the network off the app page does not load at
+all (`ERR_INTERNET_DISCONNECTED`). The README says the apps work offline after
+the first load, so this section makes that true. Existing numbers are
+unchanged.
+
+**REQ-HM-41** After one complete visit with the network on, the app SHALL load
+and start with the network off: the page, its own scripts and styles, every
+kit module it imports, the self-hosted transformers.js copy and the ONNX WASM
+files. The models are not part of this shell; transformers.js keeps them in
+the browser cache (REQ-HM-43).
+
+**REQ-HM-42** The app SHALL have its own service worker, `apps/haunted-mirror/sw.js`,
+that re-uses the kit worker in `kit/offline/` (the kit logic is not copied),
+and a `shell-manifest.json` next to it with a `version` and the list
+`shellUrls` of every file the app needs to start offline. A worker file in
+`kit/offline/` would only control `/kit/offline/`, and a plain static host
+cannot send `Service-Worker-Allowed`, so the worker lives in the app folder.
+`main.js` SHALL register it with `registerOffline` from
+`kit/offline/register.js` only after the page has started. Registration SHALL
+NOT delay the first Describe, and a missing `serviceWorker` or a failed
+registration SHALL NOT change anything else in the app.
+
+**REQ-HM-43** When `navigator.onLine` is false at the time a model is loaded,
+the app SHALL configure the transformers.js environment as offline
+(`configureModelEnv(env, { offline: true })` from `kit/net/model-env.js`)
+before the load, for the basic model and for the Detail model, so that the
+app does not wait for Hugging Face. The flag is read again at every model
+load.
+
+**Acceptance criteria**
+
+- AC-HM-46: Every path in `apps/haunted-mirror/shell-manifest.json` exists in
+  the repository (files made by `npm run vendor` are checked against the
+  vendor script), and the manifest covers the full static import graph of
+  `main.js`, `index.html` and `styles.css`.
+  Covered by `tests/offline-apps.test.js`.
+- AC-HM-47: `apps/haunted-mirror/sw.js` imports the kit worker. `main.js`
+  calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
+  after `createApp()` has finished, and without awaiting it in the Describe
+  path. A registration that rejects or throws, and a browser without
+  `serviceWorker`, leave start-up unchanged.
+  Covered by `tests/offline-apps.test.js`.
+- AC-HM-48: The kit worker resolves relative `shellUrls` against the worker's
+  own location, precaches them, and answers a shell URL from the cache after
+  the worker was restarted without a new install.
+  Covered by `tests/offline-apps.test.js`.
+- AC-HM-49: `main.js` applies `configureModelEnv` with
+  `offline: !navigator.onLine` in the one function that loads transformers.js,
+  which both the basic and the Detail path use.
+  Covered by `tests/offline-apps.test.js` (source check).
+- AC-HM-50 (team step, Chrome): after one online visit, with the network off
+  the page reloads, the worker shows "activated and is running", Describe
+  works with the cached model, and the panel shows "Since load: 0 requests".
+
+---
+
 ## Correctness Properties (for fast-check)
 
 | # | Property | fast-check strategy |

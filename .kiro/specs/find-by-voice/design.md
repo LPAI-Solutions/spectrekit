@@ -471,3 +471,45 @@ the prompt appears).
 | P-FV-7 | Pan sign matches side | `paramsFor` pan = mirrored (cx−0.5)×2 |
 | P-FV-8 | Beat interval decreases as box gets central and larger | monotonic clamped function of distanceFromCentre and area |
 | P-FV-9 | No params when nothing in view | `paramsFor(null, _)` returns null |
+
+---
+
+## 12. Offline Use (REQ-FV-46 – REQ-FV-48)
+
+Same finding and same design as Haunted Mirror, design §10 of
+`.kiro/specs/haunted-mirror/design.md` (finding F10 of the browser check).
+
+```
+apps/find-by-voice/
+├── sw.js                  # import '../../kit/offline/sw.js';  (one line, no logic)
+├── shell-manifest.json    # { "version": "1", "shellUrls": [ ... ] }
+└── main.js                # registerOfflineWorker() after createApp()
+```
+
+- The worker lives in the app folder, so it controls `/apps/find-by-voice/`.
+  A worker under `kit/offline/` would only control `/kit/offline/`, and a plain
+  static host cannot send `Service-Worker-Allowed`.
+- The kit worker finds `shell-manifest.json` next to the app's worker and
+  resolves its relative `shellUrls` against `self.location`
+  (`sw-core.js` compares absolute URLs).
+- The shell list is: `./`, `./index.html`, `./styles.css`, `./main.js`,
+  `./camera.js`, `./mic.js`, `./ui.js`, `./counter-panel.js`, `./matcher.js`,
+  `./direction.js`, `./search-loop.js`, `./guidance.js`,
+  `./guidance-player.js`; the kit modules in the static import graph of
+  `main.js`: `kit/boot.js`, `kit/config.js`, `kit/net/{index,allowlist,model-env}.js`,
+  `kit/detect/index.js`, `kit/see/{index,side,basic,transformers-loader,spoken-names}.js`,
+  `kit/speak/index.js`, `kit/hear/{index,asr-loader,mic-recorder}.js`;
+  `../../vendor/transformers.js/transformers.module.js`; the four files of
+  `onnx-wasm/`; and `./shell-manifest.json`.
+- Find by Voice does not import `kit/see/detail.js` or `kit/see/sentence.js`,
+  so they are not listed.
+- `main.js` calls `registerOfflineWorker()` after `createApp()` settles, not
+  awaited, so the first Find is never delayed. The helper catches every
+  error. `version` in `main.js` equals the manifest version (tested).
+- `loadTransformers()` caches the imported module, but applies
+  `configureModelEnv(env, { offline: !navigator.onLine })` on every call, so
+  the camera path and the microphone path always see the current online
+  state.
+- The models stay with transformers.js (`env.useBrowserCache`); the worker
+  does not cache them.
+- Team step: offline reload in Chrome after one online visit and one Find.

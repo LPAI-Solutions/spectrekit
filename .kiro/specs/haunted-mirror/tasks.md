@@ -167,3 +167,33 @@ included in the same run as the code. Kit modules are imported from
   - Static check: `index.html` and `styles.css` reference no URL outside
     `kit/net/allowlist.js`.
   - → REQ-HM-8, REQ-HM-26, AC-HM-25, P-HM-5
+
+- [x] 11. **Offline use (finding F10)**
+  - Add `apps/haunted-mirror/sw.js` (re-uses `kit/offline/sw.js` with
+    `import '../../kit/offline/sw.js';`, no copied logic) and
+    `apps/haunted-mirror/shell-manifest.json` (`version` and `shellUrls`
+    relative to the worker: own html/js/css, every kit module of the static
+    import graph of `main.js`, the self-hosted transformers.js, the four
+    `onnx-wasm/` files, the manifest itself).
+  - `main.js`: export `registerOfflineWorker()` (calls `registerOffline` from
+    `kit/offline/register.js` with `swUrl: './sw.js'` and the manifest
+    version; never throws); the browser bootstrap runs it after `createApp()`
+    has settled, not awaited.
+  - `main.js`: `loadTransformersModule()` applies
+    `configureModelEnv(env, { offline: !navigator.onLine })` on every call, so
+    the basic and the Detail path are both configured.
+  - Fix in `kit/offline/sw.js` (kit change): resolve `shellUrls` against
+    `self.location`; restore state from the cached manifest after a worker
+    restart.
+  - Tests in `tests/offline-apps.test.js` (shared with Find by Voice): every
+    manifest path exists (vendor files checked against `scripts/vendor.mjs`),
+    the manifest covers the static import graph, `sw.js` imports the kit
+    worker, `main.js` calls `registerOffline` with the app's worker, a
+    failing registration does not break start-up, the kit worker precaches
+    and serves resolved URLs, also after a restart.
+  - Done when the code and the Node tests exist. The offline reload in Chrome
+    (worker activated, page loads with the network off, Describe works with
+    the cached model, "Since load: 0 requests") is a team step in the browser
+    check, not part of this task.
+  - → REQ-HM-41, REQ-HM-42, REQ-HM-43, AC-HM-46, AC-HM-47, AC-HM-48,
+    AC-HM-49, AC-HM-50

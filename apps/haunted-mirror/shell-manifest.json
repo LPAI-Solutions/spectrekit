@@ -1,0 +1,33 @@
+{
+  "version": "1",
+  "shellUrls": [
+    "./",
+    "./index.html",
+    "./styles.css",
+    "./main.js",
+    "./camera.js",
+    "./ui.js",
+    "./counter-panel.js",
+    "./shell-manifest.json",
+    "../../kit/boot.js",
+    "../../kit/config.js",
+    "../../kit/net/index.js",
+    "../../kit/net/allowlist.js",
+    "../../kit/net/model-env.js",
+    "../../kit/offline/register.js",
+    "../../kit/detect/index.js",
+    "../../kit/see/index.js",
+    "../../kit/see/side.js",
+    "../../kit/see/basic.js",
+    "../../kit/see/detail.js",
+    "../../kit/see/sentence.js",
+    "../../kit/see/spoken-names.js",
+    "../../kit/see/transformers-loader.js",
+    "../../kit/speak/index.js",
+    "../../vendor/transformers.js/transformers.module.js",
+    "../../onnx-wasm/ort-wasm-simd-threaded.mjs",
+    "../../onnx-wasm/ort-wasm-simd-threaded.wasm",
+    "../../onnx-wasm/ort-wasm-simd-threaded.asyncify.mjs",
+    "../../onnx-wasm/ort-wasm-simd-threaded.asyncify.wasm"
+  ]
+}

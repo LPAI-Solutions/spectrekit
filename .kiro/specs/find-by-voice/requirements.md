@@ -376,6 +376,65 @@ know that one." message of REQ-FV-18.
 
 ---
 
+## 11. Offline Use
+
+Added after the browser check of Haunted Mirror of 2026-12-01
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, finding F10), which applies
+to this app in the same way: REQ-FV-32 says the app SHALL work fully offline,
+but the app has no service worker and no `shell-manifest.json`. Existing
+numbers are unchanged.
+
+**REQ-FV-46** After one complete visit with the network on, the app SHALL load
+and start with the network off: the page, its own scripts and styles, every
+kit module it imports (including `kit/hear/`), the self-hosted transformers.js
+copy and the ONNX WASM files. The models are not part of this shell;
+transformers.js keeps them in the browser cache (REQ-FV-48).
+
+**REQ-FV-47** The app SHALL have its own service worker, `apps/find-by-voice/sw.js`,
+that re-uses the kit worker in `kit/offline/` (the kit logic is not copied),
+and a `shell-manifest.json` next to it with a `version` and the list
+`shellUrls` of every file the app needs to start offline. The worker lives in
+the app folder because a worker under `kit/offline/` only controls
+`/kit/offline/` and a plain static host cannot send `Service-Worker-Allowed`.
+`main.js` SHALL register it with `registerOffline` from
+`kit/offline/register.js` only after the page has started. Registration SHALL
+NOT delay the first Find, and a missing `serviceWorker` or a failed
+registration SHALL NOT change anything else in the app.
+
+**REQ-FV-48** When `navigator.onLine` is false at the time a model is loaded
+(vision or speech), the app SHALL configure the transformers.js environment as
+offline (`configureModelEnv(env, { offline: true })` from
+`kit/net/model-env.js`) before the load, so that the app does not wait for
+Hugging Face. The flag is read again at every model load, not only the first.
+
+**Acceptance criteria**
+
+- AC-FV-49: Every path in `apps/find-by-voice/shell-manifest.json` exists in
+  the repository (files made by `npm run vendor` are checked against the
+  vendor script), and the manifest covers the full static import graph of
+  `main.js`, `index.html` and `styles.css`.
+  Covered by `tests/offline-apps.test.js`.
+- AC-FV-50: `apps/find-by-voice/sw.js` imports the kit worker. `main.js`
+  calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
+  after `createApp()` has finished, and without awaiting it in the Find path.
+  A registration that rejects or throws, and a browser without
+  `serviceWorker`, leave start-up unchanged.
+  Covered by `tests/offline-apps.test.js`.
+- AC-FV-51: The kit worker resolves relative `shellUrls` against the worker's
+  own location, precaches them, and answers a shell URL from the cache after
+  the worker was restarted without a new install (same test as AC-HM-48).
+  Covered by `tests/offline-apps.test.js`.
+- AC-FV-52: `main.js` applies `configureModelEnv` with
+  `offline: !navigator.onLine` on every call of the function that loads
+  transformers.js (not only the first), which the camera and the microphone
+  path both use.
+  Covered by `tests/offline-apps.test.js` (source check).
+- AC-FV-53 (team step, Chrome): after one online visit, with the network off
+  the page reloads, the worker shows "activated and is running", Find works
+  with the cached models, and the panel shows "Since load: 0 requests".
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check

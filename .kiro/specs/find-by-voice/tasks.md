@@ -229,3 +229,29 @@ tasks 1–3.
     tone with "Right in front of you.", silence when the object leaves the
     picture, both toggles, `navigator.vibrate` on a phone, and that the
     audio context starts after the Find key press.
+
+- [x] 9. **Offline use (finding F10)**
+  - Add `apps/find-by-voice/sw.js` (re-uses `kit/offline/sw.js` with
+    `import '../../kit/offline/sw.js';`, no copied logic) and
+    `apps/find-by-voice/shell-manifest.json` (`version` and `shellUrls`
+    relative to the worker: own html/js/css, every kit module of the static
+    import graph of `main.js` including `kit/hear/`, the self-hosted
+    transformers.js, the four `onnx-wasm/` files, the manifest itself).
+  - `main.js`: export `registerOfflineWorker()` (calls `registerOffline` from
+    `kit/offline/register.js` with `swUrl: './sw.js'` and the manifest
+    version; never throws); the browser bootstrap runs it after `createApp()`
+    has settled, not awaited.
+  - `main.js`: `loadTransformers()` applies
+    `configureModelEnv(env, { offline: !navigator.onLine })` on every call,
+    not only the first.
+  - The fix in `kit/offline/sw.js` is made once, in task 11 of the
+    haunted-mirror spec (resolve `shellUrls` against `self.location`; restore
+    state after a worker restart).
+  - Tests in `tests/offline-apps.test.js` (shared with Haunted Mirror): same
+    list as haunted-mirror task 11, for this app.
+  - Done when the code and the Node tests exist. The offline reload in Chrome
+    (worker activated, page loads with the network off, Find works with the
+    cached models, "Since load: 0 requests") is a team step in the browser
+    check, not part of this task.
+  - → REQ-FV-46, REQ-FV-47, REQ-FV-48, AC-FV-49, AC-FV-50, AC-FV-51,
+    AC-FV-52, AC-FV-53

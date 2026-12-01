@@ -22,14 +22,27 @@
  * This file is a thin wiring layer. All routing and caching logic
  * lives in sw-core.js so it can be tested in node without a browser.
  *
- * The app that registers this worker must provide a JSON manifest at
- * the same path as the worker, named 'shell-manifest.json', with the
- * shape:
+ * A worker only controls pages under the folder it is served from, and a
+ * plain static host cannot send Service-Worker-Allowed. So each app has its
+ * own worker file in its own folder that imports this one:
+ *
+ *   // apps/<app>/sw.js
+ *   import '../../kit/offline/sw.js';
+ *
+ * The app that registers the worker must provide a JSON manifest at the
+ * same path as the worker (self.location, i.e. the app's sw.js), named
+ * 'shell-manifest.json', with the shape:
  *
  *   {
  *     "version": "1",
- *     "shellUrls": ["/index.html", "/kit/offline/sw-core.js", ...]
+ *     "shellUrls": ["./", "./index.html", "../../kit/boot.js", ...]
  *   }
+ *
+ * Entries may be relative; they are resolved against the worker's location
+ * here, because sw-core.js compares absolute URL strings. Absolute entries
+ * pass through unchanged. The manifest itself is added to the shell, so a
+ * worker that the browser stopped and restarted (no install event) can
+ * read it from the cache while the network is off.
  *
  * That lets a single sw.js file serve many apps; the app controls
  * which files are precached by supplying its own manifest.
@@ -48,17 +61,26 @@ import {
   handleFetch,
 } from './sw-core.js';
 
-// ─── Bootstrap ───────────────────────────────────────────────────────────────
+// ─── State ───────────────────────────────────────────────────────────────────
+//
+// Set by install, or restored from the cached manifest when the browser
+// restarted the worker (install and activate do not run again then).
 
-/** Resolved once during install; available for fetch events. */
 let _currentCacheName = '';
 let _shellUrls = [];
 let _swOrigin = '';
+/** @type {Promise<void>|null} */
+let _restoring = null;
 
-async function _loadManifest() {
+function _manifestUrl() {
   // The manifest lives next to the service worker URL.
-  const manifestUrl = new URL('shell-manifest.json', self.location.href).href;
-  const response = await self.fetch(manifestUrl);
+  return new URL('shell-manifest.json', self.location.href).href;
+}
+
+async function _loadManifest({ preferCache = false } = {}) {
+  const manifestUrl = _manifestUrl();
+  let response = preferCache ? await caches.match(manifestUrl) : undefined;
+  if (!response) response = await self.fetch(manifestUrl);
   if (!response.ok) {
     throw new Error(`[kit/offline/sw] Could not load shell manifest (${response.status})`);
   }
@@ -69,15 +91,34 @@ async function _loadManifest() {
   return manifest;
 }
 
+function _applyManifest(manifest) {
+  const manifestUrl = _manifestUrl();
+  const urls = manifest.shellUrls.map(
+    (entry) => new URL(entry, self.location.href).href,
+  );
+  if (!urls.includes(manifestUrl)) urls.push(manifestUrl);
+  _swOrigin = new URL(self.location.href).origin;
+  _shellUrls = urls;
+  _currentCacheName = cacheName(manifest.version);
+}
+
+/** Make sure the state is set; restore it from the cache after a restart. */
+function _ensureState() {
+  if (_currentCacheName) return Promise.resolve();
+  if (!_restoring) {
+    _restoring = _loadManifest({ preferCache: true })
+      .then(_applyManifest)
+      .finally(() => { _restoring = null; });
+  }
+  return _restoring;
+}
+
 // ─── Install ─────────────────────────────────────────────────────────────────
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const manifest = await _loadManifest();
-      _swOrigin = new URL(self.location.href).origin;
-      _shellUrls = manifest.shellUrls;
-      _currentCacheName = cacheName(manifest.version);
+      _applyManifest(await _loadManifest());
 
       await handleInstall({
         caches,
@@ -97,10 +138,17 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      await handleActivate({ caches, currentName: _currentCacheName });
+      // Without a known current name, handleActivate would delete every
+      // shell cache, so skip the clean-up when the state cannot be restored.
+      try {
+        await _ensureState();
+        await handleActivate({ caches, currentName: _currentCacheName });
+      } catch (err) {
+        console.warn('[kit/offline/sw] activate: stale caches not cleaned:', err);
+      }
       // Claim all existing clients so the activated worker controls them
       // without a page reload.
-      self.clients.claim();
+      await self.clients.claim();
     })(),
   );
 });
@@ -113,6 +161,11 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
+      try {
+        await _ensureState();
+      } catch {
+        // No manifest available: nothing is a shell URL, fall through below.
+      }
       const result = await handleFetch({
         caches,
         request: event.request,

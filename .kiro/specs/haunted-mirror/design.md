@@ -341,3 +341,82 @@ touchpoints.
   network activity visible.
 - No `<img src>`, `<script src>`, or `<link href>` in `index.html` points to
   third-party origins.
+
+---
+
+## 10. Offline Use (REQ-HM-41 – REQ-HM-43)
+
+Finding F10 of the browser check: no worker is registered, no manifest
+exists, and the page does not load with the network off.
+
+```
+apps/haunted-mirror/
+├── sw.js                  # import '../../kit/offline/sw.js';  (one line, no logic)
+├── shell-manifest.json    # { "version": "1", "shellUrls": [ ... ] }
+└── main.js                # registerOfflineWorker() after createApp()
+```
+
+**Why a worker per app.** A service worker controls pages under the folder it
+is served from. `kit/offline/sw.js` would only control `/kit/offline/`, and a
+plain static host cannot send `Service-Worker-Allowed`. `apps/haunted-mirror/sw.js`
+controls `/apps/haunted-mirror/`. Once a page is controlled, its sub-resource
+requests (`../../kit/...`, `../../vendor/...`, `../../onnx-wasm/...`) go
+through the worker whatever their path, so the shell list can name files
+outside the app folder.
+
+**Manifest.** The kit worker loads `shell-manifest.json` next to the worker
+(`self.location`, which is the app's `sw.js`). `shellUrls` are written
+relative to the worker, so the JSON does not depend on the host or the
+sub-path. `kit/offline/sw-core.js` compares absolute URL strings
+(`shellUrls.includes(request.url)`), so the kit worker resolves each entry
+with `new URL(entry, self.location.href).href` after loading the manifest.
+The list contains:
+
+- `./` and `./index.html` (a navigation to the folder has no file name),
+  `./styles.css`, `./main.js`, `./camera.js`, `./ui.js`, `./counter-panel.js`
+- every kit module in the static import graph of `main.js`: `kit/boot.js`,
+  `kit/config.js`, `kit/net/{index,allowlist,model-env}.js`,
+  `kit/detect/index.js`, `kit/see/{index,side,basic,detail,sentence,spoken-names,transformers-loader}.js`,
+  `kit/speak/index.js`
+- `../../vendor/transformers.js/transformers.module.js` and the four files
+  `npm run vendor` writes to `onnx-wasm/`
+  (`ort-wasm-simd-threaded{,.asyncify}.{mjs,wasm}`)
+- `./shell-manifest.json` itself, so a restarted worker can read it from the
+  cache while the network is off
+
+The dynamic imports in `kit/boot.js` (`_defaults()`) are not used: the app
+passes its own `blocks`. `main.js` imports transformers.js dynamically from
+the constant `TRANSFORMERS_SRC`; that file is listed explicitly.
+
+**Version.** `version` in the manifest names the cache
+(`spectrekit-shell-v<version>`). `main.js` passes the same value to
+`registerOffline` (`?v=`), so a new version produces a new worker URL. A
+test keeps the two equal. Bump both whenever a listed file changes.
+
+**Registration.** `registerOfflineWorker()` in `main.js` calls
+`registerOffline({ swUrl: './sw.js', version })`. The browser bootstrap runs
+it after `createApp()` has settled and does not await it, so it cannot delay
+the first Describe. The helper catches everything; `registerOffline` already
+returns `null` without `navigator.serviceWorker`.
+
+**Models.** The worker never caches model files (see `sw-core.js`).
+transformers.js stores them in CacheStorage (`env.useBrowserCache`).
+`loadTransformersModule()` in `main.js` calls
+`configureModelEnv(env, { offline: !navigator.onLine })` on every call, so
+both the basic path (`browserCameraConfig`) and the Detail path
+(`defaultLoadDetail`) are configured, and a change of the online state
+between two loads is picked up.
+
+**Kit change.** Two defects in `kit/offline/sw.js` had to be fixed for this to
+work: `shellUrls` were used as written (relative entries never matched), and
+the worker kept its state only in variables set during `install`, so a worker
+that the browser stopped and restarted answered nothing from the cache.
+The kit worker now resolves the URLs and restores its state from the cached
+manifest.
+
+**Privacy.** Only same-origin requests are added. The worker's own downloads
+are same-origin and not counted by the page's `kit/net` counter, which
+wraps the page's `fetch`.
+
+**Team step.** Real offline reload in Chrome: serve, visit once online, press
+Describe once (models cached), network off, reload.
