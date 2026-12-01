@@ -105,8 +105,9 @@ export const FILLER_WORDS = [
 
 /**
  * Fixed alias table: alternative spoken names → canonical COCO class.
- * At minimum: mug→cup, phone→cell phone, mobile→cell phone, sofa→couch,
- * telly→tv, television→tv, 'tv monitor'→tv.
+ * At minimum: mug→cup, phone→cell phone, mobile→cell phone, couch→sofa,
+ * telly→tv, television→tv, 'tv monitor'→tv. Targets are raw detector
+ * labels (D-FINE spells the class 'sofa', not 'couch').
  */
 export const ALIASES = { /* ... */ };
 
@@ -121,7 +122,9 @@ export const COCO_CLASSES = [/* imported */];
  * sound-alike comparison (metaphone or double-metaphone on tokens).
  * Pure, synchronous, no I/O.
  * @param {string} transcript
- * @returns {MatchResult|null} null when no candidate exceeds MIN_SCORE
+ * @returns {MatchResult|{tooLong: true}|null} null when no candidate exceeds
+ *   MIN_SCORE; { tooLong: true } when more than 6 words remain after the
+ *   filler words are dropped (REQ-FV-45)
  */
 export function matchClass(transcript) {}
 ```

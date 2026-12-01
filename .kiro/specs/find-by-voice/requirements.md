@@ -100,8 +100,13 @@ class names (from `kit/config.js`).
 the query before matching. The matcher SHALL apply a fixed alias table to map
 common alternative names to their COCO class before scoring; the alias table
 SHALL include at minimum: `mug` → `cup`, `phone` → `cell phone`, `mobile` →
-`cell phone`, `sofa` → `couch`, `telly` → `tv`, `television` → `tv`,
-`tv monitor` → `tv`.
+`cell phone`, `couch` → `sofa`, `telly` → `tv`, `television` → `tv`,
+`tv monitor` → `tv`. Class labels are the raw detector labels (see
+REQ-FV-27), so the alias target is always the detector's spelling: `couch`
+is an alias of the class `sofa`. The VOC-style classes `motorbike`,
+`aeroplane`, `pottedplant`, `diningtable` and `tvmonitor` have aliases
+`motorcycle`; `airplane`, `plane`; `plant`, `potted plant`; `table`,
+`dining table`; `tv`, `television`, `monitor`.
 
 **REQ-FV-16** The matcher SHALL tolerate mis-heard words by scoring candidates
 using edit distance or phonetic similarity (not exact string match), because
@@ -137,6 +142,8 @@ better than single words.
   prompt is spoken exactly once.
 - AC-FV-18: The UI hint text does not contain the word "accurately" or promise
   free dictation.
+- AC-FV-45: `matchClass('couch').cls === 'sofa'`, and every class the matcher
+  returns is one of the 80 raw labels of the detector.
 
 ---
 
@@ -341,6 +348,31 @@ announcements if the same error fires more than once.
 - AC-FV-43: Exactly one announcement is produced per error event regardless of
   how many times the error handler fires.
 - AC-FV-44: After any error, the Find button has the `disabled` attribute.
+
+---
+
+## 10. Long Input
+
+**REQ-FV-45** The matcher SHALL consider only short input. When a transcript
+has more than 6 words after the FILLER_WORDS are dropped, the matcher SHALL
+NOT match any class and SHALL return the distinct result `{ tooLong: true }`
+(not `null`). Reason: free text gave false matches in the team measurement
+with moonshine-tiny (single words, 1 Dec 2026), for example "can" in a long
+sentence matched "car" at 0.67. When the app receives `{ tooLong: true }`, it
+SHALL speak and display "Please say only the name of the object, for
+example: cup." and return to the ready state. This is not the "I do not
+know that one." message of REQ-FV-18.
+
+**Acceptance criteria**
+
+- AC-FV-46: Given "There is a small lamp on the table near the bed.", the
+  matcher returns `{ tooLong: true }` and not `bed`.
+- AC-FV-47: Given "find my cup" and "where is my phone", the matcher still
+  returns `cup` and `cell phone`. Filler words do not count towards the
+  limit of 6; 6 words match, 7 are too long.
+- AC-FV-48: When the matcher returns `{ tooLong: true }`, the app speaks and
+  displays "Please say only the name of the object, for example: cup." and
+  not "I do not know that one." (tested with the app, task 4 or later).
 
 ---
 

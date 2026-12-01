@@ -9,7 +9,7 @@ tasks 1–3.
 
 ---
 
-- [ ] 1. **Create `matcher.js`: transcript → class matching (pure)**
+- [x] 1. **Create `matcher.js`: transcript → class matching (pure)**
   - Implement `matchClass(transcript)` per design §3.1: filler-word removal,
     plural stripping, alias expansion, normalised Levenshtein + metaphone
     scoring against all 80 COCO classes, ambiguity detection.
