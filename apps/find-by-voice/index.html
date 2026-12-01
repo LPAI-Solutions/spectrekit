@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find by Voice</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Find by Voice</h1>
+    <p id="safety-text">
+      Not a mobility aid. Do not use it to identify medication or cross streets.
+    </p>
+  </header>
+
+  <main>
+    <!-- Permission explanation, present before any getUserMedia call -->
+    <p id="permission-explainer">
+      When you press Find, your browser will first ask for permission to use
+      the camera, then the microphone. The camera looks for the object you
+      name; the microphone listens for a short phrase. If you deny either
+      permission, the app cannot search, and you will hear which one was
+      denied. Camera frames and voice recordings are never stored or sent
+      anywhere.
+    </p>
+
+    <!-- Hint: short phrases work better; no dictation promise -->
+    <p id="usage-hint">
+      Say a short phrase, like "find my cup". Short phrases work better than
+      single words. It knows 80 everyday objects.
+    </p>
+
+    <!-- Live camera preview (stream attached by main.js on first Find) -->
+    <video id="preview" autoplay playsinline aria-hidden="true"></video>
+
+    <!-- Mode badge -->
+    <p id="mode-badge" aria-live="polite">
+      Basic mode: finds 80 common objects and says their side.
+    </p>
+
+    <!-- Primary action -->
+    <button id="find-btn" type="button" autofocus aria-busy="false">Find</button>
+
+    <!-- Result / error region -->
+    <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+
+    <!-- Guiding sound toggle, hidden until task 8 reveals it -->
+    <label id="guidance-row" hidden>
+      <input type="checkbox" id="guidance-toggle" checked>
+      Guiding sound
+    </label>
+
+    <!-- Speak results toggle -->
+    <label for="speak-toggle">Speak results</label>
+    <input type="checkbox" id="speak-toggle" checked>
+  </main>
+
+  <!-- tabindex="0": the counter panel is a Tab stop so keyboard users can reach it -->
+  <aside id="counter-panel" aria-label="Network counter" tabindex="0">
+    <span id="counter-label">Since load: 0 requests</span>
+    <dl id="counter-origins"></dl>
+  </aside>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -52,7 +52,7 @@ tasks 1–3.
   - → REQ-FV-25, REQ-FV-26, REQ-FV-30, AC-FV-20, AC-FV-21, AC-FV-26,
     AC-FV-27, AC-FV-28, AC-FV-29
 
-- [ ] 3. **Create `index.html` page skeleton**
+- [x] 3. **Create `index.html` page skeleton**
   - Full HTML structure from design.md §4: `<h1>`, safety text, permission
     explainer, usage hint (no dictation promise), `<video>`, mode badge,
     Find button with `autofocus`, result region, Speak toggle, Guiding sound
