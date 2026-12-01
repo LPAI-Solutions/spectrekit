@@ -54,6 +54,9 @@ const CYCLE_TIMEOUT_MS = 10000;
 
 const TIMEOUT_MESSAGE =
   'Nothing came back from the camera. Please press Describe to try again.';
+const MODEL_LOADING_MESSAGE =
+  'Loading the vision model. The first time takes up to a minute.';
+const MODEL_STILL_LOADING_MESSAGE = 'Still loading.';
 const FRAMES_FAILING_MESSAGE =
   'The camera picture could not be read. Please press Describe to try again.';
 const NOTHING_SEEN_MESSAGE =
@@ -233,6 +236,55 @@ export async function createApp(deps = {}) {
     });
   }
 
+  /**
+   * F8: while the basic model downloads (camera.init is pending), tell
+   * the user. camera.js dispatches 'see:model-loading' right before the
+   * download starts. The loading message is shown (and spoken when
+   * speaking is on) once; "Still loading." follows every 10 s until
+   * stop() is called, so the user is never silent for longer than 10 s.
+   * The 10 s cycle timeout (waitForOutcome) only starts after
+   * camera.init has resolved, i.e. once the model is ready.
+   * @returns {() => void} stop function
+   */
+  function watchModelLoading() {
+    const setTimer = deps.setTimeout ?? globalThis.setTimeout;
+    const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout;
+    let timer = null;
+    let started = false;
+    let stopped = false;
+
+    const say = (text) => {
+      uiMod.applyUpdate({ result: text });
+      if (state.speakEnabled) speakMod.speak(text);
+    };
+    const schedule = () => {
+      timer = setTimer(() => {
+        if (stopped) return;
+        say(MODEL_STILL_LOADING_MESSAGE);
+        schedule();
+      }, CYCLE_TIMEOUT_MS);
+      timer?.unref?.();
+    };
+    const onLoading = () => {
+      if (started || stopped) return;
+      started = true;
+      say(MODEL_LOADING_MESSAGE);
+      schedule();
+    };
+
+    seeTarget.addEventListener('see:model-loading', onLoading);
+    return () => {
+      stopped = true;
+      seeTarget.removeEventListener('see:model-loading', onLoading);
+      if (timer !== null) clearTimer(timer);
+    };
+  }
+
+  /** Put focus back on Describe at the end of a cycle (never during one). */
+  function focusDescribe() {
+    docRef?.getElementById?.('describe-btn')?.focus?.();
+  }
+
   async function onDescribe() {
     // Gate: one cycle at a time; nothing before the app is ready.
     // Together with applyUpdate's atomic disabled/aria-busy handling this
@@ -249,13 +301,18 @@ export async function createApp(deps = {}) {
       // After a camera failure cameraReady is still false, so a retry
       // initialises the camera again.
       if (!state.cameraReady) {
-        const cameraConfig =
-          deps.cameraConfig ?? (await browserCameraConfig(seeTarget));
-        await cameraMod.init(state.capabilities, {
-          ...cameraConfig,
-          eventTarget: cameraConfig.eventTarget ?? seeTarget,
-        });
-        state.cameraReady = true;
+        const stopWatching = watchModelLoading();
+        try {
+          const cameraConfig =
+            deps.cameraConfig ?? (await browserCameraConfig(seeTarget));
+          await cameraMod.init(state.capabilities, {
+            ...cameraConfig,
+            eventTarget: cameraConfig.eventTarget ?? seeTarget,
+          });
+          state.cameraReady = true;
+        } finally {
+          stopWatching();
+        }
       }
 
       // Listen before starting the loop so no event is missed. start() is
@@ -287,6 +344,9 @@ export async function createApp(deps = {}) {
       // REQ-HM-11 / AC-HM-11: speak exactly once per cycle, only when the
       // Speak results toggle is on (AC-HM-12 covers the off case).
       if (state.speakEnabled) speakMod.speak(text);
+      // F9: Describe was disabled during the cycle, so the browser dropped
+      // its focus; give it back now that the button is enabled again.
+      focusDescribe();
     } catch (err) {
       handleError(err);
     }
@@ -386,7 +446,7 @@ export async function createApp(deps = {}) {
     state.phase = 'ready';
     uiMod.applyUpdate({ error: message, phase: 'ready' });
     if (state.speakEnabled) speakMod.speak(message);
-    docRef?.getElementById?.('describe-btn')?.focus?.();
+    focusDescribe();
   }
 
   /**

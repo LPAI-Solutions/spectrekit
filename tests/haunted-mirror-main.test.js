@@ -663,3 +663,237 @@ describe('main.js — F7 empty result', () => {
     assert.equal(speak.spoken.length, 0);
   });
 });
+
+// ─── F8: model download longer than the cycle timeout ────────────────────────
+
+const LOADING =
+  'Loading the vision model. The first time takes up to a minute.';
+const TIMEOUT_MSG =
+  'Nothing came back from the camera. Please press Describe to try again.';
+
+/**
+ * Camera stub whose init() announces the download on the event target
+ * (as camera.js does) and then waits until release() is called.
+ */
+function makeLoadingCamera(eventTarget) {
+  const cam = makeCameraStub();
+  let release;
+  let reject;
+  const gate = new Promise((res, rej) => { release = res; reject = rej; });
+  cam.init = async () => {
+    cam.initCalls += 1;
+    eventTarget.dispatchEvent(new CustomEvent('see:model-loading'));
+    await gate;
+  };
+  cam.release = release;
+  cam.fail = reject;
+  return cam;
+}
+
+/** makeApp with a loading camera built on the app's own event target. */
+async function makeLoadingApp(opts = {}) {
+  const timer = makeFakeTimer();
+  const eventTarget = new EventTarget();
+  const cam = makeLoadingCamera(eventTarget);
+  const doc = makeDoc();
+  const storage = new FakeStorage();
+  if (opts.speakEnabled !== undefined) {
+    storage.map.set('speakEnabled', String(opts.speakEnabled));
+  }
+  ui._setDocument(doc);
+  ui._setSessionStorage(storage);
+  const speak = makeSpeakStub();
+  const app = await createApp({
+    boot: makeBootStub({ gpuReady: false, localVoicesAvailable: true, facingMode: null }),
+    camera: cam,
+    speak,
+    counterPanel: makeCounterStub(),
+    ui,
+    buildSentence,
+    eventTarget,
+    document: doc,
+    cameraConfig: { eventTarget },
+    setTimeout: timer.setTimeout,
+    clearTimeout: timer.clearTimeout,
+  });
+  return { app, doc, eventTarget, cam, speak, timer };
+}
+
+describe('main.js — F8 model loading', () => {
+  it('while loading: message shown and spoken once, no timeout message after 10 s, "Still loading." every 10 s', async () => {
+    const { doc, cam, speak, timer } = await makeLoadingApp();
+    const btn = doc.getElementById('describe-btn');
+    const region = doc.getElementById('result-region');
+
+    btn.click();
+    await flush();
+    assert.equal(region.textContent, LOADING);
+    assert.deepEqual(speak.spoken, [LOADING]);
+    assert.deepEqual(timer.delays, [10000], 'only the "still loading" timer, no cycle timeout yet');
+    assert.equal(cam.started, 0, 'loop not started while loading');
+
+    timer.fire(); // 10 s pass
+    await flush();
+    assert.equal(region.textContent, 'Still loading.');
+    assert.deepEqual(speak.spoken, [LOADING, 'Still loading.']);
+    assert.ok(!region.textContent.startsWith('Nothing came back'));
+    assert.equal(btn.disabled, true, 'still in the cycle');
+
+    timer.fire(); // another 10 s
+    await flush();
+    assert.deepEqual(speak.spoken, [LOADING, 'Still loading.', 'Still loading.']);
+    assert.deepEqual(timer.delays, [10000, 10000, 10000]);
+  });
+
+  it('speaking off: loading messages are shown, not spoken', async () => {
+    const { doc, speak, timer } = await makeLoadingApp({ speakEnabled: false });
+    doc.getElementById('describe-btn').click();
+    await flush();
+    timer.fire();
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, 'Still loading.');
+    assert.equal(speak.spoken.length, 0);
+  });
+
+  it('model ready, then see:result: normal sentence; loading timer cleared', async () => {
+    const { doc, eventTarget, cam, speak, timer } = await makeLoadingApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+
+    cam.release();
+    await flush();
+    assert.equal(cam.started, 1);
+    assert.deepEqual(timer.delays, [10000, 10000], 'loading timer, then the cycle timeout');
+    assert.equal(timer.cleared >= 1, true, 'loading timer cleared on ready');
+
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, 'A cup. To your left.');
+    assert.deepEqual(speak.spoken, [LOADING, 'A cup. To your left.']);
+  });
+
+  it('model ready but no see:result within 10 s: the existing timeout message', async () => {
+    const { doc, cam, speak, timer } = await makeLoadingApp();
+    const btn = doc.getElementById('describe-btn');
+    btn.click();
+    await flush();
+    cam.release();
+    await flush();
+
+    timer.fire(); // the cycle timeout is the latest timer
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, TIMEOUT_MSG);
+    assert.deepEqual(speak.spoken, [LOADING, TIMEOUT_MSG]);
+    assert.equal(btn.disabled, false);
+  });
+
+  it('a stale "still loading" timer does nothing after the model is ready', async () => {
+    const { doc, cam, timer } = await makeLoadingApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    const loadingTimerCb = timer.cbs[0];
+    cam.release();
+    await flush();
+    loadingTimerCb();
+    assert.notEqual(doc.getElementById('result-region').textContent, 'Still loading.');
+  });
+
+  it('loading fails: the model-failed path applies and the loading timer stops', async () => {
+    const { doc, cam, speak, timer } = await makeLoadingApp();
+    const btn = doc.getElementById('describe-btn');
+    btn.click();
+    await flush();
+    const loadingTimerCb = timer.cbs[0];
+    cam.fail({ code: 'model-failed', message: 'The vision model failed to load. Please reload the page.' });
+    await flush();
+
+    const msg = 'The vision model failed to load. Please reload the page.';
+    assert.equal(doc.getElementById('result-region').textContent, msg);
+    assert.deepEqual(speak.spoken, [LOADING, msg]);
+    assert.equal(btn.disabled, false);
+
+    loadingTimerCb(); // stale callback must not overwrite the error
+    assert.equal(doc.getElementById('result-region').textContent, msg);
+  });
+});
+
+// ─── F9: focus returns to Describe after every cycle ─────────────────────────
+
+/**
+ * Make the fake document record document.activeElement like a browser:
+ * focus() on an enabled element sets it, disabling the focused element
+ * clears it (the browser falls back to the body).
+ */
+function trackActiveElement(doc) {
+  doc.activeElement = null;
+  for (const id of ['describe-btn']) {
+    const el = doc.getElementById(id);
+    const origSet = el.setAttribute.bind(el);
+    el.setAttribute = (name, value) => {
+      origSet(name, value);
+      if (name === 'disabled' && doc.activeElement === el) doc.activeElement = null;
+    };
+    el.focus = () => {
+      el.focused = true;
+      if (!el.disabled) doc.activeElement = el;
+    };
+  }
+  doc.activeElement = doc.getElementById('describe-btn'); // focus on load
+}
+
+describe('main.js — F9 focus after the cycle', () => {
+  function assertReadyAndFocused(doc, label) {
+    const btn = doc.getElementById('describe-btn');
+    assert.equal(btn.disabled, false, `${label}: enabled`);
+    assert.notEqual(btn.getAttribute('aria-busy'), 'true', `${label}: not busy`);
+    assert.equal(doc.activeElement, btn, `${label}: focus on Describe`);
+  }
+
+  it('normal result: Describe enabled, not busy, focused; no focus move while running', async () => {
+    const { doc, eventTarget } = await makeApp();
+    trackActiveElement(doc);
+    const btn = doc.getElementById('describe-btn');
+
+    btn.click();
+    await flush();
+    assert.equal(btn.disabled, true);
+    assert.equal(doc.activeElement, null, 'focus is not moved during the cycle');
+
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assertReadyAndFocused(doc, 'normal result');
+  });
+
+  it('nothing recognised: Describe enabled, not busy, focused', async () => {
+    const { doc, eventTarget } = await makeApp();
+    trackActiveElement(doc);
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, []);
+    await flush();
+    assertReadyAndFocused(doc, 'nothing recognised');
+  });
+
+  it('error and timeout: Describe enabled, not busy, focused', async () => {
+    const timer = makeFakeTimer();
+    const { doc, eventTarget } = await makeApp({
+      setTimeout: timer.setTimeout,
+      clearTimeout: timer.clearTimeout,
+    });
+    trackActiveElement(doc);
+    const btn = doc.getElementById('describe-btn');
+
+    btn.click();
+    await flush();
+    fireSeeError(eventTarget, 'frames-failing', 'The camera picture could not be read. Please press Describe to try again.');
+    await flush();
+    assertReadyAndFocused(doc, 'error');
+
+    btn.click();
+    await flush();
+    assert.equal(doc.activeElement, null);
+    timer.fire();
+    await flush();
+    assertReadyAndFocused(doc, 'timeout');
+  });
+});

@@ -154,6 +154,16 @@ export async function init(caps, config = {}) {
       };
     }
 
+    // F8: tell the app the download starts, so it can say so. The
+    // promise returned by init() resolves only once the model is ready.
+    const loadingTarget =
+      config.eventTarget
+      ?? (typeof globalThis.addEventListener === 'function' ? globalThis : null);
+    if (typeof loadingTarget?.dispatchEvent === 'function'
+        && typeof globalThis.CustomEvent === 'function') {
+      loadingTarget.dispatchEvent(new globalThis.CustomEvent('see:model-loading'));
+    }
+
     try {
       await basicInit({
         modelUrl: config.basicModelUrl ?? BASIC_MODEL.id,

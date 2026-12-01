@@ -248,6 +248,43 @@ describe('camera.init — success (AC-HM-6, AC-HM-7)', () => {
   });
 });
 
+// ─── F8: see:model-loading signal ────────────────────────────────────────────
+
+describe('camera.init — see:model-loading (F8)', () => {
+  it('dispatches see:model-loading before the model download starts', async () => {
+    const target = new EventTarget();
+    const order = [];
+    target.addEventListener('see:model-loading', () => order.push('loading'));
+    const pipeline = async () => {
+      order.push('pipeline');
+      return async () => [];
+    };
+    await init({ gpuReady: false }, {
+      getUserMedia: makeGum(makeStream()),
+      videoEl: makeVideo(),
+      pipeline,
+      RawImage: FakeRawImage,
+      createCanvas: makeCanvasFactory(),
+      wasmPaths: '../onnx-wasm/',
+      eventTarget: target,
+    });
+    assert.deepEqual(order, ['loading', 'pipeline']);
+  });
+
+  it('does not dispatch it when runBasic is injected (no model to load)', async () => {
+    const target = new EventTarget();
+    let seen = 0;
+    target.addEventListener('see:model-loading', () => { seen += 1; });
+    await init({ gpuReady: false }, {
+      getUserMedia: makeGum(makeStream()),
+      videoEl: makeVideo(),
+      runBasic: async () => [],
+      eventTarget: target,
+    });
+    assert.equal(seen, 0);
+  });
+});
+
 // ─── Permission / device errors (REQ-HM-27, REQ-HM-28) ──────────────────────
 
 describe('camera.init — error mapping', () => {
