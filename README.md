@@ -16,8 +16,8 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 | Built with Kiro | |
 |---|---|
-| Kiro CLI runs, each logged with time and credits | **75**, 262.53 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **816 tests**, **60 fast-check property tests**, green 10 times in a row |
+| Kiro CLI runs, each logged with time and credits | **77**, 268.24 credits ([build log](docs/kiro-build-log.md)) |
+| Specs → tasks → tests | every task from a Kiro spec; **839 tests**, **60 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -63,10 +63,10 @@ Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-p
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 816 tests at the time of writing
+npm test           # node --test, 839 tests at the time of writing
 ```
 
-**[when built]** Serve the repository with any static web server and open `apps/haunted-mirror/` or `apps/find-by-voice/`.
+Serve the repository with any static web server (for example `python3 -m http.server`) and open `apps/haunted-mirror/` or `apps/find-by-voice/`. The GitHub Pages workflow in `.github/workflows/pages.yml` builds the same files for the hosted demo.
 
 ## How we built it with Kiro
 
