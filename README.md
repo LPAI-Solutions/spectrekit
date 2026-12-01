@@ -21,7 +21,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
-**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 28 MB. The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline.
+**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 28 MB. The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. **[when built]** After that the apps work offline (the service worker is not wired into the apps yet, see F10 in `docs/browser-check-haunted-mirror-2026-12-01.md`).
 
 ## Two apps on one kit
 
