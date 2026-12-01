@@ -8,15 +8,16 @@
 
 | | |
 |---|---|
-| Kiro runs | 43 (12 on 29 Nov, 18 on 30 Nov, 13 on 1 Dec) |
-| Credits | 90.16: 46.45 of the November free plan, 43.71 of the December free plan (reset 1 Dec 01:06) |
+| Kiro runs | 51 (12 on 29 Nov, 18 on 30 Nov, 21 on 1 Dec) |
+| Credits | 114.90: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 18.45 of a Kiro Pro plan from 1 Dec 12:31 |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
-| Specs | 4 written by Kiro: kit, Haunted Mirror, Grandma's Tapes (cancelled later), one bugfix spec; Find by Voice **[next run]** |
-| Kit tasks done | 8 of 12, each ticked only after the team ran the tests |
-| Tests | 388, all green in 10 runs in a row; 31 of them are fast-check properties |
+| Specs | 5 written by Kiro: kit, Haunted Mirror, Find by Voice (not built yet), Grandma's Tapes (cancelled later), one bugfix spec |
+| Tasks done | kit 13 of 13, Haunted Mirror 10 of 10, Find by Voice 0 of 8; each ticked only after the team ran the tests |
+| Tests | 468, all green in 10 runs in a row; 37 of them are fast-check properties |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
+| Bugs the team found in Chrome | 9 (F1–F9, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46, F8 still to be confirmed in the browser; F5, F6 are documentation and harmless |
 
 Credits by phase: setup with steering, specs, hooks and agents 17.32; two failed runs without write permission 1.41; kit tasks 1 to 8 including all fixes and the model switch 27.72.
 
