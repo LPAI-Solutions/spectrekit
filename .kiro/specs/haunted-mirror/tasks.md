@@ -7,7 +7,7 @@ included in the same run as the code. Kit modules are imported from
 
 ---
 
-- [ ] 1. **Create `index.html` page skeleton**
+- [x] 1. **Create `index.html` page skeleton**
   - Implement the full HTML structure from design.md §4: `<h1>`, safety text,
     camera explainer, `<video>`, mode badge, Describe button, Detail button
     (hidden), result region, Speak toggle, counter panel.

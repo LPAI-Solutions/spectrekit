@@ -145,27 +145,27 @@ switches are announced to screen readers without interrupting other speech.
 ## 6. Detail Mode Opt-in
 
 **REQ-HM-20** When `gpuReady` is `true`, the system SHALL show an optional
-**"Detail (184 MB)"** button below the mode badge.
+**"Detail (223 MB)"** button below the mode badge.
 
-**REQ-HM-21** When the user clicks "Detail (184 MB)", the system SHALL call
+**REQ-HM-21** When the user clicks "Detail (223 MB)", the system SHALL call
 `kit/see loadDetail()` and show a progress indicator with percentage and
 phase text sourced from `kit:progress` events.
 
 **REQ-HM-22** When the detail model finishes loading, the system SHALL hide the
-"Detail (184 MB)" button and update the mode badge (REQ-HM-18).
+"Detail (223 MB)" button and update the mode badge (REQ-HM-18).
 
-**REQ-HM-23** When `gpuReady` is `false`, the **"Detail (184 MB)"** button SHALL
+**REQ-HM-23** When `gpuReady` is `false`, the **"Detail (223 MB)"** button SHALL
 NOT be rendered.
 
 **Acceptance criteria**
 
 - AC-HM-20: When `gpuReady` is `true`, the DOM contains a button with accessible
-  label "Detail (184 MB)".
+  label "Detail (223 MB)".
 - AC-HM-21: When `gpuReady` is `false`, no such button is present in the DOM.
-- AC-HM-22: Clicking "Detail (184 MB)" calls `kit/see loadDetail()` once.
+- AC-HM-22: Clicking "Detail (223 MB)" calls `kit/see loadDetail()` once.
 - AC-HM-23: During detail model loading a progress indicator is visible with a
   non-empty phase string.
-- AC-HM-24: After detail model load, the "Detail (184 MB)" button is removed
+- AC-HM-24: After detail model load, the "Detail (223 MB)" button is removed
   from the DOM.
 
 ---

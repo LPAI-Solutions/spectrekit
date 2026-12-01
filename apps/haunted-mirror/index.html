@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Haunted Mirror</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Haunted Mirror</h1>
+    <p id="safety-text">
+      Not a mobility aid. Do not use it to identify medication or cross streets.
+    </p>
+  </header>
+
+  <main>
+    <!-- Camera permission explanation, present before any getUserMedia call -->
+    <p id="camera-explainer">
+      When you press Describe, your browser will ask for permission to use
+      the camera. The camera shows you what is in front of it; the app names
+      the objects it sees and which side they are on. If you deny permission,
+      the app cannot describe anything, and you will hear an explanation.
+      Camera frames are never stored or sent anywhere.
+    </p>
+
+    <!-- Live camera preview (stream attached by main.js on first Describe) -->
+    <video id="preview" autoplay playsinline aria-hidden="true"></video>
+
+    <!-- Mode badge -->
+    <p id="mode-badge" aria-live="polite">
+      Basic mode: names 80 common objects and their side.
+    </p>
+
+    <!-- Primary action -->
+    <button id="describe-btn" type="button" autofocus aria-busy="false">Describe</button>
+
+    <!-- Detail opt-in, revealed by main.js when gpuReady (task 6) -->
+    <button id="detail-btn" type="button" hidden>Detail (223 MB)</button>
+    <p id="detail-progress" aria-live="polite" hidden></p>
+
+    <!-- Result / error region -->
+    <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+
+    <!-- Speak results toggle -->
+    <label for="speak-toggle">Speak results</label>
+    <input type="checkbox" id="speak-toggle" checked>
+  </main>
+
+  <aside id="counter-panel" aria-label="Network counter">
+    <span id="counter-label">Since load: 0 requests</span>
+    <dl id="counter-origins"></dl>
+  </aside>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

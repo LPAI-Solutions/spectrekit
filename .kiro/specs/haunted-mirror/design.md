@@ -205,7 +205,7 @@ export function stop() {}
     <button id="describe-btn" autofocus>Describe</button>
 
     <!-- Detail opt-in button (rendered only when gpuReady) -->
-    <button id="detail-btn" hidden>Detail (184 MB)</button>
+    <button id="detail-btn" hidden>Detail (223 MB)</button>
     <div id="detail-progress" hidden aria-live="polite"></div>
 
     <!-- Result / error region -->
@@ -283,7 +283,7 @@ P-HM-1, P-HM-2).
 On first Describe activation:
 6. camera.init() → kit/see init()              (opens camera, loads basic model)
 7. First see:result → buildSentence → speak
-8. [optional] kit/see loadDetail() if user clicks "Detail (184 MB)"
+8. [optional] kit/see loadDetail() if user clicks "Detail (223 MB)"
 ```
 
 Camera is opened lazily (on first user gesture) so the browser permission
