@@ -11,10 +11,10 @@
  */
 
 /** Lower boundary of the centre band. */
-export const CENTER_MIN = 0.4;
+const CENTER_MIN = 0.4;
 
 /** Upper boundary of the centre band. */
-export const CENTER_MAX = 0.6;
+const CENTER_MAX = 0.6;
 
 /**
  * Map a normalised box-centre-x to a side string.

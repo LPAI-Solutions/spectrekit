@@ -290,6 +290,7 @@ back-off, and dispatches `see:error`. A successful frame resets the count.
 | No camera device | `'no-camera'` | "No camera was found on this device." |
 | Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
 | Detail model load failed | — | Silent in UI; mode badge stays at "Basic mode…"; error logged to console |
+| No local speech voice (`getVoiceName()` is `null`) | — | Shown once in the result region at start-up, not spoken: "No voice found on this device. Results are shown as text." |
 | Detail describe failed or no answer after 60 s | — | Silent in UI; the cycle continues in basic mode (REQ-HM-46); error logged to console |
 | Cycle timeout (10 s after model ready; 30 s for the first wait after the first model load, REQ-HM-44) | `'timeout'` | "Nothing came back from the camera. Please press Describe to try again." |
 | 5 failing frames in a row (`see:error`) | `'frames-failing'` | Message text set in the implementation; announced once |
@@ -310,7 +311,7 @@ again, so an explicit retry can announce a new error.
 ```
 1. kit/net install()                           (synchronous, before any fetch)
 2. detect()                                    (parallel probes)
-3. kit/speak init()                            (loads voices or Kokoro)
+3. kit/speak init()                            (loads local voices; none: text only)
 4. counter-panel.start()                       (starts 1-second poll)
 5. Render initial UI; Describe button enabled
    — camera NOT opened yet
@@ -406,7 +407,9 @@ the constant `TRANSFORMERS_SRC`; that file is listed explicitly.
 test keeps the two equal. Bump both whenever a listed file changes.
 
 **Registration.** `registerOfflineWorker()` in `main.js` calls
-`registerOffline({ swUrl: './sw.js', version })`. It is not called at start-up:
+`registerOfflineSafely({ version })` from `kit/offline/register.js` (shared by
+both apps; it passes `swUrl: './sw.js'` to `registerOffline` and logs and
+ignores any failure). It is not called at start-up:
 the browser bootstrap hands a deferred registration to `createApp()`, which
 runs it after the first result or after an idle delay (section 12), so the
 download cannot delay or compete with the first Describe. The helper catches everything; `registerOffline` already
@@ -477,7 +480,8 @@ Parts:
   `main.js` no longer accepts `see-detail`.
 - Shell: `kit/see/*.js` and `main.js` changed, so `OFFLINE_VERSION` and the
   manifest `version` are `"4"` (Haunted Mirror) and `"5"` (Find by Voice, which
-  caches the same kit files).
+  caches the same kit files). (Clean-up run: shell files changed again, now
+  `"5"` and `"6"`.)
 
 Known limit: the badge and the Detail button change on the first detail
 sentence, not when the download ends (AC-HM-18). Not yet seen in a real browser.

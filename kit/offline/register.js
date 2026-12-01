@@ -115,3 +115,33 @@ export async function registerOffline({ swUrl, version, navigatorImpl }) {
     return null;
   }
 }
+
+/** The app's own worker, relative to the page (every app has a sw.js). */
+export const OFFLINE_SW_URL = './sw.js';
+
+/**
+ * registerOffline for an app: never throws and never rejects. Where
+ * serviceWorker is missing registerOffline returns null, and any other
+ * failure is logged and ignored, so the app starts the same way.
+ *
+ * Each app passes its own `version` (the same value as "version" in its
+ * shell-manifest.json; tests keep them equal).
+ *
+ * @param {{ version: string, swUrl?: string, register?: Function,
+ *           navigatorImpl?: object }} options  register, navigatorImpl: test hooks
+ * @returns {Promise<object|null>}
+ */
+export async function registerOfflineSafely({
+  version,
+  swUrl = OFFLINE_SW_URL,
+  register = registerOffline,
+  navigatorImpl,
+} = {}) {
+  try {
+    return (await register({ swUrl, version, navigatorImpl })) ?? null;
+  } catch (err) {
+    console.warn('[kit/offline] offline worker not registered:', err);
+    return null;
+  }
+}
+

@@ -175,9 +175,9 @@ included in the same run as the code. Kit modules are imported from
     relative to the worker: own html/js/css, every kit module of the static
     import graph of `main.js`, the self-hosted transformers.js, the four
     `onnx-wasm/` files, the manifest itself).
-  - `main.js`: export `registerOfflineWorker()` (calls `registerOffline` from
-    `kit/offline/register.js` with `swUrl: './sw.js'` and the manifest
-    version; never throws); the browser bootstrap runs it after `createApp()`
+  - `main.js`: export `registerOfflineWorker()` (calls `registerOfflineSafely`
+    from `kit/offline/register.js`, which calls `registerOffline` with
+    `swUrl: './sw.js'` and the manifest version; never throws); the browser bootstrap runs it after `createApp()`
     has settled, not awaited.
   - `main.js`: `loadTransformersModule()` applies
     `configureModelEnv(env, { offline: !navigator.onLine })` on every call, so

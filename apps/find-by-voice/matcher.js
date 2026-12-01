@@ -161,12 +161,6 @@ export const MAX_WORDS = 6;
 export const MIN_SCORE = 0.45;
 /** Top two classes closer than this are ambiguous (unless the top is exact). */
 export const AMBIGUITY_TOLERANCE = 0.15;
-/**
- * Kept for compatibility. Ambiguity no longer depends on it: a best score
- * below 1 (not an exact class or alias match) is ambiguous whenever the
- * runner-up is within AMBIGUITY_TOLERANCE, so equal scores always are.
- */
-export const CONFIRM_SCORE = 0.8;
 
 const MAX_ALTERNATIVES = 3;
 const MAX_SPAN = 3;

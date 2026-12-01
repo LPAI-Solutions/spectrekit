@@ -21,7 +21,7 @@ kit/
 ├── hear/
 │   └── index.js          # microphone + transcription (REQ-16 – REQ-19)
 ├── speak/
-│   └── index.js          # speech synthesis + Kokoro fallback (REQ-20 – REQ-24)
+│   └── index.js          # local speech synthesis (REQ-20 – REQ-24)
 └── net/
     ├── index.js          # fetch wrapper + counter (REQ-25 – REQ-28)
     ├── allowlist.js      # permitted origins (REQ-27)
@@ -77,7 +77,7 @@ new CustomEvent('see:result', {
 ```js
 new CustomEvent('kit:progress', {
   detail: {
-    block: 'see:basic' | 'see:detail' | 'hear' | 'speak:kokoro',
+    block: 'see:basic' | 'see:detail' | 'hear',
     phase: 'download' | 'wasm-init' | 'model-init',
     loaded: number,   // bytes
     total:  number,   // bytes; 0 if unknown
@@ -85,16 +85,16 @@ new CustomEvent('kit:progress', {
 })
 ```
 
-### 2.4 Hear segment event
+### 2.4 Hear result
+
+`listenOnce()` resolves with this object (there is no 'hear:segment' event):
 
 ```js
-new CustomEvent('hear:segment', {
-  detail: {
-    text:    string,
-    startMs: number,
-    endMs:   number,
-  }
-})
+{
+  text:    string,
+  startMs: number,
+  endMs:   number,
+}
 ```
 
 ### 2.5 Net record (internal)
@@ -244,20 +244,21 @@ must never appear in output.
  */
 export async function init(config) {}
 
-/** Start recording. Dispatches 'hear:segment' on window. */
-export async function start() {}
-
-/** Stop recording and release microphone. */
+/** Stop a pending listenOnce() and release the recorder buffer. */
 export async function stop() {}
 
-/** Name of the loaded model: 'moonshine-tiny-int8' or 'whisper-tiny.en' */
-export function modelName() {}
+/**
+ * Record one short phrase and transcribe it on-device (REQ-17).
+ * @param {{ maxDurationMs?: number }} [options]
+ * @returns {Promise<{ text: string, startMs: number, endMs: number }>}
+ */
+export function listenOnce(options) {}
 
 /**
  * @typedef {Object} HearConfig
- * @property {string} moonshineModelUrl
- * @property {string} whisperModelUrl
- * @property {string} wasmPaths
+ * @property {Function} [pipeline]  - transformers.js pipeline (or `loadModel`)
+ * @property {object}   [recorder]  - { start(), stop() }
+ * @property {object}   [models]    - overrides HEAR_MODELS in kit/config.js
  */
 ```
 
@@ -284,10 +285,17 @@ export function cancel() {}
 export function isSpeaking() {}
 
 /**
+ * Name of the selected local voice, or null when the device has none
+ * (then speak() does nothing and the app shows the text).
+ * @returns {string|null}
+ */
+export function getVoiceName() {}
+
+/**
  * @typedef {Object} SpeakConfig
- * @property {boolean} localVoicesAvailable
- * @property {string}  kokoroModelUrl
- * @property {boolean} enabled              - mirrors the 'Speak results' toggle
+ * @property {object}   [speechSynthesis]
+ * @property {Function} [getVoices]
+ * @property {Function} [SpeechSynthesisUtterance]
  */
 
 /**
@@ -411,8 +419,7 @@ changes with it and old shell caches are deleted on activate).
 | WebGPU absent or shader-f16 missing | `gpuReady = false`; detail mode silently unavailable |
 | Florence-2 load throws | stays in basic mode; logs error to console |
 | Moonshine load throws | falls back to Whisper; logs reason to console |
-| No local speech voice | switches to Kokoro; no error thrown |
-| Kokoro load throws | `speak()` becomes a no-op; logs error to console |
+| No local speech voice | `speak()` does nothing, `getVoiceName()` is `null`; the apps show the text and say once: "No voice found on this device. Results are shown as text." |
 | Camera permission denied | `see.init()` rejects; caller shows a user-visible message |
 | Microphone permission denied | `hear.init()` rejects; caller shows a user-visible message |
 | Request to non-allowed origin | recorded in `violations`; logged to console; not blocked (observability only) |
@@ -433,7 +440,7 @@ the console only.
    b. speechSynthesis.getVoices() (after voiceschanged)
 3. kit/see/basic.js init  ← ONNX WASM + basic model  (emits kit:progress)
 4. kit/hear/index.js init ← Moonshine (or Whisper)   (emits kit:progress)
-5. kit/speak/index.js init ← local voice or Kokoro   (emits kit:progress)
+5. kit/speak/index.js init ← local voice (none: text only)
 6. First see:result fires → buildSentence → speak
 7. kit/see/detail.js init [ONLY if gpuReady && user opted in] (background)
 ```

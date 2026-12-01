@@ -55,15 +55,16 @@ requirements.md. Tests are included in the same run as the code.
   - → REQ-9, REQ-11
 
 - [x] 9. **Create `kit/hear/` block**
-  - Moonshine tiny int8 primary, Whisper tiny.en fallback, segment events with timestamps.
-  - Test `modelName()` in both paths (`AC-21`, `AC-22`).
-  - Test segment shape and `startMs < endMs` (`AC-23`, `AC-24`).
+  - Moonshine tiny int8 primary, Whisper tiny.en fallback, `listenOnce()` with timestamps. (Continuous segment mode, `onSegment`, `isReady`, `getModelName` and the `hear:segment` event were built here and removed in the clean-up run: no live app used them.)
+  - Test that Moonshine is the model requested, and Whisper after a Moonshine failure (`AC-21`, `AC-22`).
+  - Test the `listenOnce()` result shape and `startMs < endMs` (`AC-23`, `AC-24`).
   - Test that no network request occurs after models are cached (`AC-25`).
-  - → REQ-16, REQ-17, REQ-18, REQ-19
+  - → REQ-16, REQ-17, REQ-19
 
 - [x] 10. **Create `kit/speak/` block**
-  - Local-voice path via `speechSynthesis` (localService only), Kokoro-82M fallback, queue/cancel, `enabled` toggle.
+  - Local-voice path via `speechSynthesis` (localService only), queue/cancel, `enabled` toggle. (A Kokoro-82M fallback was built here and removed in the clean-up run: no app passed a loader. Without a local voice `speak()` does nothing and the apps show the text.)
   - Test voice selection with a stubbed `getVoices()` (`AC-26`).
+  - Test that no local voice gives `getVoiceName() === null` and no utterance (`AC-27`).
   - Property tests P-9 and P-10 for queue depth and cancel.
   - Test that `enabled=false` silences output (`AC-29`).
   - → REQ-20, REQ-21, REQ-22, REQ-23, REQ-24

@@ -4,7 +4,7 @@
  * Tests for kit/speak/index.js.
  *
  * AC-26: voice selection uses localService === true voice (English preferred).
- * AC-27: Kokoro path with stub loader; no network request after load.
+ * AC-27: no local voice: getVoiceName() null, speak() does nothing.
  * AC-28: queue depth never exceeds 2; third speak() drops oldest pending.
  * AC-29: setEnabled(false) silences output — isSpeaking() false after speak().
  * AC-30: after cancel(), isSpeaking() false and queueLength() === 0.
@@ -26,8 +26,6 @@ import {
   getVoiceName,
   _reset,
 } from '../kit/speak/index.js';
-
-import { reset as netReset, getTotals } from '../kit/net/index.js';
 
 // ─── Stub helpers ─────────────────────────────────────────────────────────────
 
@@ -88,56 +86,6 @@ function makeSpeechSynthesis(uttStore) {
 /** Build a fake voice object. */
 function makeVoice(name, lang, localService) {
   return { name, lang, localService, default: false };
-}
-
-/**
- * Build a Kokoro loader stub.
- * synth(text) returns a small Float32Array immediately.
- * Records calls so tests can count them.
- */
-function makeKokoroLoader() {
-  const calls = [];
-  const loader = {
-    calls,
-    async load() {
-      return {
-        synth(text) {
-          calls.push(text);
-          return Promise.resolve(new Float32Array(16).fill(0.1));
-        },
-        sampleRate: 24000,
-      };
-    },
-  };
-  return loader;
-}
-
-/**
- * Build a minimal AudioContext stub.
- * createBuffer / createBufferSource / connect / start fire onended async.
- */
-function makeAudioContext() {
-  return {
-    sampleRate: 24000,
-    destination: {},
-    createBuffer(channels, length, sr) {
-      return { copyToChannel() {} };
-    },
-    createBufferSource() {
-      const src = {
-        buffer: null,
-        onended: null,
-        connect() {},
-        start() {
-          // Fire onended on next tick so the promise resolves.
-          Promise.resolve().then(() => {
-            if (typeof src.onended === 'function') src.onended();
-          });
-        },
-      };
-      return src;
-    },
-  };
 }
 
 // ─── Test setup ───────────────────────────────────────────────────────────────
@@ -216,18 +164,13 @@ describe('AC-26 voice selection', () => {
       makeVoice('Remote English', 'en-US', false),
     ];
 
-    const kokoroLoader = makeKokoroLoader();
-    const ac = makeAudioContext();
-
     await init({
       speechSynthesis: ss,
       getVoices: () => voices,
       SpeechSynthesisUtterance: makeUttCtor(uttStore),
-      kokoroLoader,
-      audioContext: ac,
     });
 
-    assert.equal(getVoiceName(), 'kokoro', 'should fall back to Kokoro');
+    assert.equal(getVoiceName(), null, 'no local voice, so no voice name');
   });
 
   it('waits for voiceschanged when voices arrive late', async () => {
@@ -256,76 +199,39 @@ describe('AC-26 voice selection', () => {
   });
 });
 
-// ─── AC-27: Kokoro path, no network request ────────────────────────────────────
+// ─── AC-27: no local voice ─────────────────────────────────────────────────────
 
-describe('AC-27 Kokoro path', () => {
-  it('uses Kokoro when no local voice is available', async () => {
+describe('AC-27 no local voice', () => {
+  it('getVoiceName() is null and speak() does nothing', async () => {
     const uttStore = [];
     const ss = makeSpeechSynthesis(uttStore);
-    const kokoroLoader = makeKokoroLoader();
-    const ac = makeAudioContext();
 
     await init({
       speechSynthesis: ss,
       getVoices: () => [],
       SpeechSynthesisUtterance: makeUttCtor(uttStore),
-      kokoroLoader,
-      audioContext: ac,
+      voicesChangedTimeoutMs: 20,
     });
 
-    assert.equal(getVoiceName(), 'kokoro');
+    assert.equal(getVoiceName(), null);
+    speak('hello');
+    assert.equal(uttStore.length, 0, 'no utterance without a local voice');
+    assert.equal(isSpeaking(), false);
+    assert.equal(queueLength(), 0);
   });
 
-  it('no network request after Kokoro load (net counter stays 0)', async () => {
-    // Reset the net counter before the test.
-    if (typeof netReset === 'function') netReset();
-
+  it('a remote-only voice is not used for speech', async () => {
     const uttStore = [];
     const ss = makeSpeechSynthesis(uttStore);
-    const kokoroLoader = makeKokoroLoader();
-    const ac = makeAudioContext();
 
     await init({
       speechSynthesis: ss,
-      getVoices: () => [],
+      getVoices: () => [makeVoice('Remote English', 'en-US', false)],
       SpeechSynthesisUtterance: makeUttCtor(uttStore),
-      kokoroLoader,
-      audioContext: ac,
     });
 
     speak('hello');
-    // Wait for AudioContext playback to finish.
-    await new Promise(r => setTimeout(r, 50));
-
-    // The stub Kokoro loader never calls fetch; net counter must still be 0.
-    if (typeof getTotals === 'function') {
-      const totals = getTotals();
-      assert.equal(totals.requestCount, 0,
-        'net counter must stay at 0 after Kokoro path');
-    }
-    // Regardless of whether the net counter module is active, the stub
-    // kokoroLoader.calls proves it was called in-process only.
-    assert.ok(kokoroLoader.calls.length >= 1, 'Kokoro synth was called');
-  });
-
-  it('calls synth with the correct text', async () => {
-    const uttStore = [];
-    const ss = makeSpeechSynthesis(uttStore);
-    const kokoroLoader = makeKokoroLoader();
-    const ac = makeAudioContext();
-
-    await init({
-      speechSynthesis: ss,
-      getVoices: () => [],
-      SpeechSynthesisUtterance: makeUttCtor(uttStore),
-      kokoroLoader,
-      audioContext: ac,
-    });
-
-    speak('a cup to your left');
-    await new Promise(r => setTimeout(r, 50));
-
-    assert.equal(kokoroLoader.calls[0], 'a cup to your left');
+    assert.equal(uttStore.length, 0);
   });
 });
 

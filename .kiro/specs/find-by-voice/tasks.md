@@ -14,7 +14,7 @@ tasks 1–3.
     plural stripping, alias expansion, normalised Levenshtein + metaphone
     scoring against all 80 COCO classes, ambiguity detection.
   - Export `FILLER_WORDS`, `ALIASES`, `COCO_CLASSES`, `MIN_SCORE`,
-    `AMBIGUITY_TOLERANCE`, `CONFIRM_SCORE`.
+    `AMBIGUITY_TOLERANCE`.
   - Import the class list from `../../kit/config.js`; do not duplicate the list.
   - Tests (node --test, no browser):
     - "find my cup" → `{cls:'cup', ambiguous:false}`.
@@ -106,7 +106,7 @@ tasks 1–3.
     events, enforce ≤ 2 fps (MIN_INTERVAL_MS 500 ms), report first match
     and subsequent side changes (at most every SIDE_REPORT_INTERVAL_MS 2000
     ms), 60-second timeout, `cancel()` path.
-  - Export `MAX_RATE_FPS`, `MIN_INTERVAL_MS`, `SIDE_REPORT_INTERVAL_MS`,
+  - Export `MIN_INTERVAL_MS`, `SIDE_REPORT_INTERVAL_MS`,
     `SEARCH_TIMEOUT_MS`.
   - Tests (using stubbed `see:result` events, node --test):
     - Emitting 5 `see:result` events within 500 ms produces at most 1 frame
@@ -237,9 +237,9 @@ tasks 1–3.
     relative to the worker: own html/js/css, every kit module of the static
     import graph of `main.js` including `kit/hear/`, the self-hosted
     transformers.js, the four `onnx-wasm/` files, the manifest itself).
-  - `main.js`: export `registerOfflineWorker()` (calls `registerOffline` from
-    `kit/offline/register.js` with `swUrl: './sw.js'` and the manifest
-    version; never throws); the browser bootstrap runs it after `createApp()`
+  - `main.js`: export `registerOfflineWorker()` (calls `registerOfflineSafely`
+    from `kit/offline/register.js`, which calls `registerOffline` with
+    `swUrl: './sw.js'` and the manifest version; never throws); the browser bootstrap runs it after `createApp()`
     has settled, not awaited.
   - `main.js`: `loadTransformers()` applies
     `configureModelEnv(env, { offline: !navigator.onLine })` on every call,

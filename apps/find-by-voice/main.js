@@ -48,7 +48,11 @@ import * as speakKit from '../../kit/speak/index.js';
 import * as hearKit from '../../kit/hear/index.js';
 import { spokenName as kitSpokenName } from '../../kit/see/spoken-names.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
-import { registerOffline, createDeferredRegistration } from '../../kit/offline/register.js';
+import {
+  registerOfflineSafely,
+  createDeferredRegistration,
+  OFFLINE_SW_URL,
+} from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as mic from './mic.js';
@@ -99,6 +103,10 @@ export const MESSAGES = Object.freeze({
   listenFailed: 'Listening failed. Please press Find to try again.',
   centred: 'Right in front of you.',
 });
+
+/** Shown once in the result region when the device has no local voice. */
+export const NO_VOICE_MESSAGE =
+  'No voice found on this device. Results are shown as text.';
 
 /** Error key → message shown and spoken (design §8; mic and camera differ). */
 export const ERROR_MESSAGES = Object.freeze({
@@ -195,30 +203,19 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '5';
+export const OFFLINE_VERSION = '6';
 
 /** The app's own worker, relative to the page. */
-export const OFFLINE_SW_URL = './sw.js';
+export { OFFLINE_SW_URL };
 
 /**
- * Register the app's service worker. Never throws and never rejects: where
- * serviceWorker is missing registerOffline returns null, and any other
- * failure is logged and ignored, so the app starts the same way.
+ * Register the app's service worker (never throws, never rejects).
  *
  * @param {{ register?: Function, navigatorImpl?: object }} [opts] test hooks
  * @returns {Promise<object|null>}
  */
-export async function registerOfflineWorker({ register = registerOffline, navigatorImpl } = {}) {
-  try {
-    return (await register({
-      swUrl: OFFLINE_SW_URL,
-      version: OFFLINE_VERSION,
-      navigatorImpl,
-    })) ?? null;
-  } catch (err) {
-    console.warn('main.js: offline worker not registered —', err);
-    return null;
-  }
+export function registerOfflineWorker(opts = {}) {
+  return registerOfflineSafely({ ...opts, version: OFFLINE_VERSION });
 }
 
 async function browserCameraConfig(eventTarget) {
@@ -329,6 +326,10 @@ export async function createApp(deps = {}) {
 
   state.phase = 'ready';
   uiMod.applyUpdate({ phase: 'ready', mode: 'basic' });
+  // REQ-21: without a local voice nothing is spoken; say so once, in text.
+  if (speakMod.getVoiceName?.() === null) {
+    uiMod.applyUpdate({ result: NO_VOICE_MESSAGE });
+  }
   focusFind();
 
   uiMod.bindFindButton(onFind);

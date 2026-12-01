@@ -35,7 +35,11 @@ import { buildSentence } from '../../kit/see/sentence.js';
 import * as detailKit from '../../kit/see/detail.js';
 import { createFlorenceLoader } from '../../kit/see/transformers-loader.js';
 import { configureModelEnv } from '../../kit/net/model-env.js';
-import { registerOffline, createDeferredRegistration } from '../../kit/offline/register.js';
+import {
+  registerOfflineSafely,
+  createDeferredRegistration,
+  OFFLINE_SW_URL,
+} from '../../kit/offline/register.js';
 
 import * as camera from './camera.js';
 import * as ui from './ui.js';
@@ -85,6 +89,10 @@ const NOTHING_SEEN_MESSAGE =
   'I do not see anything I know. Try pointing the camera somewhere else.';
 const STILL_DESCRIBING_MESSAGE = 'Still describing.';
 
+/** Shown once in the result region when the device has no local voice. */
+export const NO_VOICE_MESSAGE =
+  'No voice found on this device. Results are shown as text.';
+
 /**
  * Limit for one Detail inference (Florence-2 on WebGPU). The user hears
  * "Still describing." every CYCLE_TIMEOUT_MS of it. When the limit is used
@@ -116,30 +124,19 @@ async function loadTransformersModule() {
 // ─── Offline use (REQ-HM-42) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '4';
+export const OFFLINE_VERSION = '5';
 
 /** The app's own worker, relative to the page. */
-export const OFFLINE_SW_URL = './sw.js';
+export { OFFLINE_SW_URL };
 
 /**
- * Register the app's service worker. Never throws and never rejects: where
- * serviceWorker is missing registerOffline returns null, and any other
- * failure is logged and ignored, so the app starts the same way.
+ * Register the app's service worker (never throws, never rejects).
  *
  * @param {{ register?: Function, navigatorImpl?: object }} [opts] test hooks
  * @returns {Promise<object|null>}
  */
-export async function registerOfflineWorker({ register = registerOffline, navigatorImpl } = {}) {
-  try {
-    return (await register({
-      swUrl: OFFLINE_SW_URL,
-      version: OFFLINE_VERSION,
-      navigatorImpl,
-    })) ?? null;
-  } catch (err) {
-    console.warn('main.js: offline worker not registered —', err);
-    return null;
-  }
+export function registerOfflineWorker(opts = {}) {
+  return registerOfflineSafely({ ...opts, version: OFFLINE_VERSION });
 }
 
 /**
@@ -269,6 +266,10 @@ export async function createApp(deps = {}) {
 
   state.phase = 'ready';
   uiMod.applyUpdate({ phase: 'ready', mode: 'basic' });
+  // REQ-21: without a local voice nothing is spoken; say so once, in text.
+  if (speakMod.getVoiceName?.() === null) {
+    uiMod.applyUpdate({ result: NO_VOICE_MESSAGE });
+  }
 
   // REQ-HM-3 / AC-HM-1: Describe is the default focus target.
   docRef?.getElementById?.('describe-btn')?.focus?.();

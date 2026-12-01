@@ -17,9 +17,9 @@
  */
 
 export const TICK_HZ = 660;
-export const TICK_MS = 60;
+const TICK_MS = 60;
 export const FINAL_HZ = 880;
-export const FINAL_MS = 300;
+const FINAL_MS = 300;
 
 const PAN_SMOOTHING_S = 0.05;
 

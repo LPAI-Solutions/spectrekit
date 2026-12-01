@@ -4,11 +4,11 @@
  * Tests for kit/hear/index.js.
  *
  * Acceptance criteria covered:
- *   AC-21  modelName is 'moonshine-tiny-int8' when primary loads.
- *   AC-22  modelName is 'whisper-tiny.en' when Moonshine throws and
- *          the fallback loads; failure reason goes only to console.
- *   AC-23  Segments have startMs < endMs.
- *   AC-24  Segment text is a string; shape is { text, startMs, endMs }.
+ *   AC-21  Moonshine tiny int8 is the model loaded when it loads.
+ *   AC-22  Whisper tiny.en is loaded when Moonshine throws; failure reason
+ *          goes only to console.
+ *   AC-23  listenOnce results have startMs < endMs.
+ *   AC-24  The text is a string; shape is { text, startMs, endMs }.
  *   AC-25  No network request occurs after the stubbed model is loaded
  *          (kit/net counter stays at zero).
  *
@@ -20,7 +20,6 @@
  *   - listenOnce resolves with the stub transcript.
  *   - listenOnce respects maxDurationMs with a fake clock.
  *   - Empty transcript resolves with text '' (not an error).
- *   - onSegment callback fires with correct shape; unsubscribe works.
  *   - init() throws when neither pipeline nor loadModel is provided.
  *   - init() re-throws when BOTH models fail.
  *
@@ -34,11 +33,7 @@ import fc from 'fast-check';
 
 import {
   init,
-  start,
   stop,
-  onSegment,
-  getModelName,
-  isReady,
   listenOnce,
   _reset,
 } from '../kit/hear/index.js';
@@ -173,31 +168,32 @@ function makeFakeClock() {
 
 // ─── AC-21: primary model name ─────────────────────────────────────────────────
 
-describe('kit/hear — AC-21: primary model name', () => {
+describe('kit/hear — AC-21: primary model', () => {
   beforeEach(_reset);
   afterEach(_reset);
 
-  it('getModelName() returns moonshine-tiny-int8 when primary loads', async () => {
+  it('loads only Moonshine tiny int8 when it loads', async () => {
+    const requested = [];
     await init({
-      loadModel: makeSuccessStub(
-        HEAR_MODELS.primary.id,
-        'hello world',
-      ),
+      loadModel: async (id) => {
+        requested.push(id);
+        return { transcribe: async () => ({ text: 'hello world' }) };
+      },
       recorder: makeFakeRecorder(),
       models: HEAR_MODELS,
     });
-    assert.equal(getModelName(), 'moonshine-tiny-int8');
-    assert.ok(isReady());
+    assert.deepEqual(requested, [HEAR_MODELS.primary.id]);
+    assert.equal(HEAR_MODELS.primary.name, 'moonshine-tiny-int8');
   });
 });
 
-// ─── AC-22: fallback model name ───────────────────────────────────────────────
+// ─── AC-22: fallback model ────────────────────────────────────────────────────
 
 describe('kit/hear — AC-22: fallback when Moonshine throws', () => {
   beforeEach(_reset);
   afterEach(_reset);
 
-  it('falls back to Whisper and sets modelName whisper-tiny.en', async () => {
+  it('falls back to Whisper tiny.en and logs the reason to the console', async () => {
     const consoleWarns = [];
     const restoreWarn = (() => {
       const orig = console.warn;
@@ -206,20 +202,24 @@ describe('kit/hear — AC-22: fallback when Moonshine throws', () => {
     })();
 
     try {
+      const requested = [];
+      const inner = makeFallbackStub(
+        HEAR_MODELS.primary.id,
+        new Error('WASM load failed'),
+        HEAR_MODELS.fallback.id,
+        'whisper text',
+      );
       await init({
-        loadModel: makeFallbackStub(
-          HEAR_MODELS.primary.id,
-          new Error('WASM load failed'),
-          HEAR_MODELS.fallback.id,
-          'whisper text',
-        ),
+        loadModel: async (id, opts) => {
+          requested.push(id);
+          return inner(id, opts);
+        },
         recorder: makeFakeRecorder(),
         models: HEAR_MODELS,
       });
 
-      assert.equal(getModelName(), 'whisper-tiny.en');
-      assert.ok(isReady());
-
+      assert.deepEqual(requested, [HEAR_MODELS.primary.id, HEAR_MODELS.fallback.id]);
+      assert.equal(HEAR_MODELS.fallback.name, 'whisper-tiny.en');
       // The failure reason must appear only in console (not thrown).
       const failureWarned = consoleWarns.some(
         (msg) => msg.includes('moonshine') || msg.includes('WASM load failed'),
@@ -308,86 +308,6 @@ describe('kit/hear — AC-23/AC-24: segment shape', () => {
 
     assert.equal(segment.text, '');
     assert.ok(segment.startMs < segment.endMs, 'startMs < endMs even for empty');
-  });
-
-  it('onSegment callback receives correct shape during continuous mode', async () => {
-    const clock = makeFakeClock();
-
-    await init({
-      loadModel: makeSuccessStub(HEAR_MODELS.primary.id, 'bottle'),
-      recorder: {
-        start: async () => {},
-        stop: async () => new Float32Array([0.5]),
-      },
-      models: HEAR_MODELS,
-      segmentDurationMs: 100,
-      now: clock.now,
-      setTimeout: clock.setTimeout,
-      clearTimeout: clock.clearTimeout,
-    });
-
-    const segments = [];
-    const unsub = onSegment((seg) => segments.push(seg));
-
-    start();
-    // Drain microtasks so recorder.start() runs and timer is registered.
-    await new Promise((r) => setImmediate(r));
-    // Advance to trigger one chunk and stop before the second.
-    clock.tick(150);
-    // Drain async chain: recorder.stop() → _transcribe() → _emit() → _runSegment() → recorder.start()
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    await stop();
-
-    unsub();
-
-    assert.ok(segments.length >= 1, 'at least one segment emitted');
-    const seg = segments[0];
-    assert.ok(typeof seg.text === 'string', 'text is string');
-    assert.ok(seg.startMs < seg.endMs, 'startMs < endMs');
-  });
-
-  it('unsubscribed onSegment callback no longer fires', async () => {
-    const clock = makeFakeClock();
-
-    await init({
-      loadModel: makeSuccessStub(HEAR_MODELS.primary.id, 'chair'),
-      recorder: {
-        start: async () => {},
-        stop: async () => new Float32Array([0.1]),
-      },
-      models: HEAR_MODELS,
-      segmentDurationMs: 100,
-      now: clock.now,
-      setTimeout: clock.setTimeout,
-      clearTimeout: clock.clearTimeout,
-    });
-
-    const hitsA = [];
-    const hitsB = [];
-    const unsubA = onSegment((s) => hitsA.push(s));
-    onSegment((s) => hitsB.push(s));
-
-    const drain = () => new Promise((r) => setImmediate(r));
-
-    start();
-    await drain();                 // timer 1 registered (fires at 100)
-    clock.tick(100);               // fires timer 1
-    // Drain async chain: recorder.stop() → _transcribe() → _emit() → _runSegment() → recorder.start()
-    await drain(); await drain(); await drain(); await drain(); await drain();
-    assert.equal(hitsA.length, 1);
-    assert.equal(hitsB.length, 1);
-
-    unsubA();
-    clock.tick(100);               // fires timer 2
-    await drain(); await drain(); await drain(); await drain(); await drain();
-    await stop();
-
-    assert.equal(hitsA.length, 1, 'unsubscribed listener not called again');
-    assert.equal(hitsB.length, 2, 'subscribed listener called for both');
   });
 });
 

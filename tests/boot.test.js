@@ -26,7 +26,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
-import { boot, loadDetail } from '../kit/boot.js';
+import { boot } from '../kit/boot.js';
 
 // ─── CustomEvent shim (not present in Node 22) ───────────────────────────────
 
@@ -259,13 +259,13 @@ describe('boot — ordering', () => {
 });
 
 describe('AC-39 — first basic result before any detail load', () => {
-  it('boot never calls loadDetail; first result fires; explicit loadDetail comes after', async () => {
+  it('boot never calls loadDetail; the first result fires', async () => {
     const et = makeEventTarget();
     const { net, detect, see, hear, speak } = makeBlocks();
 
     const detailLoadCalls = [];
 
-    // Add a loadDetail method to the see stub so the loadDetail() helper works.
+    // Add a loadDetail method to the see stub so a call would be recorded.
     see.loadDetail = function(cfg) {
       detailLoadCalls.push({ at: Date.now(), cfg });
     };
@@ -289,25 +289,6 @@ describe('AC-39 — first basic result before any detail load', () => {
 
     // First result must have been received.
     assert.ok(firstResultAt !== null, 'onFirstResult must have been called');
-
-    // Now simulate the user opting in to detail AFTER boot.
-    const detailStub = {
-      loadDetail: async () => { detailLoadCalls.push({ at: Date.now() }); },
-      describe: async () => ({ description: 'stub', mode: 'detail' }),
-      isLoaded: () => false,
-    };
-    // For loadDetail(), we need to pass blocks.see directly.
-    const afterBootAt = Date.now();
-    // Trigger the explicit loadDetail via the exported helper.
-    loadDetail({
-      capabilities: { gpuReady: false },   // gpuReady false → loadDetail on see is a no-op guard
-      detail: detailStub,
-      blocks: { see },
-    });
-
-    // The explicit call happened strictly after boot resolved (and thus after first result).
-    assert.ok(firstResultAt <= afterBootAt,
-      'first result must precede the explicit loadDetail call');
   });
 
   it('see.start() is called after all parallel inits (not before)', async () => {

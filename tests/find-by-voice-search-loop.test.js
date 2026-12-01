@@ -9,7 +9,6 @@ import fc from 'fast-check';
 
 import {
   search,
-  MAX_RATE_FPS,
   MIN_INTERVAL_MS,
   SIDE_REPORT_INTERVAL_MS,
   SEARCH_TIMEOUT_MS,
@@ -48,7 +47,6 @@ function rig(extra = {}) {
 }
 
 test('constants', () => {
-  assert.equal(MAX_RATE_FPS, 2);
   assert.equal(MIN_INTERVAL_MS, 500);
   assert.equal(SIDE_REPORT_INTERVAL_MS, 2000);
   assert.equal(SEARCH_TIMEOUT_MS, 60000);

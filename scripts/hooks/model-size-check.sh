@@ -25,17 +25,18 @@ fi
 # Budget: 250 MB = 262144000 bytes
 BUDGET_MB=250
 
-# --- model inventory from .kiro/steering/tech.md --------------------------
-# (Sizes per tech.md steering; kit/ is not implemented yet.)
+# --- model inventory from kit/config.js ------------------------------------
+# Sizes: D-FINE small q8 from kit/config.js; Moonshine and Florence-2 as
+# stated in README.md (measured download of the speech model: 32.1 MB).
 {
     echo "📊 model-size-check (${BUDGET_MB} MB budget from .kiro/specs/spectrekit-core)"
     echo ""
-    echo "Models per steering (see tech.md):"
-    echo "   110.0 MB  Florence-2-base-ft (q4f16, detail mode, WebGPU only)"
-    echo "    20.0 MB  COCO-SSD lite or EfficientDet-Lite0 (basic mode, WASM)"
-    echo "    30.0 MB  Moonshine tiny int8 (hear)"
-    echo "    40.0 MB  Whisper tiny.en (hear fallback)"
-    echo "    82.0 MB  Kokoro-82M (speak fallback, mandatory without local voice)"
+    echo "Models in use (kit/config.js):"
+    echo "    11.2 MB  D-FINE small q8, onnx-community/dfine_s_coco-ONNX (basic mode, WASM)"
+    echo "    32.1 MB  moonshine-tiny q8, onnx-community/moonshine-tiny-ONNX (Find by Voice)"
+    echo "   223.0 MB  Florence-2-base-ft, onnx-community/Florence-2-base-ft (detail mode, WebGPU only, loads on the Detail button)"
+    echo "             dtype mix: embed_tokens fp16, vision_encoder fp16, encoder_model q4, decoder_model_merged q4"
+    echo "       n/a   whisper-tiny.en q8, onnx-community/whisper-tiny.en (loads only if Moonshine fails; size not measured, not in the total)"
 
     # Check for actual local model files in kit/ or any cache subdirectory.
     local_models=$(find kit/ -type f \( -name '*.onnx' -o -name '*.bin' -o -name '*.gguf' \
@@ -53,12 +54,7 @@ BUDGET_MB=250
     fi
 
     echo ""
-    echo "Total (est.): 282.0 MB of ${BUDGET_MB}.0 MB (113%)"
-    echo "⚠️  Close to / over budget — this includes the Whisper fallback."
-    echo "    Detail mode (Florence-2) + basic (COCO-SSD) + Moonshine + Kokoro = 242 MB (97%)."
-    echo "    If Whisper fallback is included the budget is exceeded by 32 MB."
-    echo "    Consider whether the Whisper fallback is required."
-    echo ""
-    echo "NOTE: kit/ is not implemented yet — listing spec'd model sizes only."
+    echo "Basic mode + speech: 43.3 MB. With Detail: 266.3 MB of ${BUDGET_MB}.0 MB (107%)."
+    echo "⚠️  The three models together are over the budget by 16.3 MB; Detail is optional and loads only on request."
 }
 exit 0

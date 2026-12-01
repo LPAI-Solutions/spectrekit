@@ -316,3 +316,17 @@ describe('ui.bindDetailButton', () => {
     assert.equal(calls, 0);
   });
 });
+
+describe('Speak toggle with blocked storage', () => {
+  afterEach(() => { _reset(); });
+
+  it('read and write do not throw when sessionStorage throws', () => {
+    const blocked = {
+      getItem() { throw new Error('SecurityError'); },
+      setItem() { throw new Error('QuotaExceededError'); },
+    };
+    _setSessionStorage(blocked);
+    assert.equal(readSpeakToggleState(), true, 'default on');
+    assert.doesNotThrow(() => writeSpeakToggleState(false));
+  });
+});

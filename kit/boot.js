@@ -12,7 +12,7 @@
  *   4. First basic 'see:result' → config.onFirstResult(detail).
  *
  * Detail mode is never started by boot (REQ-33, AC-39).  The app calls
- * the exported loadDetail() explicitly, after the user opts in.
+ * kit/see loadDetail() itself, after the user opts in.
  *
  * AC-41 (time-to-first-sentence ≤ 60 s at 10 Mbit/s): measured by the team
  * in a real throttled browser, as in the Tor-1 measurements; no synthetic
@@ -230,29 +230,4 @@ export async function boot(config = {}) {
   }
 
   return { capabilities, failed, skipped };
-}
-
-// ─── Detail opt-in (never called by boot) ─────────────────────────────────────
-
-/**
- * Explicit detail-mode load (REQ-33, AC-39).  Call this only after the
- * user opts in and boot() has resolved; it delegates to the see block's
- * loadDetail(), which guards on capabilities.gpuReady (AC-12).
- *
- * @param {{
- *   capabilities: { gpuReady: boolean },
- *   detail: { loadDetail: Function, describe: Function, isLoaded: Function },
- *   blocks?: { see: { loadDetail: Function } },
- * }} detailConfig
- */
-export function loadDetail(detailConfig) {
-  const see = detailConfig?.blocks?.see ?? _real?.see;
-  if (!see || typeof see.loadDetail !== 'function') {
-    console.warn('[kit/boot] loadDetail: see block not available');
-    return;
-  }
-  see.loadDetail({
-    capabilities: detailConfig.capabilities,
-    detail: detailConfig.detail,
-  });
 }

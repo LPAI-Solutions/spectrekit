@@ -15,8 +15,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { ALLOWED_ORIGINS } from '../kit/net/allowlist.js';
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const HTML_PATH = join(__dirname, '..', 'apps', 'haunted-mirror', 'index.html');
 

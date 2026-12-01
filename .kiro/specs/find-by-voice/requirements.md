@@ -398,8 +398,8 @@ and a `shell-manifest.json` next to it with a `version` and the list
 `shellUrls` of every file the app needs to start offline. The worker lives in
 the app folder because a worker under `kit/offline/` only controls
 `/kit/offline/` and a plain static host cannot send `Service-Worker-Allowed`.
-`main.js` SHALL register it with `registerOffline` from
-`kit/offline/register.js` only after the page has started, and at the time
+`main.js` SHALL register it with `registerOfflineSafely` (the wrapper of
+`registerOffline` in `kit/offline/register.js`, shared by both apps) only after the page has started, and at the time
 REQ-FV-49 sets (after the first finished cycle, or after an idle delay). Registration SHALL
 NOT delay the first Find, and a missing `serviceWorker` or a failed
 registration SHALL NOT change anything else in the app.
@@ -418,7 +418,7 @@ Hugging Face. The flag is read again at every model load, not only the first.
   `main.js`, `index.html` and `styles.css`.
   Covered by `tests/offline-apps.test.js`.
 - AC-FV-50: `apps/find-by-voice/sw.js` imports the kit worker. `main.js`
-  calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
+  calls `registerOffline` (through `registerOfflineSafely`) with `swUrl: './sw.js'` and the manifest version,
   after `createApp()` has finished, and without awaiting it in the Find path.
   (When it is called: AC-FV-55.) A registration that rejects or throws, and a browser without
   `serviceWorker`, leave start-up unchanged.

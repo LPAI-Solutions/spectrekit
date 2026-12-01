@@ -50,8 +50,8 @@ export const BASIC_MODEL = BASIC_MODELS.small;
  * an Intel laptop), the block falls back to Whisper tiny.en. The failure
  * reason is logged to the console only.
  *
- * `name` is the modelName reported by kit/hear getModelName()
- * (AC-21 primary, AC-22 fallback).
+ * `name` is a readable label for the model (the tests check it against
+ * the model that was loaded: AC-21 primary, AC-22 fallback).
  *
  * @type {{
  *   primary:  { id: string, dtype: string, name: string },

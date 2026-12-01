@@ -80,11 +80,6 @@ export function stop() {
 }
 
 /** @internal */
-export function _isRunning() {
-  return _running;
-}
-
-/** @internal */
 export function _setDocument(doc) {
   _document = doc;
 }

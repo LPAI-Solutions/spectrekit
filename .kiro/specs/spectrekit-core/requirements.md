@@ -89,18 +89,18 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 **REQ-16** When the hear block is initialised, the system SHALL attempt to load Moonshine tiny int8; if that fails, it SHALL fall back to Whisper tiny.en and log the failure reason to the console only.
 
-**REQ-17** While recording is active, the system SHALL transcribe audio on-device and emit segment events with `{text: string, startMs: number, endMs: number}`.
+**REQ-17** When `listenOnce()` is called, the system SHALL record one short phrase, transcribe it on-device, and resolve with `{text: string, startMs: number, endMs: number}`. An empty transcript resolves with `text: ''`, not an error. (Continuous segment mode, `onSegment` and the `hear:segment` event were removed in the clean-up run: no live app used them; they were written for the cancelled Grandma's Tapes.)
 
-**REQ-18** The system SHALL record the name of the loaded transcription model in module state and expose it via a `modelName` getter.
+**REQ-18** (removed in the clean-up run) The `modelName` getter, `getModelName()` and `isReady()` had no user in a live app. Which model was loaded is checked in the tests through the loader calls.
 
 **REQ-19** The system SHALL never send audio data to a remote endpoint under any circumstances.
 
 **Acceptance criteria**
 
-- AC-21: When Moonshine loads successfully, `modelName` is `'moonshine-tiny-int8'`.
-- AC-22: When Moonshine fails to load, `modelName` is `'whisper-tiny.en'` and the failure is logged to the console.
-- AC-23: Each segment event carries `text`, `startMs`, and `endMs`.
-- AC-24: `startMs < endMs` for every segment.
+- AC-21: When Moonshine loads successfully, only the Moonshine tiny int8 model is requested from the loader.
+- AC-22: When Moonshine fails to load, Whisper tiny.en is loaded as the fallback and the failure is logged to the console.
+- AC-23: Each `listenOnce()` result carries `text`, `startMs`, and `endMs`.
+- AC-24: `startMs < endMs` for every `listenOnce()` result.
 - AC-25: No outgoing network request is made after model files are cached.
 
 ---
@@ -109,7 +109,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 **REQ-20** When `speak(text)` is called and a local voice is available, the system SHALL use `speechSynthesis` restricted to voices where `localService: true`.
 
-**REQ-21** When no local voice is available, the system SHALL use the Kokoro-82M model for synthesis via AudioContext; it SHALL NOT call any remote TTS API.
+**REQ-21** When no local voice is available, the system SHALL NOT speak and SHALL NOT call any remote TTS API; `getVoiceName()` returns `null`. The apps then show the results as text and say so once in the result region: "No voice found on this device. Results are shown as text." (The Kokoro-82M fallback was removed in the clean-up run: no app passed a loader, so it was dead code.)
 
 **REQ-22** The system SHALL maintain an utterance queue with a maximum depth of 2; when the queue is full, the oldest pending utterance SHALL be cancelled before the new one is enqueued.
 
@@ -120,7 +120,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 **Acceptance criteria**
 
 - AC-26: When `localVoicesAvailable` is `true`, the voice used has `localService: true`.
-- AC-27: When `localVoicesAvailable` is `false`, Kokoro is used and no network request is made after model load.
+- AC-27: When `localVoicesAvailable` is `false`, `getVoiceName()` is `null`, `speak()` creates no utterance, and the apps write "No voice found on this device. Results are shown as text." to the result region once.
 - AC-28: When three `speak()` calls are made in rapid succession, only two utterances are queued.
 - AC-29: When the toggle is `false`, `isSpeaking()` returns `false` immediately after `speak()`.
 - AC-30: After `cancel()`, `isSpeaking()` returns `false` and the queue length is 0.

@@ -44,7 +44,12 @@ function doc() {
 }
 
 function store() {
-  return _storeInjected ?? globalThis.sessionStorage;
+  // Reading sessionStorage can throw (blocked storage); treat as absent.
+  try {
+    return _storeInjected ?? globalThis.sessionStorage;
+  } catch {
+    return null;
+  }
 }
 
 /** getElementById, or null when the element is not in the document. */
@@ -66,7 +71,12 @@ const SPEAK_KEY = 'speakEnabled';
 export function readSpeakToggleState() {
   const s = store();
   if (!s || typeof s.getItem !== 'function') return true;
-  const raw = s.getItem(SPEAK_KEY);
+  let raw;
+  try {
+    raw = s.getItem(SPEAK_KEY);
+  } catch {
+    return true;
+  }
   if (raw === null || raw === undefined) return true;
   return raw !== 'false';
 }
@@ -78,7 +88,11 @@ export function readSpeakToggleState() {
 export function writeSpeakToggleState(enabled) {
   const s = store();
   if (!s || typeof s.setItem !== 'function') return;
-  s.setItem(SPEAK_KEY, enabled ? 'true' : 'false');
+  try {
+    s.setItem(SPEAK_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // storage blocked: the toggle still works for this page view
+  }
 }
 
 // ─── UIUpdate ────────────────────────────────────────────────────────────────

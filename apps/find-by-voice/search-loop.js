@@ -28,7 +28,6 @@
  * → REQ-FV-20 – REQ-FV-24, AC-FV-19, AC-FV-22 – AC-FV-25
  */
 
-export const MAX_RATE_FPS = 2;
 export const MIN_INTERVAL_MS = 500;
 export const SIDE_REPORT_INTERVAL_MS = 2000;
 export const SEARCH_TIMEOUT_MS = 60000;

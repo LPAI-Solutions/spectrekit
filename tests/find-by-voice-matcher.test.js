@@ -18,7 +18,6 @@ import {
   MAX_WORDS,
   MIN_SCORE,
   AMBIGUITY_TOLERANCE,
-  CONFIRM_SCORE,
   matchClass,
 } from '../apps/find-by-voice/matcher.js';
 import { SPOKEN_NAMES, VOC_SPELLINGS } from '../kit/see/spoken-names.js';
@@ -27,7 +26,6 @@ describe('matcher constants', () => {
   it('has the documented thresholds', () => {
     assert.equal(MIN_SCORE, 0.45);
     assert.equal(AMBIGUITY_TOLERANCE, 0.15);
-    assert.equal(CONFIRM_SCORE, 0.8);
   });
 
   it('lists 80 unique classes including the three VOC-style spellings', () => {
@@ -124,7 +122,7 @@ describe('matchClass: examples', () => {
     assert.ok(r, 'expected a match');
     assert.ok(['car', 'cat'].includes(r.cls), r.cls);
     assert.equal(r.ambiguous, true);
-    assert.ok(r.score < CONFIRM_SCORE);
+    assert.ok(r.score < 1);
     const other = r.cls === 'car' ? 'cat' : 'car';
     assert.ok(r.alternatives.some((a) => a.cls === other));
   });

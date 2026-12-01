@@ -194,10 +194,10 @@ for (const app of APPS) {
       assert.equal(rest, '', 'no kit logic copied into sw.js');
     });
 
-    it('main.js imports registerOffline from kit/offline/register.js', () => {
+    it('main.js imports registerOfflineSafely from kit/offline/register.js', () => {
       const src = read(path.join(appDir(app), 'main.js'));
       assert.ok(staticImports(src).includes('../../kit/offline/register.js'));
-      assert.match(stripComments(src), /import\s*\{[^}]*\bregisterOffline\b[^}]*\}\s*from\s*'\.\.\/\.\.\/kit\/offline\/register\.js'/);
+      assert.match(stripComments(src), /import\s*\{[^}]*\bregisterOfflineSafely\b[^}]*\}\s*from\s*'\.\.\/\.\.\/kit\/offline\/register\.js'/);
     });
 
     it('registerOfflineWorker registers ./sw.js with the manifest version', async () => {

@@ -371,8 +371,8 @@ and a `shell-manifest.json` next to it with a `version` and the list
 `shellUrls` of every file the app needs to start offline. A worker file in
 `kit/offline/` would only control `/kit/offline/`, and a plain static host
 cannot send `Service-Worker-Allowed`, so the worker lives in the app folder.
-`main.js` SHALL register it with `registerOffline` from
-`kit/offline/register.js` only after the page has started, and at the time
+`main.js` SHALL register it with `registerOfflineSafely` (the wrapper of
+`registerOffline` in `kit/offline/register.js`, shared by both apps) only after the page has started, and at the time
 REQ-HM-44 sets (after the first result, or after an idle delay). Registration SHALL
 NOT delay the first Describe, and a missing `serviceWorker` or a failed
 registration SHALL NOT change anything else in the app.
@@ -392,7 +392,7 @@ load.
   `main.js`, `index.html` and `styles.css`.
   Covered by `tests/offline-apps.test.js`.
 - AC-HM-47: `apps/haunted-mirror/sw.js` imports the kit worker. `main.js`
-  calls `registerOffline` with `swUrl: './sw.js'` and the manifest version,
+  calls `registerOffline` (through `registerOfflineSafely`) with `swUrl: './sw.js'` and the manifest version,
   after `createApp()` has finished, and without awaiting it in the Describe
   path (when it is called: AC-HM-52). A registration that rejects or throws, and a browser without
   `serviceWorker`, leave start-up unchanged.

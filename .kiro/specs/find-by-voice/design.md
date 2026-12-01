@@ -143,10 +143,10 @@ would fail on most real utterances. The matcher therefore:
    comparison, taking the maximum of the two scores.
 6. Returns the best candidate, runner-ups, and an ambiguity flag when the
    top two scores are within `AMBIGUITY_TOLERANCE` (default 0.15) of each
-   other AND the top score is below `CONFIRM_SCORE` (default 0.8).
+   other AND the top score is below 1 (not an exact class or alias match),
+   so equal scores are always ambiguous.
 
-Constants (pure, exported): `MIN_SCORE = 0.45`, `AMBIGUITY_TOLERANCE = 0.15`,
-`CONFIRM_SCORE = 0.8`.
+Constants (pure, exported): `MIN_SCORE = 0.45`, `AMBIGUITY_TOLERANCE = 0.15`.
 
 **Why the app invites a short sentence.** Single words are harder for speech
 recognition than short sentences: a one-word utterance gives the model no
@@ -187,7 +187,7 @@ measurement.
 ```js
 /**
  * Run the search for a target class.
- * - Samples kit/see basic results at MAX_RATE_FPS (default 2, min interval 500ms).
+ * - Samples kit/see basic results at most 2 per second (MIN_INTERVAL_MS = 500).
  * - Stops as soon as the target is detected and the direction has been spoken.
  * - After the first find, reports side changes at most every 2 s.
  * - Times out after SEARCH_TIMEOUT_MS (default 60000) with the message
@@ -200,7 +200,7 @@ measurement.
 export function search(config) {}
 ```
 
-Constants (exported, pure): `MAX_RATE_FPS = 2`, `MIN_INTERVAL_MS = 500`,
+Constants (exported, pure): `MIN_INTERVAL_MS = 500`,
 `SIDE_REPORT_INTERVAL_MS = 2000`, `SEARCH_TIMEOUT_MS = 60000`.
 
 The loop reads `see:result` events, filters for
@@ -238,9 +238,9 @@ Same shape as the haunted-mirror modules (see that spec's design.md §3).
 
 ### 3.6 Kit/hear one-shot transcription (KIT REQUIREMENT)
 
-`kit/hear` is specified with `start()` / `stop()` and continuous
-`hear:segment` events (spectrekit-core REQ-17). Find by Voice needs a
-**single short phrase**. The design requires a one-shot wrapper in the kit:
+`kit/hear` first had `start()` / `stop()` and continuous `hear:segment` events
+(spectrekit-core REQ-17, removed in the clean-up run: no live app used them).
+Find by Voice needs a **single short phrase**. The kit exposes a one-shot call:
 
 > `kit/hear` SHALL expose `listenOnce({maxDurationMs = 5000})` returning
 > `Promise<{text: string, startMs: number, endMs: number}>` that starts
@@ -414,6 +414,7 @@ REQ-FV-1 – REQ-FV-44 or tasks 1–7.
 | No camera device | `'no-camera'` | "No camera was found on this device." |
 | Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
 | `listenOnce` returns empty transcript | — | Not an error; treat as "I do not know that one." path |
+| No local speech voice (`getVoiceName()` is `null`) | — | Shown once in the result region at start-up, not spoken: "No voice found on this device. Results are shown as text." |
 
 Error handler guarded by `if (state.lastError) return` so a repeated
 rejection produces no second announcement (P-FV-6 analogue of P-HM-1/P-HM-2).
@@ -425,7 +426,7 @@ rejection produces no second announcement (P-FV-6 analogue of P-HM-1/P-HM-2).
 ```
 1. kit/net install()                           (before any fetch)
 2. detect()                                    (parallel probes)
-3. kit/speak init()                            (local voice or Kokoro)
+3. kit/speak init()                            (local voice; none: text only)
 4. counter-panel.start()
 5. Render initial UI; Find button enabled
    — camera and microphone NOT opened yet
@@ -658,4 +659,5 @@ a British speaker who says "coach" for a bus gets sofa; and "plan" said for
 
 `index.html` and `styles.css` are in the offline shell, so `OFFLINE_VERSION`
 in `main.js` and `version` in `shell-manifest.json` both change from "3" to
-"4". No file is added to or removed from `shellUrls`.
+"4". No file is added to or removed from `shellUrls`. (Clean-up run: shell
+files changed again, `"6"`.)
