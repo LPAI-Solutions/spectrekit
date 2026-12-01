@@ -60,11 +60,17 @@ async function loadTransformersModule() {
 
 /**
  * Build the camera.init config for the real browser run: the
- * transformers.js pipeline for the basic model plus the self-hosted
- * ONNX WASM path, with the model env configured for the current
- * online/offline state (kit/net/model-env.js).
+ * transformers.js pipeline and RawImage class for the basic model plus
+ * the self-hosted ONNX WASM path, with the model env configured for the
+ * current online/offline state (kit/net/model-env.js).
+ *
+ * RawImage is required on the browser path: the loader draws video
+ * frames onto a canvas and passes RawImage.fromCanvas(canvas) to the
+ * pipeline (F1 — the pipeline rejects the raw <video> element).
+ *
  * @param {EventTarget} seeTarget
- * @returns {Promise<{eventTarget: EventTarget, wasmPaths: string, pipeline: Function|null}>}
+ * @returns {Promise<{eventTarget: EventTarget, wasmPaths: string,
+ *                    pipeline: Function|null, RawImage: Function|null}>}
  */
 async function browserCameraConfig(seeTarget) {
   const wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
@@ -80,6 +86,7 @@ async function browserCameraConfig(seeTarget) {
     eventTarget: seeTarget,
     wasmPaths,
     pipeline: transformers?.pipeline ?? null,
+    RawImage: transformers?.RawImage ?? null,
   };
 }
 

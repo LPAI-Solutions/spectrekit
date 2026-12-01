@@ -124,12 +124,30 @@ export function createFlorenceLoader({ Florence2ForConditionalGeneration, AutoPr
  *   injected by the app. Signature:
  *   pipeline(task, modelId, options) → Promise<detector>
  *   The detector is called as detector(image, options) → Promise<raw[]>.
+ * @param {Object} [deps] - browser dependencies (F1 fix):
+ * @param {Function} [deps.RawImage] - the transformers.js `RawImage`
+ *   class. Required to convert video/canvas frames: the pipeline
+ *   rejects HTMLVideoElement ("Unsupported input type: object").
+ *   When absent (Node stub path) non-video inputs are passed through
+ *   unchanged, but a video-like input throws a clear Error — the raw
+ *   element is never silently handed to the pipeline.
+ * @param {Function} [deps.createCanvas] - canvas factory for tests.
+ *   Defaults to OffscreenCanvas, then document.createElement('canvas').
  * @returns {Function} loadModel(modelId, { wasmPaths, onProgress, dtype })
  */
-export function createTransformersLoader(pipeline) {
+export function createTransformersLoader(pipeline, { RawImage, createCanvas } = {}) {
   if (typeof pipeline !== 'function') {
     throw new TypeError(
       'transformers-loader: pipeline must be a function',
+    );
+  }
+  if (RawImage !== undefined
+      && (typeof RawImage !== 'function'
+          || typeof RawImage.fromCanvas !== 'function')) {
+    throw new TypeError(
+      'transformers-loader: RawImage must be the transformers.js RawImage '
+        + 'class (with a static fromCanvas), so video frames can be '
+        + 'converted before the pipeline call',
     );
   }
 
@@ -194,6 +212,78 @@ export function createTransformersLoader(pipeline) {
       );
     }
 
+    // ── F1 fix: frame → RawImage conversion ────────────────────────────────
+    //
+    // transformers.js pipelines reject an HTMLVideoElement
+    // ("Unsupported input type: object"), so every frame must arrive as a
+    // RawImage. Video/canvas/ImageData frames are drawn onto ONE reused
+    // scratch canvas; nothing is stored after the detect() call returns
+    // (privacy: no frame is kept).
+
+    /** Reused scratch canvas, created lazily. @type {HTMLCanvasElement|OffscreenCanvas|null} */
+    let _canvas = null;
+
+    /**
+     * Create the scratch canvas (injected factory, OffscreenCanvas, or
+     * document canvas).
+     * @returns {object} canvas with width/height and getContext('2d')
+     */
+    function _getCanvas() {
+      if (_canvas) return _canvas;
+      if (typeof createCanvas === 'function') {
+        _canvas = createCanvas();
+      } else if (typeof globalThis.OffscreenCanvas === 'function') {
+        _canvas = new globalThis.OffscreenCanvas(1, 1);
+      } else if (globalThis.document?.createElement) {
+        _canvas = globalThis.document.createElement('canvas');
+      }
+      if (!_canvas || typeof _canvas.getContext !== 'function') {
+        throw new Error(
+          'transformers-loader: no canvas available to convert the video '
+            + 'frame; inject createCanvas via '
+            + 'createTransformersLoader(pipeline, { RawImage, createCanvas })',
+        );
+      }
+      return _canvas;
+    }
+
+    /**
+     * Frame dimensions: video.videoWidth/videoHeight, else canvas /
+     * ImageData width/height.
+     * @param {object} image
+     * @returns {{width: number, height: number}}
+     */
+    function _frameSize(image) {
+      const width =
+        Number(image?.videoWidth) || Number(image?.width) || 0;
+      const height =
+        Number(image?.videoHeight) || Number(image?.height) || 0;
+      if (!(width > 0) || !(height > 0)) {
+        throw new Error(
+          'transformers-loader: cannot determine the frame size of the '
+            + 'input (expected videoWidth/videoHeight or width/height > 0)',
+        );
+      }
+      return { width, height };
+    }
+
+    /**
+     * Draw the current frame onto the scratch canvas and wrap it in a
+     * RawImage. The canvas is reused; only the returned RawImage holds
+     * the frame data, and it lives only inside detect().
+     *
+     * @param {object} image - video element, canvas or ImageData
+     * @returns {RawImage}
+     */
+    function _toRawImage(image) {
+      const { width, height } = _frameSize(image);
+      const canvas = _getCanvas();
+      canvas.width = width;   // resizing also clears previous content
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      return RawImage.fromCanvas(canvas);
+    }
+
     return {
       /**
        * Run detection on one frame.
@@ -202,11 +292,29 @@ export function createTransformersLoader(pipeline) {
        * configured model threshold (kit/config.js) itself; percentage:
        * true yields box coordinates as fractions of frame size.
        *
-       * @param {ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} image
+       * @param {RawImage|ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} image
        * @returns {Promise<RawDetection[]>}
        */
       async detect(image) {
-        const raws = await detector(image, {
+        // F1: the pipeline only accepts a RawImage. Convert video /
+        // canvas / ImageData frames; never pass a raw element through.
+        let input = image;
+        if (RawImage) {
+          if (!(image instanceof RawImage)) {
+            input = _toRawImage(image);
+          }
+        } else if (Number(image?.videoWidth) > 0) {
+          // Browser path without the injected RawImage class: fail
+          // loudly instead of handing the element to the pipeline.
+          throw new Error(
+            'transformers-loader: a video frame needs a RawImage; pass '
+              + 'the transformers.js RawImage class via '
+              + 'createTransformersLoader(pipeline, { RawImage }) '
+              + '(F1, "Unsupported input type: object")',
+          );
+        }
+
+        const raws = await detector(input, {
           threshold: 0,
           percentage: true,
         });

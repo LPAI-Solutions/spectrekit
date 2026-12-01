@@ -42,12 +42,52 @@ function makeVideo() {
   return {
     srcObject: null,
     _playing: false,
+    // F1: the loader reads the frame size from the video element.
+    videoWidth: 640,
+    videoHeight: 480,
     play() {
       this._playing = true;
       return Promise.resolve();
     },
     pause() {},
   };
+}
+
+/**
+ * Fake canvas factory (F1): records draws so tests can assert that the
+ * video element itself was drawn, never passed to the pipeline.
+ */
+function makeCanvasFactory() {
+  const canvases = [];
+  const factory = () => {
+    const canvas = {
+      width: 0,
+      height: 0,
+      draws: [],
+      getContext(type) {
+        if (type !== '2d') return null;
+        return { drawImage: (img) => canvas.draws.push(img) };
+      },
+    };
+    canvases.push(canvas);
+    return canvas;
+  };
+  factory.canvases = canvases;
+  return factory;
+}
+
+/**
+ * Fake transformers.js RawImage class (F1). fromCanvas records the
+ * canvas size so tests can assert the pipeline received a 640x480 frame.
+ */
+class FakeRawImage {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+  }
+  static fromCanvas(canvas) {
+    return new FakeRawImage(canvas.width, canvas.height);
+  }
 }
 
 /** Build a getUserMedia fake that records calls. */
@@ -155,10 +195,16 @@ describe('camera.init — success (AC-HM-6, AC-HM-7)', () => {
   });
 
   it('loads the basic model through the injected transformers pipeline', async () => {
+    const canvasFactory = makeCanvasFactory();
     const pipeline = async (task, modelId) => {
       assert.equal(task, 'object-detection');
       assert.equal(modelId, 'onnx-community/dfine_s_coco-ONNX');
       return async (image, opts) => {
+        // F1 regression guard: the pipeline must get a RawImage, never
+        // the raw <video> element ("Unsupported input type: object").
+        assert.ok(image instanceof FakeRawImage, 'pipeline received a RawImage');
+        assert.equal(image.width, 640);
+        assert.equal(image.height, 480);
         assert.deepEqual(opts, { threshold: 0, percentage: true });
         return [{
           label: 'chair',
@@ -175,6 +221,8 @@ describe('camera.init — success (AC-HM-6, AC-HM-7)', () => {
       getUserMedia: makeGum(stream),
       videoEl: video,
       pipeline,
+      RawImage: FakeRawImage,
+      createCanvas: canvasFactory,
       wasmPaths: '../onnx-wasm/',
       eventTarget: target,
       requestFrame: (() => {
@@ -191,6 +239,12 @@ describe('camera.init — success (AC-HM-6, AC-HM-7)', () => {
     // box centre x = 0.6 + 0.2/2 = 0.7 → right (environment camera)
     assert.equal(detail.detections[0].label, 'chair');
     assert.equal(detail.detections[0].side, 'right');
+    // The video element was drawn onto the canvas, not passed on.
+    assert.ok(canvasFactory.canvases.length >= 1, 'a canvas was created');
+    const canvas = canvasFactory.canvases[0];
+    assert.equal(canvas.width, 640);
+    assert.equal(canvas.height, 480);
+    assert.ok(canvas.draws.every((img) => img === video), 'the video element was drawn');
   });
 });
 
@@ -298,6 +352,21 @@ describe('camera.init — model failure', () => {
       (err) => err.code === 'model-failed',
     );
     assert.equal(stream._track.stopped, true);
+  });
+
+  it('pipeline without RawImage rejects with model-failed (F1: never pass the raw element)', async () => {
+    const stream = makeStream();
+    const pipeline = async () => async () => [];
+    await assert.rejects(
+      init({ gpuReady: false }, {
+        getUserMedia: makeGum(stream),
+        videoEl: makeVideo(),
+        pipeline,
+        wasmPaths: '../onnx-wasm/',
+      }),
+      (err) => err.code === 'model-failed',
+    );
+    assert.equal(stream._track.stopped, true, 'camera tracks stopped');
   });
 });
 

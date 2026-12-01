@@ -87,6 +87,9 @@ function stopStream(stream) {
  *   basicModelUrl — model id (defaults to kit/config BASIC_MODEL.id)
  *   pipeline      — the transformers.js `pipeline` function, injected by
  *                   main.js from the self-hosted copy
+ *   RawImage       — the transformers.js `RawImage` class, injected by
+ *                   main.js (F1: required to convert video frames)
+ *   createCanvas   — canvas factory override (tests)
  *   runBasic       — direct runBasic injection (tests; skips model load)
  *   getUserMedia   — getUserMedia override (tests)
  *   videoEl        — the preview <video> element (defaults to #preview)
@@ -134,11 +137,31 @@ export async function init(caps, config = {}) {
       };
     }
 
+    // F1: the browser path needs the transformers.js RawImage class so the
+    // loader can convert video frames before the pipeline call. Without
+    // it every frame would fail ("Unsupported input type: object"), so
+    // refuse at loader creation — never silently pass the raw element.
+    if (typeof config.RawImage !== 'function'
+        || typeof config.RawImage.fromCanvas !== 'function') {
+      stopStream(stream);
+      console.error(
+        'camera.js: config.RawImage (the transformers.js RawImage class '
+          + 'with static fromCanvas) is required on the browser path — F1',
+      );
+      throw {
+        code: 'model-failed',
+        message: 'The vision model failed to load. Please reload the page.',
+      };
+    }
+
     try {
       await basicInit({
         modelUrl: config.basicModelUrl ?? BASIC_MODEL.id,
         wasmPaths: config.wasmPaths,
-        loadModel: createTransformersLoader(config.pipeline),
+        loadModel: createTransformersLoader(config.pipeline, {
+          RawImage: config.RawImage,
+          createCanvas: config.createCanvas,
+        }),
         threshold: BASIC_MODEL.threshold,
         dtype: BASIC_MODEL.dtype,
       });
