@@ -124,3 +124,7 @@ Team work, no Kiro run, no code changed. Commit `880f444`, served from a copy of
 
 - Not checked: a real voice in the app (the team's separate single-word measurement on 1 Dec 21:01, recorded on the measuring page and not in the app: 6 of 20 object words right, 10 of 20 heard as nothing; whole sentence: 1 error in 11 words), the guiding sound (muted on purpose), offline reload of Find by Voice, a real camera, screen readers, Safari.
 - The first run of the Haunted Mirror script stopped without a result (the driver waited for an answer that never came); the second run with the same copy went through. Cause not found.
+
+## Note on test pictures (team decision, 1 Dec 21:28)
+
+The street video used in the checks above was only a test input. The apps are not meant for streets ("Do not use it to cross streets"), so no street scene is used in the video, in screenshots for the submission or in the README. From now on the fake camera shows an indoor picture (two cats on a couch with two remote controls).
