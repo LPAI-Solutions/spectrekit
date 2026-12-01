@@ -73,7 +73,7 @@ tasks 1–3.
   - → REQ-FV-1, REQ-FV-2, REQ-FV-6, REQ-FV-7, REQ-FV-19, REQ-FV-38,
     AC-FV-5, AC-FV-6, AC-FV-7, AC-FV-18
 
-- [ ] 4. **Create `ui.js`, `camera.js`, `mic.js`, `counter-panel.js`**
+- [x] 4. **Create `ui.js`, `camera.js`, `mic.js`, `counter-panel.js`**
   - `ui.js`: `applyUpdate(update)` covering all phases (loading, ready,
     listening, confirming, searching, error); `bindFindButton`,
     `bindSpeakToggle`; `readSpeakToggleState` / `writeSpeakToggleState`
