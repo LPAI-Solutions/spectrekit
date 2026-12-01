@@ -10,7 +10,8 @@ SpectreKit's own code is MIT. It downloads or ships the following third-party pa
 | see, detail mode (WebGPU only, loads on the "Detail" button) | [onnx-community/Florence-2-base-ft](https://huggingface.co/onnx-community/Florence-2-base-ft) | [microsoft/Florence-2-base-ft](https://huggingface.co/microsoft/Florence-2-base-ft) | MIT | ≈ 223 MB (q4f16), more with the fp16/q4 mix |
 | hear | [onnx-community/moonshine-tiny-ONNX](https://huggingface.co/onnx-community/moonshine-tiny-ONNX) | [UsefulSensors/moonshine-tiny](https://huggingface.co/UsefulSensors/moonshine-tiny), [moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | MIT | 28.2 MB (q8) |
 | hear, fallback | [onnx-community/whisper-tiny.en](https://huggingface.co/onnx-community/whisper-tiny.en) | openai/whisper-tiny.en | Apache-2.0 | not measured yet |
-| speak, fallback | [onnx-community/Kokoro-82M-v1.0-ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) | [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 | 86–92 MB (q8) |
+
+Speech output uses only the voices installed on the device (`speechSynthesis`, local voices only). A Kokoro-82M fallback was planned and then removed in Kiro run 74 because no app used it; no speech model is downloaded for speaking.
 
 **Rejected for licensing:** YOLOv10n ([onnx-community/yolov10n](https://huggingface.co/onnx-community/yolov10n), [THU-MIG/yolov10](https://github.com/THU-MIG/yolov10)) is AGPL-3.0. It was the fastest candidate in our measurement but is not compatible with shipping as the default of an MIT kit.
 

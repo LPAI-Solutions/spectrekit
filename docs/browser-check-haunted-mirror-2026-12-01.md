@@ -142,3 +142,19 @@ Team work, no Kiro run, no code changed. Commit `02904d4`, sound off as before, 
 
 - **F12** (`apps/haunted-mirror/main.js`, first Describe on a first visit), **seen in run a, not in run c**: "Loading the vision model…" for about 13 s, then at about 20 s "Nothing came back from the camera. Please press Describe to try again." The second press gave the right sentence. Likely cause (not proven): on a first visit the model load and the worker's download of the offline files (42 MB) run at the same time, and the first frame takes longer than the 10 s limit after the model is ready. A jury's first visit is exactly this case.
 - Run a also had one offline Describe press with no reaction at all (no message, button enabled); run c reacted normally. Cause unknown; possibly the key press reached the page before it was ready after the reload. Not reproduced.
+
+## F12 checks after Kiro runs 70–71 and the diagnosis, 21:46–22:15
+
+Team work, no Kiro run, no code changed. Commit `984cde3`, sound off, indoor picture, fresh profile for every run.
+
+| Runs | Window | Result |
+|---|---|---|
+| 5 first visits in a row | test window behind another app (the frontmost app on the Mac was a terminal) | 4 sentences ("A sofa in front of you and a cat to your left." after 5–8 s), 1 error after 37 s ("Still loading." at 15 and 25 s, then the camera message) |
+| 3 first visits, each after 4 minutes with no Chrome test instance running, then 2 at once | same | 3 errors (2 of the 3 cold starts, 1 of the 2 warm ones), 2 sentences |
+| 4 first visits with Chrome's throttling of covered windows switched off (`--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling`) | same | **4 of 4 sentences after 8–9 s** |
+
+What the diagnosis logged in every failed run: `getUserMedia` answered within 0.5 s, the preview video played (readyState 4, time advancing, 640×480, track live), and the model finished loading at 5–9 s, as in the good runs. But no frame callback and **no detection at all** followed; in good runs the first detection came about 1 s after the video started. The kit's detection loop was driven by `requestAnimationFrame`, which Chrome pauses for a window that is covered.
+
+- **F12 cause:** the detection loop depended on the window being visible. Partly a test artefact (the test window was in the background), but also a real weakness: a blind user may have the window covered or the screen dark. Fixed by Kiro run 75 (timer-driven loop). **Browser re-check pending:** the test Mac was asleep after 22:20.
+- The team's first guess (the offline worker's download competing with the model load, run 70) was wrong: in the failing runs the worker had not even started. What run 70 added still helps: during a long first cycle the user hears "Still loading." every 10 s instead of silence.
+- The user's own Chrome on the Mac was open during these runs (one process); it was not closed.
