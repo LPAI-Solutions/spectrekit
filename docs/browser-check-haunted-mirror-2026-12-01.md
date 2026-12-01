@@ -92,3 +92,35 @@ Team work, no Kiro run, no code changed. **Sound off:** Chrome started with `--m
 - The earlier "0 requests after the first load" in the README comes from the team's measuring page (Tor 1, M5), not from the app.
 - Chrome still warns about `willReadFrequently` on the frame canvas (speed only).
 - Not checked: the voice itself (muted on purpose), a real camera, screen readers, Safari.
+
+## Re-check after Kiro runs 67–68 (F10, offline use) and first check of Find by Voice, 21:25–21:40
+
+Team work, no Kiro run, no code changed. Commit `880f444`, served from a copy of `apps/`, `kit/` and the output of `npm run vendor`. **Sound off** as before (`--mute-audio`, `speechSynthesis` replaced before load, spoken text only logged). Fresh profile, street video as fake camera, Chrome's fake microphone (a test tone, no speech).
+
+### Haunted Mirror
+
+| Check | Result |
+|---|---|
+| Service worker | `apps/haunted-mirror/sw.js` active; cache `spectrekit-shell-v1` with 28 files, the model files in `transformers-cache` |
+| **Offline reload** (network switched off in Chrome, page reloaded) | **the page loads**, "Since load: 0 requests" after load, Describe works offline: "A bicycle to your right and a person to your right." **0 requests to other hosts. F10 fixed.** |
+| First Describe online | loading message at once, sentence after about 8 s on this Mac (no throttling) |
+| axe-core 4 | 0 violations after load and after a cycle |
+| Tab order | Describe → Detail → Speak toggle → counter panel |
+| **First-visit download** (fresh profile) | 11.2 MB from Hugging Face (model) + 42.0 MB from the app's own server = **53.2 MB**. The README's 38.7 MB was measured before offline use: the worker now also keeps the second pair of ONNX runtime files (`ort-wasm-simd-threaded.wasm`, 14.3 MB), which this Chrome does not use itself. README updated with the measured figure |
+
+- **F11** (`apps/*/main.js` with `kit/net` counter): after the offline reload the page counter showed "1 requests, 26861777 bytes" for the ONNX runtime file, although it came from the offline cache, not the network. The counter cannot tell cache from network for same-origin files. Harmless for privacy (same origin only), but the README promise "after the first load it stays at zero" does not hold for this counter yet.
+
+### Find by Voice (first browser check, tasks 1–9)
+
+| Check | Result |
+|---|---|
+| Page, heading, title | "Find by Voice"; focus on Find after load; "Since load: 0 requests" |
+| Safety text | exact wording, visible in every state checked |
+| axe-core 4 | 0 violations after load and after a Find cycle |
+| Tab order | Find → guiding-sound toggle → Speak toggle → counter panel |
+| All modules import in real Chrome | matcher, direction, ui, camera, mic, counter panel, search loop, guidance: yes |
+| Matcher in Chrome | "find my cup" → cup; "couch" → sofa; "hello", "about" → nothing; same results as the Node tests |
+| Find with the fake microphone | "Loading the vision model…", "Loading the speech model…", "Say what you are looking for", then "I do not know that one." (the test tone is not a word); Find enabled and focused again. Speech model download: **32.1 MB** (README said about 28 MB; corrected) |
+
+- Not checked: a real voice in the app (the team's separate single-word measurement on 1 Dec 21:01, recorded on the measuring page and not in the app: 6 of 20 object words right, 10 of 20 heard as nothing; whole sentence: 1 error in 11 words), the guiding sound (muted on purpose), offline reload of Find by Voice, a real camera, screen readers, Safari.
+- The first run of the Haunted Mirror script stopped without a result (the driver waited for an answer that never came); the second run with the same copy went through. Cause not found.
