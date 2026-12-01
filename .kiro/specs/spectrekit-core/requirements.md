@@ -50,7 +50,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 **REQ-9** When `gpuReady` is `true`, the system SHALL offer a 'Detail (184 MB)' opt-in that loads Florence-2-base-ft q4f16 via transformers.js v4 on WebGPU in the background.
 
-**REQ-10** When detail mode is active and a frame is processed, the system SHALL emit a result event whose detections include a `description` string (a full sentence from Florence-2) in addition to the basic fields.
+**REQ-10** When detail mode is active and the app asks for a description of a frame (`describeDetail()`), the system SHALL emit a `see:result` event with `mode: 'detail'` and a `description` string (a full sentence from Florence-2). The basic loop keeps emitting `mode: 'basic'` results with detections; it does not run Florence-2 per frame (Florence-2 takes seconds per frame; haunted-mirror design §11). When Florence-2 fails, `describeDetail()` returns the basic detections of the same frame instead and emits no detail event.
 
 **REQ-11** When `gpuReady` is `false`, the system SHALL remain in basic mode silently without emitting an error.
 
@@ -59,7 +59,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 **Acceptance criteria**
 
 - AC-12: When `gpuReady` is `false`, detail mode is never activated and no Florence-2 load is attempted.
-- AC-13: When detail mode is active, result events include a non-empty `description` field.
+- AC-13: When detail mode is active, the `see:result` event of `describeDetail()` has `mode: 'detail'` and a non-empty `description` field (tested through the real `kit/see` path in `tests/haunted-mirror-detail.test.js`).
 - AC-14: `progress` events are emitted at least once per 10 MB of model data downloaded.
 - AC-15: The detail model loads silently in the background and does not block the first basic-mode result.
 

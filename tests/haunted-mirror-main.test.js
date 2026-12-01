@@ -450,7 +450,7 @@ describe('main.js — Detail opt-in wiring', () => {
     assert.equal(loadDetail.calls, 1);
   });
 
-  it('shows progress from kit:progress events and switches the badge on a detail result', async () => {
+  it('shows progress from kit:progress events', async () => {
     const { doc, eventTarget } = await makeApp({
       capabilities: { gpuReady: true, localVoicesAvailable: true, facingMode: null },
     });
@@ -462,13 +462,20 @@ describe('main.js — Detail opt-in wiring', () => {
     }));
     const progress = doc.getElementById('detail-progress');
     assert.ok(progress.textContent.includes('50%'), progress.textContent);
+    // The switch to detail mode (badge, button removal) is covered through
+    // the real kit/see path in tests/haunted-mirror-detail.test.js.
+  });
 
+  it('a late detail see:result (after the detail timeout, real kit behaviour) does not end a basic wait', async () => {
+    const { doc, eventTarget, speak } = await makeApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
     fireResult(eventTarget, [], 'detail');
-    assert.equal(
-      doc.getElementById('mode-badge').textContent,
-      'Detail mode (WebGPU)',
-    );
-    assert.equal(doc.getElementById('detail-btn'), null, 'Detail button removed after load (REQ-HM-22)');
+    await flush();
+    assert.equal(doc.getElementById('describe-btn').disabled, true, 'still waiting for a basic result');
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.deepEqual(speak.spoken, ['A cup. To your left.']);
   });
 });
 

@@ -253,8 +253,19 @@ user clicks / Enter / Space
 window 'kit:progress' (block: 'see:detail')
   └─► applyUpdate({ detailProgress, detailPhase })
 
+onDescribe(), detail model loaded (kit/see isDetailLoaded())   [REQ-HM-45]
+  ├─ kit/see describeDetail() takes the current preview frame itself,
+  │    Florence-2 writes the sentence (main.js never reads pixels)
+  ├─ every 10 s without an answer: "Still describing." (shown, spoken)
+  ├─ success: kit/see dispatches 'see:result' { mode: 'detail', description }
+  │    └─► applyUpdate({ mode: 'detail' }) + Detail button removed
+  │    then applyUpdate({ result: description, phase: 'ready' }), speak once
+  └─ Florence-2 error, or no answer after 60 s: continue as in basic mode
+       (kit/see returns the basic detections of the same frame, or the app
+       waits for the basic loop); mode and badge stay basic, console log only
+
 window 'see:result' (mode: 'detail')
-  └─► applyUpdate({ mode: 'detail' })
+  └─► applyUpdate({ mode: 'detail' })      (a basic wait ignores detail results)
 
 camera.init() rejects, model load fails, cycle timeout, or window 'see:error'
   └─► applyUpdate({ error: errorMessage, phase: 'ready' })
@@ -279,6 +290,7 @@ back-off, and dispatches `see:error`. A successful frame resets the count.
 | No camera device | `'no-camera'` | "No camera was found on this device." |
 | Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
 | Detail model load failed | — | Silent in UI; mode badge stays at "Basic mode…"; error logged to console |
+| Detail describe failed or no answer after 60 s | — | Silent in UI; the cycle continues in basic mode (REQ-HM-46); error logged to console |
 | Cycle timeout (10 s after model ready; 30 s for the first wait after the first model load, REQ-HM-44) | `'timeout'` | "Nothing came back from the camera. Please press Describe to try again." |
 | 5 failing frames in a row (`see:error`) | `'frames-failing'` | Message text set in the implementation; announced once |
 
@@ -396,7 +408,7 @@ test keeps the two equal. Bump both whenever a listed file changes.
 **Registration.** `registerOfflineWorker()` in `main.js` calls
 `registerOffline({ swUrl: './sw.js', version })`. It is not called at start-up:
 the browser bootstrap hands a deferred registration to `createApp()`, which
-runs it after the first result or after an idle delay (section 11), so the
+runs it after the first result or after an idle delay (section 12), so the
 download cannot delay or compete with the first Describe. The helper catches everything; `registerOffline` already
 returns `null` without `navigator.serviceWorker`.
 
@@ -424,7 +436,55 @@ Describe once (models cached), network off, reload.
 
 ---
 
-## 11. First Visit (REQ-HM-44)
+## 11. Detail Describe wiring (REQ-HM-45, REQ-HM-46)
+
+Review finding: `main.js` loaded Florence-2 (`defaultLoadDetail` →
+`detailKit.init` → `seeMod.loadDetail`), but the see loop only dispatched
+`mode: 'basic'` and `describeDetail()` had no caller.
+
+**Choice: per press, not per loop frame.** The two options were (a) the loop
+runs Florence-2 on every frame once the model is loaded, or (b) `main.js` asks
+`kit/see` for one description per Describe press. (b) is used:
+
+- Florence-2 takes seconds per frame (median 5.4 s on an Intel MacBook Pro),
+  basic mode takes about a second. A loop that waits for Florence-2 would
+  slow every cycle and keep the GPU busy while nobody asked.
+- The Describe cycle, the "Still describing." every 10 s and the fallback to
+  basic mode are per-press rules; they fit one awaited call, not a stream.
+- Privacy (§9) holds: `describeDetail()` without an argument takes the live
+  `<video>` inside `kit/see`; `main.js` only receives the text.
+- The kit still sends the result event (core REQ-10): `describeDetail()`
+  dispatches `see:result` `{ detections: [], description, mode: 'detail' }`.
+  The badge switch stays on that event (`onSeeResultMode`), so it works for
+  any caller. A basic wait ignores events with mode `detail`.
+
+Parts:
+
+- `kit/see/index.js`: `isDetailLoaded()` (loaded and `gpuReady`);
+  `describeDetail(imageLike = live video)` returns
+  `{ description, mode: 'detail' }` or, on a Florence-2 failure,
+  `{ detections (with side), mode: 'basic' }`.
+- `kit/see/transformers-loader.js`: `createFlorenceLoader` takes the
+  transformers.js `RawImage` class (and an optional `createCanvas`) and turns the
+  video frame into a RawImage before the processor, as the basic loader does
+  (F1). Without `RawImage` a video element fails loudly.
+- `main.js`: after the camera is ready, `isDetailLoaded()` selects
+  `describeWithDetail()`, which waits in 10 s steps ("Still describing."), up to
+  `DETAIL_CYCLE_TIMEOUT_MS` (60 s, an upper bound, not a measurement). A `null`
+  result sends the cycle through the unchanged basic wait. `defaultLoadDetail`
+  passes `RawImage` and accepts an injected `loadTransformers` (tests).
+- Event name: the progress block is `see:detail` everywhere (code and specs);
+  `main.js` no longer accepts `see-detail`.
+- Shell: `kit/see/*.js` and `main.js` changed, so `OFFLINE_VERSION` and the
+  manifest `version` are `"4"` (Haunted Mirror) and `"5"` (Find by Voice, which
+  caches the same kit files).
+
+Known limit: the badge and the Detail button change on the first detail
+sentence, not when the download ends (AC-HM-18). Not yet seen in a real browser.
+
+---
+
+## 12. First Visit (REQ-HM-44)
 
 Finding F12 of the browser check: on a first visit the model load and the
 worker's download of the shell files (about 42 MB) ran at the same time, and

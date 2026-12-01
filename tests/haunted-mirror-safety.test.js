@@ -29,6 +29,8 @@ import fc from 'fast-check';
 import { createApp } from '../apps/haunted-mirror/main.js';
 import * as ui from '../apps/haunted-mirror/ui.js';
 import { buildSentence } from '../kit/see/sentence.js';
+import * as detailKit from '../kit/see/detail.js';
+import { makeDetailApp, resetDetailStack, settle } from './helpers/detail-stack.js';
 
 if (typeof globalThis.CustomEvent !== 'function') {
   globalThis.CustomEvent = class CustomEvent extends globalThis.Event {
@@ -225,22 +227,26 @@ describe('safety text in every app state (AC-HM-33, AC-HM-34)', () => {
     }
   });
 
-  it('detail-loading and detail-ready: visible', async () => {
-    const { doc, eventTarget } = await makeApp({ gpuReady: true });
-    assertSafetyVisible(doc, 'detail available');
-    doc.getElementById('detail-btn').click();
-    await flush();
-    eventTarget.dispatchEvent(new CustomEvent('kit:progress', {
-      detail: { block: 'see:detail', loaded: 50, total: 100, phase: 'download' },
-    }));
-    assert.match(doc.getElementById('detail-progress').textContent, /50%/);
-    assertSafetyVisible(doc, 'detail-loading');
+  it('detail-loading and detail-ready: visible (real kit path, no faked see:result)', async () => {
+    const doc = makeDoc();
+    const t = await makeDetailApp({ doc });
+    try {
+      assertSafetyVisible(doc, 'detail available');
+      doc.getElementById('detail-btn').click();
+      t.eventTarget.dispatchEvent(new CustomEvent('kit:progress', {
+        detail: { block: 'see:detail', loaded: 50, total: 100, phase: 'download' },
+      }));
+      assert.match(doc.getElementById('detail-progress').textContent, /50%/);
+      assertSafetyVisible(doc, 'detail-loading');
 
-    eventTarget.dispatchEvent(new CustomEvent('see:result', {
-      detail: { detections: [], mode: 'detail' },
-    }));
-    assert.equal(doc.getElementById('detail-btn'), null, 'Detail button removed');
-    assertSafetyVisible(doc, 'detail-ready');
+      await settle(() => detailKit.isLoaded());
+      await t.describePress();
+      assert.equal(doc.getElementById('mode-badge').textContent, 'Detail mode (WebGPU)');
+      assert.equal(doc.getElementById('detail-btn'), null, 'Detail button removed');
+      assertSafetyVisible(doc, 'detail-ready');
+    } finally {
+      resetDetailStack();
+    }
   });
 
   it('WebGPU absent: Detail button removed, safety text still present', async () => {

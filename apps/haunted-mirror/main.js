@@ -83,6 +83,16 @@ const FRAMES_FAILING_MESSAGE =
   'The camera picture could not be read. Please press Describe to try again.';
 const NOTHING_SEEN_MESSAGE =
   'I do not see anything I know. Try pointing the camera somewhere else.';
+const STILL_DESCRIBING_MESSAGE = 'Still describing.';
+
+/**
+ * Limit for one Detail inference (Florence-2 on WebGPU). The user hears
+ * "Still describing." every CYCLE_TIMEOUT_MS of it. When the limit is used
+ * up the cycle falls back to basic mode. 60 s is twice the first-wait limit
+ * of the basic model; it is a safe upper bound, not a measurement (median
+ * seen so far: 5.4 s on an Intel MacBook Pro, REQ-HM-45).
+ */
+export const DETAIL_CYCLE_TIMEOUT_MS = 60000;
 
 /**
  * Import the self-hosted transformers.js and set its env for the current
@@ -106,7 +116,7 @@ async function loadTransformersModule() {
 // ─── Offline use (REQ-HM-42) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '3';
+export const OFFLINE_VERSION = '4';
 
 /** The app's own worker, relative to the page. */
 export const OFFLINE_SW_URL = './sw.js';
@@ -191,6 +201,9 @@ function defaultBoot(cfg) {
  *   eventTarget   – target for see:result / kit:progress (default: window)
  *   cameraConfig  – extra config forwarded to camera.init (tests)
  *   loadDetail    – detail loader (default: the browser Florence-2 flow)
+ *   loadTransformers – async () → transformers.js module (default: the
+ *                   self-hosted copy); tests inject Florence stubs here
+ *   createCanvas  – canvas factory for the Detail frame conversion (tests)
  *   speakConfig   – forwarded to boot for kit/speak init
  * @returns {Promise<{state: object, onDescribe: Function,
  *                     onSpeakToggle: Function, onDetailRequest: Function,
@@ -299,7 +312,12 @@ export async function createApp(deps = {}) {
         clearTimer(timer);
         resolve(outcome);
       };
-      const onResult = (ev) => finish({ type: 'result', detail: ev?.detail ?? {} });
+      // A Detail result belongs to the detail path (describeWithDetail);
+      // only basic results end a basic wait.
+      const onResult = (ev) => {
+        if (ev?.detail?.mode === 'detail') return;
+        finish({ type: 'result', detail: ev?.detail ?? {} });
+      };
       const onError = (ev) => finish({ type: 'error', detail: ev?.detail ?? {} });
       const arm = () => {
         timer = setTimer(onStep, CYCLE_TIMEOUT_MS);
@@ -372,6 +390,69 @@ export async function createApp(deps = {}) {
     };
   }
 
+  /**
+   * Detail path of one cycle (REQ-HM-45). kit/see takes the frame itself
+   * (this module never touches pixels) and runs Florence-2; on success it
+   * dispatches 'see:result' with mode 'detail', which switches the badge
+   * (onSeeResultMode). Florence can take several seconds, so the user hears
+   * "Still describing." every 10 s, and after DETAIL_CYCLE_TIMEOUT_MS the
+   * wait ends.
+   *
+   * @returns {Promise<string|null>} the sentence to show and speak, or null
+   *   when the app has to continue in basic mode (detail failed, ran out of
+   *   time, or kit/see could not read the frame)
+   */
+  function describeWithDetail() {
+    const setTimer = deps.setTimeout ?? globalThis.setTimeout;
+    const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout;
+    return new Promise((resolve) => {
+      let timer = null;
+      let waited = 0;
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        clearTimer(timer);
+        resolve(value);
+      };
+      const arm = () => {
+        timer = setTimer(onStep, CYCLE_TIMEOUT_MS);
+        timer?.unref?.(); // a pending cycle must not keep Node alive
+      };
+      const onStep = () => {
+        if (done) return;
+        waited += CYCLE_TIMEOUT_MS;
+        if (waited >= DETAIL_CYCLE_TIMEOUT_MS) {
+          console.error('main.js: detail description timed out, using basic mode');
+          finish(null);
+          return;
+        }
+        uiMod.applyUpdate({ result: STILL_DESCRIBING_MESSAGE });
+        if (state.speakEnabled) speakMod.speak(STILL_DESCRIBING_MESSAGE);
+        arm();
+      };
+
+      Promise.resolve()
+        .then(() => seeMod.describeDetail())
+        .then((res) => {
+          if (res?.mode === 'detail' && typeof res.description === 'string'
+              && res.description !== '') {
+            finish(res.description);
+          } else if (Array.isArray(res?.detections)) {
+            // kit/see fell back to basic mode for this frame (detail failed).
+            finish(build(res.detections) || NOTHING_SEEN_MESSAGE);
+          } else {
+            finish(null);
+          }
+        })
+        .catch((err) => {
+          console.error('main.js: detail description failed, using basic mode —', err);
+          finish(null);
+        });
+      arm();
+    });
+  }
+
   /** Put focus back on Describe at the end of a cycle (never during one). */
   function focusDescribe() {
     docRef?.getElementById?.('describe-btn')?.focus?.();
@@ -412,30 +493,38 @@ export async function createApp(deps = {}) {
         }
       }
 
-      // Listen before starting the loop so no event is missed. start() is
-      // idempotent; it also restarts a loop that stopped after
-      // 'see:error' (frames-failing).
-      const limitMs = firstWaitPending ? FIRST_CYCLE_TIMEOUT_MS : CYCLE_TIMEOUT_MS;
-      firstWaitPending = false; // only the first wait gets the longer limit
-      const outcome = waitForOutcome(limitMs);
-      cameraMod.start?.();
+      // Detail path (REQ-HM-45): once the Florence-2 model is loaded, a
+      // press is answered by kit/see describeDetail() on the current frame.
+      // null means it failed or ran out of time: continue with basic mode.
+      let text = null;
+      if (seeMod.isDetailLoaded?.()) text = await describeWithDetail();
 
-      const { type, detail } = await outcome;
-      if (type === 'error') {
-        failCycle(detail?.code, detail?.message ?? FRAMES_FAILING_MESSAGE);
-        return;
-      }
-      if (type === 'timeout') {
-        failCycle('timeout', TIMEOUT_MESSAGE);
-        return;
-      }
+      if (text === null) {
+        // Listen before starting the loop so no event is missed. start() is
+        // idempotent; it also restarts a loop that stopped after
+        // 'see:error' (frames-failing).
+        const limitMs = firstWaitPending ? FIRST_CYCLE_TIMEOUT_MS : CYCLE_TIMEOUT_MS;
+        firstWaitPending = false; // only the first wait gets the longer limit
+        const outcome = waitForOutcome(limitMs);
+        cameraMod.start?.();
 
-      const detections = Array.isArray(detail?.detections)
-        ? detail.detections
-        : [];
-      // F7: kit/see/sentence.js returns '' for no detections; the app
-      // turns that into a clear message.
-      const text = build(detections) || NOTHING_SEEN_MESSAGE;
+        const { type, detail } = await outcome;
+        if (type === 'error') {
+          failCycle(detail?.code, detail?.message ?? FRAMES_FAILING_MESSAGE);
+          return;
+        }
+        if (type === 'timeout') {
+          failCycle('timeout', TIMEOUT_MESSAGE);
+          return;
+        }
+
+        const detections = Array.isArray(detail?.detections)
+          ? detail.detections
+          : [];
+        // F7: kit/see/sentence.js returns '' for no detections; the app
+        // turns that into a clear message.
+        text = build(detections) || NOTHING_SEEN_MESSAGE;
+      }
 
       state.phase = 'ready';
       uiMod.applyUpdate({ result: text, phase: 'ready' });
@@ -488,8 +577,8 @@ export async function createApp(deps = {}) {
    * it to kit/see loadDetail() (fire-and-forget, never awaited).
    */
   async function defaultLoadDetail() {
-    const transformers = await loadTransformersModule();
-    if (!transformers?.pipeline) {
+    const transformers = await (deps.loadTransformers ?? loadTransformersModule)();
+    if (!transformers?.Florence2ForConditionalGeneration || !transformers?.AutoProcessor) {
       throw new Error('transformers.js (self-hosted copy) is not available');
     }
     await detailKit.init({
@@ -498,6 +587,9 @@ export async function createApp(deps = {}) {
         Florence2ForConditionalGeneration:
           transformers.Florence2ForConditionalGeneration,
         AutoProcessor: transformers.AutoProcessor,
+        // Camera frames are <video> elements; the processor needs RawImage.
+        RawImage: transformers.RawImage,
+        createCanvas: deps.createCanvas,
       }),
     });
     seeMod.loadDetail({ capabilities: state.capabilities, detail: detailKit });
@@ -507,9 +599,8 @@ export async function createApp(deps = {}) {
 
   function onKitProgress(ev) {
     const d = ev?.detail ?? {};
-    // kit/see/detail.js emits block 'see-detail'; the spec text uses
-    // 'see:detail'. Accept both so either wiring satisfies AC-HM-23.
-    if (d.block !== 'see:detail' && d.block !== 'see-detail') return;
+    // kit/see/detail.js emits block 'see:detail' (spec name, core design §2.3).
+    if (d.block !== 'see:detail') return;
     const loaded = Number(d.loaded) || 0;
     const total = Number(d.total) || 0;
     let pct = 0;

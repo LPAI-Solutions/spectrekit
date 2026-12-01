@@ -195,7 +195,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '4';
+export const OFFLINE_VERSION = '5';
 
 /** The app's own worker, relative to the page. */
 export const OFFLINE_SW_URL = './sw.js';

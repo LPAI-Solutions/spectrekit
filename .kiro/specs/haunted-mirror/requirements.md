@@ -136,8 +136,10 @@ switches are announced to screen readers without interrupting other speech.
 
 - AC-HM-17: On load (before any detail model opt-in), the badge text is exactly
   "Basic mode: names 80 common objects and their side."
-- AC-HM-18: After detail model loads and `see:result` fires in detail mode, the
-  badge text is exactly "Detail mode (WebGPU)".
+- AC-HM-18: After the detail model has loaded and the user has pressed Describe,
+  `kit/see` dispatches `see:result` with mode `detail` and a `description`;
+  after that event the badge text is exactly "Detail mode (WebGPU)". The event
+  comes from the real `kit/see` path (REQ-HM-45), not from a test-made event.
 - AC-HM-19: The badge element has `aria-live="polite"`.
 
 ---
@@ -152,7 +154,10 @@ switches are announced to screen readers without interrupting other speech.
 phase text sourced from `kit:progress` events.
 
 **REQ-HM-22** When the detail model finishes loading, the system SHALL hide the
-"Detail (223 MB)" button and update the mode badge (REQ-HM-18).
+"Detail (223 MB)" button and update the mode badge (REQ-HM-18). (Wiring, see
+REQ-HM-45: the app switches on the first `see:result` with mode `detail`, which
+`kit/see` sends for the first Describe after the load; until then the badge
+stays at basic mode.)
 
 **REQ-HM-23** When `gpuReady` is `false`, the **"Detail (223 MB)"** button SHALL
 NOT be rendered.
@@ -164,7 +169,9 @@ NOT be rendered.
 - AC-HM-21: When `gpuReady` is `false`, no such button is present in the DOM.
 - AC-HM-22: Clicking "Detail (223 MB)" calls `kit/see loadDetail()` once.
 - AC-HM-23: During detail model loading a progress indicator is visible with a
-  non-empty phase string.
+  non-empty phase string. The `kit:progress` block name is `see:detail`
+  (the same name in `kit/see/detail.js`, `main.js` and the specs; the earlier
+  spelling `see-detail` is gone).
 - AC-HM-24: After detail model load, the "Detail (223 MB)" button is removed
   from the DOM.
 
@@ -446,6 +453,54 @@ SHALL NOT change anything else in the app.
   unchanged.
   Covered by `tests/haunted-mirror-main.test.js` and
   `tests/offline-deferred.test.js`.
+
+---
+
+## 14. Detail Describe
+
+Added after the code review of 2026-12-01: the Detail button loaded Florence-2
+but nothing ever called it. `kit/see` only dispatched basic results and
+`describeDetail()` had no caller, so no detail sentence and no mode switch could
+happen. Existing numbers are unchanged. Not yet seen in a real browser.
+
+**REQ-HM-45** When the detail model is loaded (`kit/see isDetailLoaded()`), a
+Describe press SHALL be answered by `kit/see describeDetail()` on the current
+camera frame instead of waiting for the basic loop: the sentence from
+Florence-2 is shown, and spoken once when Speak results is on. `kit/see` takes
+the frame itself (the app never reads pixels, design §9) and, on success,
+dispatches `see:result` with `mode: 'detail'` and a `description`; that event
+switches the badge and removes the Detail button (REQ-HM-18, REQ-HM-22).
+Before the model is loaded, and when `gpuReady` is false, a press runs basic
+mode exactly as before.
+
+**REQ-HM-46** While Florence-2 runs, the system SHALL say and show "Still
+describing." every 10 s, so the user is never without a message for more than
+10 s. When Florence-2 fails, or has not answered after 60 s, the cycle
+SHALL continue in basic mode (the sentence of `buildSentence`, or the basic
+loop result) with no error announcement and without switching the mode; the
+failure is logged to the console only (design §6). The basic 10 s / 30 s
+limits (REQ-HM-37, REQ-HM-44) are unchanged.
+
+**Acceptance criteria**
+
+- AC-HM-53: With the Florence-2 classes stubbed and everything else real
+  (`main.js`, `kit/see`, `kit/see/detail.js`, `createFlorenceLoader`), a press
+  after the Detail load shows and speaks the stub's sentence once, the badge
+  reads "Detail mode (WebGPU)" and the Detail button is gone. The camera
+  frame reaches Florence-2 as a RawImage made from the preview video inside
+  the kit. Covered by `tests/haunted-mirror-detail.test.js` and
+  `tests/haunted-mirror-safety.test.js`.
+- AC-HM-54: When Florence-2 throws, the cycle gives the basic sentence, the
+  badge stays at basic mode, the Detail button stays and the failure is
+  logged. Covered by `tests/haunted-mirror-detail.test.js`.
+- AC-HM-55: While Florence-2 is slow the app says "Still describing." at 10 s
+  intervals (fake timers); the sentence is spoken once when it arrives; after 60 s
+  the cycle continues in basic mode. Covered by
+  `tests/haunted-mirror-detail.test.js`.
+- AC-HM-56: A press before the detail model has loaded, and any press without
+  WebGPU, never calls Florence-2. A late detail `see:result` does not end a
+  basic wait. Covered by `tests/haunted-mirror-detail.test.js` and
+  `tests/haunted-mirror-main.test.js`.
 
 ---
 

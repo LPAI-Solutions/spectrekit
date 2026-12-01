@@ -10,7 +10,7 @@
  * --------
  * AC-12  no load attempted when gpuReady is false
  * AC-13  describe() returns a non-empty description after load
- * design §2.3  kit:progress events { block:'see-detail', phase, loaded, total }
+ * design §2.3  kit:progress events { block:'see:detail', phase, loaded, total }
  * loadDetail idempotent — loader called once even under concurrent calls
  * createFlorenceLoader calls the stubbed API with correct task, dtype, device
  */
@@ -342,14 +342,15 @@ describe('detail.js — kit:progress events during loadDetail()', () => {
     assert.ok(progressEvents.length >= 1, `expected ≥1 progress events, got ${progressEvents.length}`);
   });
 
-  it('progress events have block="see-detail"', async () => {
+  it('progress events have block="see:detail"', async () => {
     const { loadFlorence } = makeLoadFlorenceStub();
     await init({ capabilities: GPU_READY, loadFlorence, detailModel: FAKE_MODEL });
     await loadDetail();
 
     const progressEvents = capturedEvents.filter((e) => e.type === 'kit:progress');
+    assert.ok(progressEvents.length >= 1);
     for (const e of progressEvents) {
-      assert.equal(e.detail.block, 'see-detail', `block must be "see-detail", got ${e.detail.block}`);
+      assert.equal(e.detail.block, 'see:detail', `block must be "see:detail", got ${e.detail.block}`);
     }
   });
 

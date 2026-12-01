@@ -222,3 +222,34 @@ included in the same run as the code. Kit modules are imported from
     Chrome (fresh profile, 3 runs, 10 Mbit/s) is a team step in the browser
     check, not part of this task.
   - → REQ-HM-44, AC-HM-51, AC-HM-52
+
+- [x] 13. **Detail Describe end to end (code review of 2026-12-01)**
+  - Found by a read-only code review (not yet seen in a browser): the Detail
+    button loaded Florence-2, but nothing called `describeDetail()`, so no
+    detail sentence and no mode switch could happen; the tests passed because
+    they sent a `see:result` with mode `detail` that the kit never sends.
+  - `kit/see/index.js`: add `isDetailLoaded()`; `describeDetail(imageLike?)`
+    takes the live video by default, dispatches `see:result` with mode
+    `detail` and `description` on success, and on failure returns the basic
+    detections of the same frame (with `side`).
+  - `kit/see/transformers-loader.js`: `createFlorenceLoader` converts the
+    video frame to a RawImage (`RawImage`, optional `createCanvas`).
+  - `kit/see/detail.js`: progress block is `see:detail` (as in the specs);
+    `main.js` accepts only that name.
+  - `main.js`: when `isDetailLoaded()`, a press calls `describeDetail()`;
+    "Still describing." every 10 s; failure or 60 s without an answer
+    continues in basic mode; a basic wait ignores detail results;
+    `defaultLoadDetail` passes `RawImage`; new dep `loadTransformers` (tests).
+    Why per press and not per loop frame: design §11.
+  - Shell files changed: `OFFLINE_VERSION` and manifest `version` 3 → 4
+    (Haunted Mirror) and 4 → 5 (Find by Voice).
+  - Tests: `tests/haunted-mirror-detail.test.js` with `tests/helpers/detail-stack.js`
+    (real main.js, kit/see, detail.js and createFlorenceLoader; only the
+    Florence-2 classes, DOM, video and detector are stubs). The fake-event
+    tests in `haunted-mirror-mode.test.js`, `haunted-mirror-main.test.js` and
+    `haunted-mirror-safety.test.js` were removed or rewritten onto the real path.
+  - Done when the code, the Node tests and the spec text exist. Detail mode in
+    Chrome with WebGPU (real Florence-2, real frame, "Still describing." timing)
+    is a team step in the browser check.
+  - → REQ-HM-18, REQ-HM-22, REQ-HM-45, REQ-HM-46, AC-HM-18, AC-HM-23,
+    AC-HM-53 – AC-HM-56; core REQ-10, AC-13

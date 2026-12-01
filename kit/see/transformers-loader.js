@@ -36,10 +36,19 @@
  *   static from_pretrained(id, options) → Promise<model>
  * @param {Function} opts.AutoProcessor - class with
  *   static from_pretrained(id) → Promise<processor>
+ * @param {Function} [opts.RawImage] - the transformers.js RawImage class;
+ *   needed on the browser path to convert a camera <video> frame.
+ * @param {Function} [opts.createCanvas] - canvas factory (tests); defaults
+ *   to OffscreenCanvas, then document.createElement('canvas').
  * @returns {Function} loadFlorence(modelId, { dtype, device, onProgress })
  *   → Promise<{ caption(imageLike) → Promise<string> }>
  */
-export function createFlorenceLoader({ Florence2ForConditionalGeneration, AutoProcessor }) {
+export function createFlorenceLoader({
+  Florence2ForConditionalGeneration,
+  AutoProcessor,
+  RawImage,
+  createCanvas,
+}) {
   if (typeof Florence2ForConditionalGeneration !== 'function') {
     throw new TypeError(
       'createFlorenceLoader: Florence2ForConditionalGeneration must be a function/class',
@@ -49,6 +58,54 @@ export function createFlorenceLoader({ Florence2ForConditionalGeneration, AutoPr
     throw new TypeError(
       'createFlorenceLoader: AutoProcessor must be a function/class',
     );
+  }
+  if (RawImage !== undefined
+      && (typeof RawImage !== 'function'
+          || typeof RawImage.fromCanvas !== 'function')) {
+    throw new TypeError(
+      'createFlorenceLoader: RawImage must be the transformers.js RawImage '
+        + 'class (with a static fromCanvas)',
+    );
+  }
+
+  /** Reused scratch canvas for video frames, created lazily. */
+  let _canvas = null;
+
+  /**
+   * Draw a video / canvas / ImageData frame onto the scratch canvas and
+   * wrap it in a RawImage (the processor does not accept a <video>).
+   * Same approach as the basic loader (F1); the frame lives only inside
+   * caption().
+   *
+   * @param {object} image
+   * @returns {RawImage}
+   */
+  function toRawImage(image) {
+    const width = Number(image?.videoWidth) || Number(image?.width) || 0;
+    const height = Number(image?.videoHeight) || Number(image?.height) || 0;
+    if (!(width > 0) || !(height > 0)) {
+      throw new Error(
+        'createFlorenceLoader: cannot determine the frame size of the input '
+          + '(expected videoWidth/videoHeight or width/height > 0)',
+      );
+    }
+    if (!_canvas) {
+      if (typeof createCanvas === 'function') _canvas = createCanvas();
+      else if (typeof globalThis.OffscreenCanvas === 'function') {
+        _canvas = new globalThis.OffscreenCanvas(1, 1);
+      } else if (globalThis.document?.createElement) {
+        _canvas = globalThis.document.createElement('canvas');
+      }
+    }
+    if (!_canvas || typeof _canvas.getContext !== 'function') {
+      throw new Error(
+        'createFlorenceLoader: no canvas available to convert the video frame',
+      );
+    }
+    _canvas.width = width;   // resizing also clears previous content
+    _canvas.height = height;
+    _canvas.getContext('2d').drawImage(image, 0, 0);
+    return RawImage.fromCanvas(_canvas);
   }
 
   /**
@@ -108,10 +165,22 @@ export function createFlorenceLoader({ Florence2ForConditionalGeneration, AutoPr
        * @returns {Promise<string>}
        */
       async caption(imageLike) {
-        const inputs = await processor(imageLike, processor.construct_prompts(TASK));
+        // The processor needs a RawImage; a <video> frame is converted
+        // first. Without the RawImage class (Node stubs) other inputs pass
+        // through unchanged, but a video element fails loudly.
+        let image = imageLike;
+        if (RawImage) {
+          if (!(imageLike instanceof RawImage)) image = toRawImage(imageLike);
+        } else if (Number(imageLike?.videoWidth) > 0) {
+          throw new Error(
+            'createFlorenceLoader: a video frame needs a RawImage; pass the '
+              + 'transformers.js RawImage class to createFlorenceLoader',
+          );
+        }
+        const inputs = await processor(image, processor.construct_prompts(TASK));
         const ids    = await model.generate({ ...inputs, max_new_tokens: 60 });
         const text   = processor.batch_decode(ids, { skip_special_tokens: false })[0];
-        return processor.post_process_generation(text, TASK, imageLike.size)[TASK];
+        return processor.post_process_generation(text, TASK, image.size)[TASK];
       },
     };
   };

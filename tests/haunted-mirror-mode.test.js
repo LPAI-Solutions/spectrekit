@@ -190,12 +190,13 @@ describe('Detail progress and completion', () => {
     assert.equal(doc.getElementById('detail-progress').hidden, true);
   });
 
-  it('after the first detail result the button is removed and the badge switches (AC-HM-18, AC-HM-24)', async () => {
+  it('the old block name "see-detail" is not accepted (one name: "see:detail")', async () => {
     const { doc, eventTarget } = await makeApp(true);
-    eventTarget.dispatchEvent(new CustomEvent('see:result', {
-      detail: { detections: [], mode: 'detail', frameTimestamp: 0 },
-    }));
-    assert.equal(doc.getElementById('detail-btn'), null);
-    assert.equal(doc.getElementById('mode-badge').textContent, DETAIL);
+    progress(eventTarget, { block: 'see-detail', phase: 'download', loaded: 5, total: 10 });
+    assert.equal(doc.getElementById('detail-progress').hidden, true);
   });
+
+  // The switch to detail mode (AC-HM-18, AC-HM-24) is tested through the
+  // real kit/see path in tests/haunted-mirror-detail.test.js; no fake
+  // 'see:result' with mode 'detail' is sent here.
 });

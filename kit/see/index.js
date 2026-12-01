@@ -166,6 +166,25 @@ function _dispatchEvent(type, detail) {
   target.dispatchEvent(new CustomEventCtor(type, { detail }));
 }
 
+/**
+ * Add `side` to each detection from the LIVE stream facingMode.
+ * @param {object[]} detections
+ * @returns {object[]}
+ */
+function _annotate(detections) {
+  return detections.map((det) => {
+    const cx = det.box.x + det.box.w / 2;
+    return { ...det, side: toSide(cx, _isFrontCamera) };
+  });
+}
+
+/** @returns {number} */
+function _now() {
+  return typeof globalThis.performance?.now === 'function'
+    ? globalThis.performance.now()
+    : Date.now();
+}
+
 /** Timer used for the failure back-off; injectable for tests. */
 function _setTimer(callback, ms) {
   const set = _config?.setTimeout ?? globalThis.setTimeout;
@@ -244,19 +263,10 @@ async function _tick() {
   _failures = 0;
 
   // Annotate each detection with its side from the LIVE stream facingMode.
-  const annotated = detections.map((det) => {
-    const cx = det.box.x + det.box.w / 2;
-    const side = toSide(cx, _isFrontCamera);
-    return { ...det, side };
-  });
+  const annotated = _annotate(detections);
 
   // Build the event detail inline; do NOT store annotated beyond this call.
-  const frameTimestamp =
-    typeof globalThis.performance?.now === 'function'
-      ? globalThis.performance.now()
-      : Date.now();
-
-  _dispatchResult(annotated, 'basic', frameTimestamp);
+  _dispatchResult(annotated, 'basic', _now());
 
   // ↑ Frame is dispatched.  annotated / imageLike go out of scope here.
   // The GC can collect any frame data the caller placed in _video.
@@ -420,25 +430,60 @@ export function loadDetail(detailConfig) {
 }
 
 /**
- * Describe a frame with the detail model when it is loaded, otherwise
- * fall back silently to a basic-mode shaped result (AC-12).
+ * True when the detail model is loaded and WebGPU is ready, i.e. when
+ * describeDetail() will produce a Florence-2 sentence. Apps use it to
+ * choose between the detail path and the basic loop.
  *
- * @param {ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} imageLike
- * @returns {Promise<{ description?: string, mode: 'detail'|'basic' }>}
+ * @returns {boolean}
+ */
+export function isDetailLoaded() {
+  return Boolean(_caps?.gpuReady && _detail && _detail.isLoaded());
+}
+
+/**
+ * Describe one frame with the detail model when it is loaded, otherwise
+ * fall back silently to a basic-mode result (AC-12).
+ *
+ * The frame is taken here, inside kit/see: when `imageLike` is omitted the
+ * current frame of the live camera video is used, so an app never touches
+ * pixels (REQ-8). On success a 'see:result' event with mode 'detail' and a
+ * `description` string is dispatched on the configured event target
+ * (REQ-10, AC-13); the app switches to detail mode on that event.
+ *
+ * On a detail failure (or when the model is not loaded) the frame is run
+ * through basic mode instead and returned as { detections, mode: 'basic' }
+ * with `side` set; no event is dispatched, the basic loop owns those.
+ *
+ * @param {ImageData|HTMLVideoElement|HTMLCanvasElement|VideoFrame} [imageLike]
+ *   defaults to the live camera video
+ * @returns {Promise<{ description: string, mode: 'detail' }
+ *                  | { detections: object[], mode: 'basic' }>}
  */
 export async function describeDetail(imageLike) {
+  const frame = imageLike ?? _video;
+
   if (_detail && _detail.isLoaded()) {
+    let result = null;
     try {
-      return await _detail.describe(imageLike);
+      result = await _detail.describe(frame);
     } catch (err) {
       // Fall through to basic fallback on any describe error.
       console.error('see/index.js: describeDetail error, falling back —', err);
+    }
+    if (result && typeof result.description === 'string' && result.description !== '') {
+      _dispatchEvent('see:result', {
+        detections: [],
+        description: result.description,
+        mode: 'detail',
+        frameTimestamp: _now(),
+      });
+      return { description: result.description, mode: 'detail' };
     }
   }
 
   // Silent fallback: run basic inference and return as a basic result (AC-12).
   if (_config && typeof _config.runBasic === 'function') {
-    const detections = await _config.runBasic(imageLike);
+    const detections = _annotate(await _config.runBasic(frame));
     return { detections, mode: 'basic' };
   }
 

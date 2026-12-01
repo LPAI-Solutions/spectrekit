@@ -66,6 +66,8 @@ new CustomEvent('see:result', {
     detections: Detection[],  // sorted by proximity then score
     mode: 'basic' | 'detail',
     frameTimestamp: DOMHighResTimeStamp,
+    description?: string,     // mode 'detail' only: Florence-2 sentence;
+                              // detections is [] then (sent by describeDetail())
   }
 })
 ```
@@ -163,6 +165,23 @@ export function stop() {}
  * @returns {Promise<void>}
  */
 export async function loadDetail() {}
+
+/**
+ * True when Florence-2 is loaded and gpuReady, so describeDetail() will
+ * return a detail sentence.
+ * @returns {boolean}
+ */
+export function isDetailLoaded() {}
+
+/**
+ * Describe one frame (default: the live camera video, taken inside kit/see)
+ * with Florence-2. On success dispatches 'see:result' with mode 'detail' and
+ * a description. On failure returns { detections (with side), mode: 'basic' }
+ * from the basic model and dispatches nothing.
+ * @param {ImageLike} [imageLike]
+ * @returns {Promise<{description: string, mode: 'detail'} | {detections: Detection[], mode: 'basic'}>}
+ */
+export async function describeDetail(imageLike) {}
 
 /**
  * @typedef {Object} SeeConfig

@@ -76,7 +76,7 @@ function emitProgress(phase, loaded, total) {
   if (typeof globalThis.dispatchEvent !== 'function') return;
   const event = new globalThis.CustomEvent('kit:progress', {
     detail: {
-      block: 'see-detail',
+      block: 'see:detail',
       phase,
       loaded,
       total,
