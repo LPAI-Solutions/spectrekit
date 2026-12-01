@@ -73,3 +73,22 @@ Team work, no Kiro run, no code changed. Served from a copy of `apps/`, `kit/` a
 - **Mistake in this check (team):** speech output was not muted in the test browser, so the app spoke aloud on the Mac. From now on the test driver replaces `speechSynthesis` before the page loads and only logs what would be spoken.
 - **F8** (`apps/haunted-mirror/main.js`, Describe cycle): the 10 s timeout must not start before the model is ready; during the first download the app should say that it is loading (and repeat progress at most every 10 s) instead of reporting a camera problem.
 - **F9** (`apps/haunted-mirror/main.js` / `ui.js`): after a normal result Describe is disabled and re-enabled, and the focus is lost. Focus must stay on (or return to) Describe after every cycle.
+
+## Re-check after Kiro runs 46–52 (F8, F9; tasks 6–10), 13:46–13:55
+
+Team work, no Kiro run, no code changed. **Sound off:** Chrome started with `--mute-audio`, and the test driver replaces `speechSynthesis` before the page loads and only logs the text that would be spoken. Fresh profile, street video as fake camera.
+
+| Check | Result |
+|---|---|
+| State after Block 1 (commit `0d1159b`), street video | sentence after the first Describe ("A bicycle to your right and a person to your right."); Describe enabled and focused after each cycle (**F9 fixed**); second press gives a new sentence |
+| Same, Chrome's test pattern | first cycle: "I do not see anything I know. Try pointing the camera somewhere else." (**F7 fixed**); focus stays on Describe |
+| State after Haunted Mirror tasks 6–10 (commit `59411e4`), **network throttled to 10 Mbit/s** | "Loading the vision model. The first time takes up to a minute." at once, "Still loading." about every 10 s, no false timeout, sentence after about 45 s, all spoken once (logged) (**F8 fixed**) |
+| axe-core 4 in the page (team step from task 9) | **0 violations** after load and after a cycle |
+| Tab order | Describe → Detail (shown: this Mac's Chrome reports WebGPU) → Speak toggle → counter panel |
+| Safety text | visible in every state checked |
+| **Offline reload** (team step from task 10): network switched off in Chrome, page reloaded | **the page does not load at all** (`ERR_INTERNET_DISCONNECTED` for the app page). → **F10** |
+
+- **F10** (`apps/haunted-mirror/`): the app never registers the offline service worker from `kit/offline/`, and there is no `shell-manifest.json` for it. The Haunted Mirror spec has no task for offline use, although the README says "After that the apps work offline". Note for the fix: a service worker under `kit/offline/` only controls `/kit/offline/` unless the server sends `Service-Worker-Allowed`; a plain static host cannot, so the app needs its own small worker script in its folder that imports the kit's worker core.
+- The earlier "0 requests after the first load" in the README comes from the team's measuring page (Tor 1, M5), not from the app.
+- Chrome still warns about `willReadFrequently` on the frame canvas (speed only).
+- Not checked: the voice itself (muted on purpose), a real camera, screen readers, Safari.
