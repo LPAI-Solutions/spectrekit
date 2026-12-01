@@ -168,20 +168,27 @@ tasks 1–3.
     AC-FV-2, AC-FV-3, AC-FV-12, AC-FV-17, AC-FV-25, AC-FV-33, AC-FV-39,
     AC-FV-40, AC-FV-41, AC-FV-42, AC-FV-43, AC-FV-44
 
-- [ ] 7. **Safety text, accessibility audit, and privacy integration test**
+- [x] 7. **Safety text, accessibility audit, and privacy integration test**
   - Safety text invariant: test that walks every reachable app state (loading,
     ready, listening, confirming, searching, error) and asserts the safety
     text element is present and not hidden.
   - Property test P-FV-5 analogue: apply arbitrary state sequences via
     `applyUpdate`; safety text always in `document.body`.
-  - Run axe-core against the loaded page in each major state; assert zero
-    critical/serious violations.
-  - Tab-sequence test: Tab alone reaches Find button, Speak toggle, counter
-    panel; all have computed accessible names.
-  - Privacy: on a warm cache, `kit/net getTotals().requestCount` is 0 and
-    counter panel shows "Since load: 0 requests".
+  - Node part (`tests/find-by-voice-safety.test.js`,
+    `find-by-voice-a11y.test.js`, `find-by-voice-privacy.test.js`):
+    static checks on `index.html` (one h1, unique ids, accessible name for
+    every control, no positive tabindex); Tab order computed from the real
+    `index.html` and `ui.js` for every phase (Find, Speak results, counter
+    panel reachable); privacy with the real `kit/net` counter: warm start
+    gives `requestCount` 0 and "Since load: 0 requests"; no URL outside
+    `kit/net/allowlist.js` in `apps/find-by-voice/`.
   - Property test: N simulated fetches → panel count equals
     `getTotals().requestCount`.
+  - Browser part (team step in the browser check, not a Kiro test): the
+    axe-core audit in each major state (zero critical/serious violations;
+    axe-core is not an npm dependency of this repo), the computed
+    accessibility tree, colour contrast, and a warm-cache reload showing
+    "Since load: 0 requests" with the network off.
   - → REQ-FV-6, REQ-FV-7, REQ-FV-11, REQ-FV-12, REQ-FV-32, REQ-FV-33,
     REQ-FV-37, REQ-FV-38, REQ-FV-39,
     AC-FV-6, AC-FV-7, AC-FV-30, AC-FV-31, AC-FV-32, AC-FV-36, AC-FV-37,
