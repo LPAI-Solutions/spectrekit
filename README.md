@@ -16,8 +16,8 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 | Built with Kiro | |
 |---|---|
-| Kiro CLI runs, each logged with time and credits | **35**, 66.31 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **297 tests**, **27 fast-check property tests**, green 10 times in a row |
+| Kiro CLI runs, each logged with time and credits | **36**, 69.68 credits ([build log](docs/kiro-build-log.md)) |
+| Specs → tasks → tests | every task from a Kiro spec; **315 tests**, **30 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -61,7 +61,7 @@ Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-p
 
 ```sh
 npm install        # dev dependency only: fast-check for the tests
-npm test           # node --test, 297 tests at the time of writing
+npm test           # node --test, 315 tests at the time of writing
 ```
 
 **[when built]** Serve the repository with any static web server and open `apps/haunted-mirror/` or `apps/find-by-voice/`.

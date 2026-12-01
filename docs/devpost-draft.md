@@ -13,8 +13,8 @@ A small kit that sees, hears and speaks, for blind people. Your camera and your 
 ## In short (first screen)
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
-- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 297 tests, 27 properties, green 10 times in a row.
-- **Exactly how we used Kiro:** 35 headless Kiro CLI runs, each logged with time and credits (66.31 in total), every Kiro mistake with its fix. **[update after the last run]**
+- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 315 tests, 30 properties, green 10 times in a row.
+- **Exactly how we used Kiro:** 36 headless Kiro CLI runs, each logged with time and credits (69.68 in total), every Kiro mistake with its fix. **[update after the last run]**
 
 ## Inspiration
 
@@ -33,7 +33,7 @@ No account, no server, no tracking. A network counter on the page shows every re
 
 ## How we built it
 
-With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 35 runs and 66.31 credits so far. **[update after the last run]**
+With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 36 runs and 69.68 credits so far. **[update after the last run]**
 
 Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Moonshine (MIT) for speech, and Florence-2 (MIT) for detail mode. Speech output uses the voices on the device.
 
@@ -47,7 +47,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 ## Accomplishments that we're proud of
 
-- 297 tests, green ten times in a row, with fast-check properties for every rule in the spec.
+- 315 tests, green ten times in a row, with fast-check properties for every rule in the spec.
 - A first spoken sentence 40 seconds after opening the page on a 10 Mbit/s line, from a fresh browser, with the download included.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 

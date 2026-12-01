@@ -80,3 +80,23 @@ requirements.md. Tests are included in the same run as the code.
   - Test that `kit:progress` is emitted per block (`AC-40`).
   - Headless test with network throttling to 10 Mbit/s: time-to-first-sentence ≤ 60 s (`AC-41`).
   - → REQ-32, REQ-33, REQ-34
+
+- [x] 13. **Create `kit/see/spoken-names.js` and use it in `sentence.js`**
+  - Implement a frozen `SPOKEN_NAMES` object mapping the D-FINE VOC-style
+    spellings that are not natural English — `pottedplant` → `'potted plant'`,
+    `diningtable` → `'dining table'`, `tvmonitor` → `'TV'` — plus the pure
+    helper `spokenName(label)` returning the mapped name or the label
+    unchanged. `motorbike`, `aeroplane`, `sofa` and all other COCO labels
+    pass through unchanged.
+  - Import `spokenName` in `kit/see/sentence.js` and apply it to every label
+    before building the sentence; the article is chosen from the spoken name
+    ('A potted plant', 'A TV', 'A dining table'). No other sentence behaviour
+    changes; all existing sentence tests stay green.
+  - Unit tests: `spokenName` mapping and pass-through (`AC-47`, `AC-48`);
+    buildSentence emits no raw `'pottedplant'`, `'diningtable'`, or
+    `'tvmonitor'` (AC-FV-26 – AC-FV-28 equivalents).
+  - Property test P-14 with fast-check over all 80 D-FINE labels:
+    `spokenName` never returns an empty string and never returns one of the
+    three raw VOC spellings; labels not in the table pass through unchanged.
+  - → REQ-38 (implements the kit requirement of find-by-voice
+    REQ-FV-27 – REQ-FV-30)

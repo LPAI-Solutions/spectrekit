@@ -177,7 +177,42 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 ---
 
-## 9. Loading Order and Progress
+## 9. Spoken-Names Table (`kit/see/spoken-names.js`)
+
+**REQ-38** The system SHALL provide a shared spoken-names table in
+`kit/see/spoken-names.js` that maps the three D-FINE VOC-style label
+spellings to natural English:
+- `pottedplant` → `"potted plant"`
+- `diningtable` → `"dining table"`
+- `tvmonitor`   → `"TV"`
+
+All other COCO class names pass through unchanged. The table SHALL be
+exported as a frozen object `SPOKEN_NAMES` and accompanied by a pure,
+synchronous helper `spokenName(label)` that returns the mapped name or
+the original label string if no mapping exists.
+
+`kit/see/sentence.js` SHALL import `spokenName` from
+`kit/see/spoken-names.js` and apply it to every label before building
+the spoken sentence, so that the article is chosen from the spoken name
+rather than the raw label (e.g. "A TV", not "A tvmonitor").
+
+**Acceptance criteria**
+
+- AC-47: `spokenName('pottedplant')` returns `'potted plant'`;
+  `spokenName('diningtable')` returns `'dining table'`;
+  `spokenName('tvmonitor')` returns `'TV'`.
+- AC-48: For every COCO class label not in the VOC-style list,
+  `spokenName(label)` returns the label unchanged.
+
+**Property**
+
+- P-14: For all 80 D-FINE / COCO class names, `spokenName(label)` never
+  returns an empty string and never returns one of the three raw
+  VOC spellings (`'pottedplant'`, `'diningtable'`, `'tvmonitor'`).
+
+---
+
+## 10. Loading Order and Progress
 
 **REQ-32** On a fresh profile at a 10 Mbit/s connection, the system SHALL deliver the first spoken sentence within 60 seconds of page load.
 

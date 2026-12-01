@@ -14,8 +14,16 @@
  *         Two objects → 'A <label> to your <side> and a <label> to your <side>.'
  * REQ-15: Empty array → ''.
  *
- * Pure, synchronous, deterministic. No I/O, no browser globals, no imports.
+ * Pure, synchronous, deterministic. No I/O, no browser globals.
+ *
+ * REQ-38 (kit requirement of find-by-voice REQ-FV-27 – REQ-FV-30): every
+ * label is passed through spokenName() from kit/see/spoken-names.js before
+ * it is spoken, so 'tvmonitor' becomes 'TV' and 'diningtable' becomes
+ * 'dining table'. The article is chosen from the SPOKEN name, so the output
+ * is 'A TV' / 'A dining table' / 'A potted plant'.
  */
+
+import { spokenName } from './spoken-names.js';
 
 const VOWELS = new Set(['a', 'e', 'i', 'o', 'u']);
 
@@ -70,7 +78,8 @@ export function buildSentence(detections) {
   const top = sorted.slice(0, 2);
 
   if (top.length === 1) {
-    const { label, side } = top[0];
+    const { label: rawLabel, side } = top[0];
+    const label = spokenName(rawLabel);
     const art = article(label, true);
     const phrase = sidePhrase(side);
     // Capitalise first word of phrase: 'in front of you' → 'In front of you'
@@ -81,7 +90,7 @@ export function buildSentence(detections) {
   // Two objects
   const [first, second] = top;
   return (
-    `${article(first.label, true)} ${first.label} ${sidePhrase(first.side)} ` +
-    `and ${article(second.label)} ${second.label} ${sidePhrase(second.side)}.`
+    `${article(spokenName(first.label), true)} ${spokenName(first.label)} ${sidePhrase(first.side)} ` +
+    `and ${article(spokenName(second.label))} ${spokenName(second.label)} ${sidePhrase(second.side)}.`
   );
 }
