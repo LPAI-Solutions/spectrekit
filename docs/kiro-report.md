@@ -8,12 +8,12 @@
 
 | | |
 |---|---|
-| Kiro runs | 31 (12 on 29 Nov, 18 on 30 Nov, 1 on 1 Dec) |
-| Credits | 49.57: 46.45 of the November free plan, 3.12 of the December free plan (reset 1 Dec 01:06) |
+| Kiro runs | 34 (12 on 29 Nov, 18 on 30 Nov, 4 on 1 Dec) |
+| Credits | 61.67: 46.45 of the November free plan, 15.22 of the December free plan (reset 1 Dec 01:06) |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 4 written by Kiro: kit, Haunted Mirror, Grandma's Tapes (cancelled later), one bugfix spec; Find by Voice **[next run]** |
 | Kit tasks done | 8 of 12, each ticked only after the team ran the tests |
-| Tests | 234, all green in 10 runs in a row; 19 of them are fast-check properties |
+| Tests | 285, all green in 10 runs in a row; 26 of them are fast-check properties |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
