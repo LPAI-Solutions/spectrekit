@@ -410,6 +410,47 @@ so the shell cache version is bumped (`"2"` in both `shell-manifest.json`
 files and `OFFLINE_VERSION` in both `main.js` files; the register URL `?v=`
 changes with it and old shell caches are deleted on activate).
 
+### 3.11 The loop must not depend on rendering callbacks (REQ-40, finding F12)
+
+Measured by the team on 1 Dec (Chrome on the Mac, fresh profile, test window
+behind another app): in every failed first visit the camera delivered frames
+(readyState 4, currentTime advancing, track live) and the model had loaded,
+but no `see:result` ever came. `kit/see/index.js` scheduled each tick with
+`requestAnimationFrame`, which Chrome pauses for a covered window. With
+occluded-window throttling off, 4 of 4 runs worked; with it on, 3 of 5
+failed. Blind users often have the window covered or the screen dark
+(VoiceOver screen curtain), so the loop must keep running there.
+
+Chosen mechanism: `_scheduleNextFrame` uses `config.requestFrame` when a test
+injects one, otherwise `globalThis.setTimeout(callback, 0)`. The next tick is
+scheduled after the current inference has finished and been dispatched, so
+there is never more than one inference in flight and the timer loop does not
+spin. In a covered window Chrome throttles timers to about one per second;
+that is below the speed of the model (median 1.34 s per picture), so the loop
+is not slowed noticeably. The failure back-off is unchanged and still uses
+`config.setTimeout`.
+
+Why not `video.requestVideoFrameCallback` with a timer guard: it is a
+rendering callback too and is paused in the same window, so the guard timer
+would be the only path that fires there. In a visible window the plain timer
+loop already works. One path is simpler to test and to reason about.
+
+Other loops, checked by reading the JS files in `kit/` and `apps/` that
+schedule work: none uses `requestAnimationFrame` or
+`requestVideoFrameCallback`. The Find by Voice search loop (`search-loop.js`)
+reacts to `see:result` events and uses `setTimeout` for its timeout. The
+guiding sound (`guidance-player.js`) beats with `setTimeout`. Both counter
+panels poll with `setInterval`. The microphone recorder is driven by audio
+callbacks (`onaudioprocess`), which the browser keeps running. They need no
+change.
+
+Rule for new code: no loop that must keep running in a covered window may be
+driven by `requestAnimationFrame` or `requestVideoFrameCallback`.
+
+The shell files changed (`kit/see/index.js` is in both manifests), so the
+shell version is bumped together with `OFFLINE_VERSION` in both apps
+(Haunted Mirror `6`, Find by Voice `7`).
+
 ---
 
 ## 4. Error Handling

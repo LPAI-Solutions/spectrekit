@@ -108,3 +108,10 @@ requirements.md. Tests are included in the same run as the code.
   - Bump the shell version to `2` in both `shell-manifest.json` files and both `main.js` `OFFLINE_VERSION`.
   - Tests in `tests/net-cache-hits.test.js`: cache hit not counted (`AC-49`), network answer counted (`AC-50`), cache miss counted (`AC-51`), response unchanged (`AC-52`), property P-15; `tests/offline-apps.test.js` reads the cache name from the manifest.
   - → REQ-39
+
+- [x] 15. **Make the see loop independent of requestAnimationFrame (browser finding F12)**
+  - In `kit/see/index.js` `_scheduleNextFrame` uses the injected `requestFrame`, otherwise `globalThis.setTimeout(cb, 0)`; `requestAnimationFrame` is never used. Back-off unchanged.
+  - Checked `requestAnimationFrame` / `requestVideoFrameCallback` in the JS files of `kit/` and `apps/` (Find by Voice `search-loop.js`, `guidance-player.js`, both counter panels, mic recorder): no other rendering-callback loop; no change needed.
+  - Bump the shell version to `6` (Haunted Mirror) and `7` (Find by Voice) in both `shell-manifest.json` files and both `main.js` `OFFLINE_VERSION`.
+  - Tests in `tests/see-timer-loop.test.js` with fake timers: rAF present but never calling back still gives results (`AC-53`), normal case and injected `requestFrame` unchanged (`AC-54`), back-off unchanged (`AC-55`).
+  - → REQ-40

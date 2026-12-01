@@ -21,7 +21,8 @@
  * 5. Dispatch 'see:result' on config.eventTarget (defaults to globalThis).
  * 6. Discard all frame references after the event fires (REQ-8).
  * 7. Advance to the next frame with config.requestFrame() (injectable for
- *    tests; defaults to requestAnimationFrame / setTimeout fallback).
+ *    tests; defaults to setTimeout(cb, 0), never requestAnimationFrame: the
+ *    loop must not depend on rendering callbacks, see _scheduleNextFrame).
  *
  * Testability
  * -----------
@@ -70,8 +71,8 @@ let _caps = null;
  * Frame scheduler:
  * @property {Function}      [requestFrame]
  *   (callback) → void.  Called with a zero-arg callback to schedule the next
- *   inference tick.  Defaults to requestAnimationFrame when available, then
- *   setTimeout(cb, 0).
+ *   inference tick.  Defaults to setTimeout(cb, 0), which keeps running
+ *   when the window is covered (requestAnimationFrame does not).
  *
  * Event dispatch:
  * @property {Function}      [setTimeout]
@@ -114,6 +115,8 @@ let _loopId = 0;
 const MAX_CONSECUTIVE_FAILURES = 5;
 const BACKOFF_START_MS = 250;
 const BACKOFF_MAX_MS = 4000;
+/** Delay between the end of one inference and the start of the next. */
+const TICK_INTERVAL_MS = 0;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -192,8 +195,22 @@ function _setTimer(callback, ms) {
 }
 
 /**
- * Schedule the next inference tick using the injected requestFrame, falling
- * back to requestAnimationFrame, then setTimeout.
+ * Schedule the next inference tick using the injected requestFrame, or a
+ * plain timer.
+ *
+ * The loop must not depend on rendering callbacks (finding F12): Chrome
+ * pauses requestAnimationFrame, and requestVideoFrameCallback with it, for
+ * a window that is covered by another window or has a dark screen, so a
+ * rAF-driven loop never ticks there. Timers keep running in such a window
+ * (throttled to about once a second, which is below the speed of the
+ * model, so detection is not slowed noticeably). The video element keeps
+ * decoding frames while the window is covered, so reading the current
+ * frame in a timer works.
+ *
+ * Why not requestVideoFrameCallback with a timer guard: it adds a second
+ * path that only helps when the window is visible, where a timer loop
+ * already works; when the window is covered the guard timer is the only
+ * path that fires. One path is simpler to test and to reason about.
  *
  * @param {() => void} callback
  */
@@ -203,12 +220,9 @@ function _scheduleNextFrame(callback) {
     scheduler(callback);
     return;
   }
-  if (typeof globalThis.requestAnimationFrame === 'function') {
-    globalThis.requestAnimationFrame(callback);
-    return;
-  }
-  // Node 22 / headless fallback.
-  setTimeout(callback, 0);
+  // globalThis.setTimeout is read at call time so test timers apply. It is
+  // not config.setTimeout, which is only the failure back-off timer.
+  globalThis.setTimeout(callback, TICK_INTERVAL_MS);
 }
 
 // ─── Inference loop ───────────────────────────────────────────────────────────

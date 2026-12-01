@@ -44,6 +44,14 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 - AC-10: `score` is in the range [0, 1].
 - AC-11: No network request is made after WASM and model files are cached (net counter stays at zero).
 
+**REQ-40** (browser finding F12) The see loop SHALL NOT depend on rendering callbacks. The system SHALL schedule each inference tick with a timer (`setTimeout`), not with `requestAnimationFrame` or `requestVideoFrameCallback`, so that detection continues while the window is covered by another window or the screen is dark (Chrome pauses rendering callbacks then). The failure back-off (REQ-5 loop: 250 ms doubling to 4 s, stop after 5 failed frames) SHALL be unchanged. No other loop in `kit/` or `apps/` SHALL be driven by a rendering callback.
+
+**Acceptance criteria (REQ-40)**
+
+- AC-53: With `requestAnimationFrame` present but never calling back, the see loop still dispatches `see:result` events, and `requestAnimationFrame` is never called.
+- AC-54: With no `requestFrame` injected, the loop dispatches one `see:result` per completed inference and none after `stop()`; an injected `requestFrame` is still used when given.
+- AC-55: The failure back-off is unchanged: attempts 1–5, delays 250 / 500 / 1000 / 2000 ms, then one `see:error` and a stopped loop.
+
 ---
 
 ## 3. See — Detail Mode (`kit/see/`)
