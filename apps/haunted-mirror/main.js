@@ -43,11 +43,21 @@ import * as counterPanel from './counter-panel.js';
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 //
 // No CDN: the app loads its own copy of transformers.js from the site's
-// origin. The file is dropped in at apps/…/../../vendor/ by the release
-// packaging; until then the describe cycle fails with 'model-failed',
-// which the error path announces (draft status, see README).
+// origin. The file is copied by npm run vendor (scripts/vendor.mjs); until
+// then the describe cycle fails with 'model-failed', which the error path
+// announces (draft status, see README).
 
 const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
+
+/** Spec: never silent for more than 10 seconds. */
+const CYCLE_TIMEOUT_MS = 10000;
+
+const TIMEOUT_MESSAGE =
+  'Nothing came back from the camera. Please press Describe to try again.';
+const FRAMES_FAILING_MESSAGE =
+  'The camera picture could not be read. Please press Describe to try again.';
+const NOTHING_SEEN_MESSAGE =
+  'I do not see anything I know. Try pointing the camera somewhere else.';
 
 async function loadTransformersModule() {
   try {
@@ -198,18 +208,28 @@ export async function createApp(deps = {}) {
   // ── Describe cycle (REQ-HM-4, REQ-HM-5, REQ-HM-9 … REQ-HM-13) ────────────
 
   /**
-   * Resolve with the detail of the next event of `type` on `target`.
-   * @param {EventTarget} target
-   * @param {string} type
-   * @returns {Promise<object>}
+   * Wait for the outcome of one cycle: the next 'see:result', a
+   * 'see:error', or the timeout, whichever comes first. Never waits for
+   * ever (spec: never silent for more than 10 seconds).
+   * @returns {Promise<{type: 'result'|'error'|'timeout', detail?: object}>}
    */
-  function once(target, type) {
+  function waitForOutcome() {
+    const setTimer = deps.setTimeout ?? globalThis.setTimeout;
+    const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout;
     return new Promise((resolve) => {
-      const handler = (ev) => {
-        target.removeEventListener(type, handler);
-        resolve(ev?.detail ?? {});
+      let timer = null;
+      const finish = (outcome) => {
+        seeTarget.removeEventListener('see:result', onResult);
+        seeTarget.removeEventListener('see:error', onError);
+        clearTimer(timer);
+        resolve(outcome);
       };
-      target.addEventListener(type, handler);
+      const onResult = (ev) => finish({ type: 'result', detail: ev?.detail ?? {} });
+      const onError = (ev) => finish({ type: 'error', detail: ev?.detail ?? {} });
+      seeTarget.addEventListener('see:result', onResult);
+      seeTarget.addEventListener('see:error', onError);
+      timer = setTimer(() => finish({ type: 'timeout' }), CYCLE_TIMEOUT_MS);
+      timer?.unref?.(); // a pending cycle must not keep Node alive
     });
   }
 
@@ -221,10 +241,13 @@ export async function createApp(deps = {}) {
 
     state.phase = 'describing';
     state.describeCycles += 1;
+    state.lastError = null; // each cycle starts clean; a press retries
     uiMod.applyUpdate({ phase: 'describing' });
 
     try {
       // Camera is opened lazily, on the first activation (REQ-HM-6).
+      // After a camera failure cameraReady is still false, so a retry
+      // initialises the camera again.
       if (!state.cameraReady) {
         const cameraConfig =
           deps.cameraConfig ?? (await browserCameraConfig(seeTarget));
@@ -233,21 +256,37 @@ export async function createApp(deps = {}) {
           eventTarget: cameraConfig.eventTarget ?? seeTarget,
         });
         state.cameraReady = true;
-        cameraMod.start?.();
       }
 
-      const detail = await once(seeTarget, 'see:result');
+      // Listen before starting the loop so no event is missed. start() is
+      // idempotent; it also restarts a loop that stopped after
+      // 'see:error' (frames-failing).
+      const outcome = waitForOutcome();
+      cameraMod.start?.();
+
+      const { type, detail } = await outcome;
+      if (type === 'error') {
+        failCycle(detail?.code, detail?.message ?? FRAMES_FAILING_MESSAGE);
+        return;
+      }
+      if (type === 'timeout') {
+        failCycle('timeout', TIMEOUT_MESSAGE);
+        return;
+      }
+
       const detections = Array.isArray(detail?.detections)
         ? detail.detections
         : [];
-      const sentence = build(detections);
+      // F7: kit/see/sentence.js returns '' for no detections; the app
+      // turns that into a clear message.
+      const text = build(detections) || NOTHING_SEEN_MESSAGE;
 
       state.phase = 'ready';
-      uiMod.applyUpdate({ result: sentence, phase: 'ready' });
+      uiMod.applyUpdate({ result: text, phase: 'ready' });
 
       // REQ-HM-11 / AC-HM-11: speak exactly once per cycle, only when the
       // Speak results toggle is on (AC-HM-12 covers the off case).
-      if (state.speakEnabled) speakMod.speak(sentence);
+      if (state.speakEnabled) speakMod.speak(text);
     } catch (err) {
       handleError(err);
     }
@@ -338,17 +377,27 @@ export async function createApp(deps = {}) {
   // ── Error path (guarded; full mapping is task 7) ──────────────────────────
 
   /**
-   * Announce a fatal error exactly once (P-HM-1, P-HM-2). The camera
-   * errors arrive pre-mapped from camera.js with code and message.
+   * End a failed cycle: show and speak the message once, enable Describe
+   * again (not aria-busy) and put focus back on it so the next press
+   * retries (F3).
+   */
+  function failCycle(code, message) {
+    state.lastError = code ?? 'unknown';
+    state.phase = 'ready';
+    uiMod.applyUpdate({ error: message, phase: 'ready' });
+    if (state.speakEnabled) speakMod.speak(message);
+    docRef?.getElementById?.('describe-btn')?.focus?.();
+  }
+
+  /**
+   * Announce a cycle error. The camera errors arrive pre-mapped from
+   * camera.js with code and message.
    */
   function handleError(err) {
-    if (state.lastError) return;
-    state.lastError = err?.code ?? 'unknown';
-    const message =
-      err?.message ?? 'The vision model failed to load. Please reload the page.';
-    state.phase = 'error';
-    uiMod.applyUpdate({ error: message, phase: 'error' });
-    if (state.speakEnabled) speakMod.speak(message);
+    failCycle(
+      err?.code,
+      err?.message ?? 'The vision model failed to load. Please reload the page.',
+    );
   }
 
   return {

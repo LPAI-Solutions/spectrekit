@@ -74,6 +74,11 @@ let _caps = null;
  *   setTimeout(cb, 0).
  *
  * Event dispatch:
+ * @property {Function}      [setTimeout]
+ *   (callback, ms) → handle.  Timer for the failure back-off (250 ms,
+ *   doubling, max 4 s).  Defaults to globalThis.setTimeout; tests inject a
+ *   fake.  After 5 consecutive failed frames the loop stops and
+ *   'see:error' { code: 'frames-failing', message } is dispatched.
  * @property {EventTarget}   [eventTarget]
  *   Target to dispatch 'see:result' on.  Defaults to globalThis.
  *
@@ -99,6 +104,16 @@ let _isFrontCamera = false;
 
 /** @type {SeeConfig | null} */
 let _config = null;
+
+/** Consecutive failed frames in the current streak. */
+let _failures = 0;
+
+/** Incremented by start()/stop() so stale back-off timers do nothing. */
+let _loopId = 0;
+
+const MAX_CONSECUTIVE_FAILURES = 5;
+const BACKOFF_START_MS = 250;
+const BACKOFF_MAX_MS = 4000;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -128,6 +143,16 @@ function _isFrontFromStream(stream) {
  * @param {number}    frameTimestamp
  */
 function _dispatchResult(detections, mode, frameTimestamp) {
+  _dispatchEvent('see:result', { detections, mode, frameTimestamp });
+}
+
+/**
+ * Dispatch a CustomEvent on the configured target (or globalThis).
+ *
+ * @param {string} type
+ * @param {object} detail
+ */
+function _dispatchEvent(type, detail) {
   const target = _config?.eventTarget ?? globalThis;
   if (typeof target?.dispatchEvent !== 'function') return;
 
@@ -138,14 +163,13 @@ function _dispatchResult(detections, mode, frameTimestamp) {
 
   if (typeof CustomEventCtor !== 'function') return;
 
-  const event = new CustomEventCtor('see:result', {
-    detail: {
-      detections,
-      mode,
-      frameTimestamp,
-    },
-  });
-  target.dispatchEvent(event);
+  target.dispatchEvent(new CustomEventCtor(type, { detail }));
+}
+
+/** Timer used for the failure back-off; injectable for tests. */
+function _setTimer(callback, ms) {
+  const set = _config?.setTimeout ?? globalThis.setTimeout;
+  return set(callback, ms);
 }
 
 /**
@@ -182,16 +206,42 @@ async function _tick() {
 
   // Local reference — released at end of this call (REQ-8).
   const imageLike = _video;
+  const loopId = _loopId;
 
   let detections;
   try {
     detections = await _config.runBasic(imageLike);
   } catch (err) {
-    // Log and keep running; a single bad frame should not stop the loop.
-    console.error('see/index.js: runBasic error —', err);
-    _scheduleNextFrame(_tick);
+    if (!_running || loopId !== _loopId) return; // stopped while in flight
+
+    _failures += 1;
+    // One console.error per failure streak, not one per frame.
+    if (_failures === 1) {
+      console.error('see/index.js: runBasic error —', err);
+    }
+
+    if (_failures >= MAX_CONSECUTIVE_FAILURES) {
+      _running = false;
+      _dispatchEvent('see:error', {
+        code: 'frames-failing',
+        message:
+          'The camera picture could not be read. Please press Describe to try again.',
+      });
+      return;
+    }
+
+    // Back-off: 250 ms, doubling, capped at 4 s.
+    const delay = Math.min(
+      BACKOFF_MAX_MS,
+      BACKOFF_START_MS * 2 ** (_failures - 1),
+    );
+    _setTimer(() => {
+      if (_running && loopId === _loopId) _scheduleNextFrame(_tick);
+    }, delay);
     return;
   }
+
+  _failures = 0;
 
   // Annotate each detection with its side from the LIVE stream facingMode.
   const annotated = detections.map((det) => {
@@ -302,6 +352,8 @@ export function start() {
   }
   if (_running) return; // idempotent
   _running = true;
+  _failures = 0;
+  _loopId += 1;
   _scheduleNextFrame(_tick);
 }
 
@@ -314,6 +366,7 @@ export function start() {
  */
 export function stop() {
   _running = false;
+  _loopId += 1;
 
   if (_stream) {
     for (const track of _stream.getTracks()) {
@@ -403,6 +456,8 @@ export function _reset() {
   _running = false;
   _isFrontCamera = false;
   _config = null;
+  _failures = 0;
+  _loopId += 1;
   _detail = null;
   _caps = null;
 }

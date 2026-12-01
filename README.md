@@ -60,7 +60,8 @@ Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-p
 ## Run it locally
 
 ```sh
-npm install        # dev dependency only: fast-check for the tests
+npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
+npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
 npm test           # node --test, 388 tests at the time of writing
 ```
 

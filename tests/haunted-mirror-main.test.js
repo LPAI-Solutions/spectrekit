@@ -206,7 +206,7 @@ async function makeApp(opts = {}) {
     facingMode: null,
   };
   const boot = makeBootStub(caps, order);
-  const cam = makeCameraStub();
+  const cam = opts.camera ?? makeCameraStub();
   const speak = makeSpeakStub();
   const counter = makeCounterStub(order);
   const loadDetail = opts.loadDetail ?? makeLoadDetailStub();
@@ -222,6 +222,7 @@ async function makeApp(opts = {}) {
     document: doc,
     cameraConfig: { eventTarget },
     loadDetail: loadDetail.load,
+    ...(opts.setTimeout ? { setTimeout: opts.setTimeout, clearTimeout: opts.clearTimeout } : {}),
   });
 
   return { app, doc, eventTarget, boot, cam, speak, counter, loadDetail, order };
@@ -498,5 +499,167 @@ describe('main.js — P-HM-3', () => {
       ),
       { numRuns: 25 },
     );
+  });
+});
+
+// ─── F3: errors and timeouts never leave Describe disabled ───────────────────
+
+/** Fake timer: captures callbacks and delays; fire() runs the latest. */
+function makeFakeTimer() {
+  const t = {
+    delays: [],
+    cbs: [],
+    cleared: 0,
+    setTimeout(cb, ms) { t.delays.push(ms); t.cbs.push(cb); return t.cbs.length; },
+    clearTimeout() { t.cleared += 1; },
+    fire() { t.cbs[t.cbs.length - 1](); },
+  };
+  return t;
+}
+
+function fireSeeError(target, code, message) {
+  target.dispatchEvent(new CustomEvent('see:error', { detail: { code, message } }));
+}
+
+describe('main.js — F3 error recovery', () => {
+  it('model-load error: Describe enabled, focus on Describe, second press starts a new cycle', async () => {
+    const cam = makeCameraStub();
+    let fail = true;
+    cam.init = async () => {
+      cam.initCalls += 1;
+      if (fail) {
+        throw { code: 'model-failed', message: 'The vision model failed to load. Please reload the page.' };
+      }
+    };
+    const { app, doc, eventTarget, speak } = await makeApp({ camera: cam });
+    const btn = doc.getElementById('describe-btn');
+    btn.focused = false;
+
+    btn.click();
+    await flush();
+
+    assert.equal(btn.disabled, false);
+    assert.equal(btn.getAttribute('aria-busy'), 'false');
+    assert.equal(btn.focused, true, 'focus back on Describe');
+    assert.equal(
+      doc.getElementById('result-region').textContent,
+      'The vision model failed to load. Please reload the page.',
+    );
+    assert.deepEqual(speak.spoken, ['The vision model failed to load. Please reload the page.']);
+
+    fail = false;
+    btn.click();
+    await flush();
+    assert.equal(app.describeCycles(), 2, 'second press starts a new cycle');
+    assert.equal(cam.initCalls, 2, 'camera init is retried');
+    assert.equal(app.state.lastError, null, 'lastError cleared for the new cycle');
+
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, 'A cup. To your left.');
+  });
+
+  it('see:error during a cycle: message shown and spoken, Describe enabled, focus restored', async () => {
+    const { app, doc, eventTarget, speak, cam } = await makeApp();
+    const btn = doc.getElementById('describe-btn');
+    btn.focused = false;
+    btn.click();
+    await flush();
+    assert.equal(btn.disabled, true);
+
+    const msg = 'The camera picture could not be read. Please press Describe to try again.';
+    fireSeeError(eventTarget, 'frames-failing', msg);
+    await flush();
+
+    assert.equal(btn.disabled, false);
+    assert.equal(btn.getAttribute('aria-busy'), 'false');
+    assert.equal(btn.focused, true);
+    assert.equal(doc.getElementById('result-region').textContent, msg);
+    assert.deepEqual(speak.spoken, [msg]);
+
+    btn.click();
+    await flush();
+    assert.equal(app.describeCycles(), 2);
+    assert.equal(cam.initCalls, 1, 'camera stays initialised');
+    assert.equal(cam.started, 2, 'loop is (re)started on the retry');
+  });
+
+  it('no event within the timeout: timeout message, Describe enabled, focus restored', async () => {
+    const timer = makeFakeTimer();
+    const { doc, speak } = await makeApp({
+      setTimeout: timer.setTimeout,
+      clearTimeout: timer.clearTimeout,
+    });
+    const btn = doc.getElementById('describe-btn');
+    btn.focused = false;
+    btn.click();
+    await flush();
+    assert.equal(btn.disabled, true);
+    assert.deepEqual(timer.delays, [10000]);
+
+    timer.fire();
+    await flush();
+
+    const msg = 'Nothing came back from the camera. Please press Describe to try again.';
+    assert.equal(btn.disabled, false);
+    assert.equal(btn.getAttribute('aria-busy'), 'false');
+    assert.equal(btn.focused, true);
+    assert.equal(doc.getElementById('result-region').textContent, msg);
+    assert.deepEqual(speak.spoken, [msg]);
+  });
+
+  it('timeout message is not spoken when speaking is off', async () => {
+    const timer = makeFakeTimer();
+    const { doc, speak } = await makeApp({
+      speakEnabled: false,
+      setTimeout: timer.setTimeout,
+      clearTimeout: timer.clearTimeout,
+    });
+    doc.getElementById('describe-btn').click();
+    await flush();
+    timer.fire();
+    await flush();
+    assert.equal(speak.spoken.length, 0);
+    assert.ok(doc.getElementById('result-region').textContent.startsWith('Nothing came back'));
+  });
+
+  it('a result clears the timeout', async () => {
+    const timer = makeFakeTimer();
+    const { doc, eventTarget } = await makeApp({
+      setTimeout: timer.setTimeout,
+      clearTimeout: timer.clearTimeout,
+    });
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(timer.cleared, 1);
+  });
+});
+
+// ─── F7: nothing recognised ──────────────────────────────────────────────────
+
+describe('main.js — F7 empty result', () => {
+  const NOTHING = 'I do not see anything I know. Try pointing the camera somewhere else.';
+
+  it('zero detections: message shown and spoken once', async () => {
+    const { doc, eventTarget, speak } = await makeApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, []);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, NOTHING);
+    assert.deepEqual(speak.spoken, [NOTHING]);
+    assert.equal(doc.getElementById('describe-btn').disabled, false);
+  });
+
+  it('zero detections with speaking off: shown, not spoken', async () => {
+    const { doc, eventTarget, speak } = await makeApp({ speakEnabled: false });
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, []);
+    await flush();
+    assert.equal(doc.getElementById('result-region').textContent, NOTHING);
+    assert.equal(speak.spoken.length, 0);
   });
 });

@@ -57,3 +57,19 @@ Same setup, variant B, commit `cfa43cf`. Team work, no Kiro run, no code changed
 - Not checked: spoken output (the app voice), a real camera, screen readers, Safari.
 
 Screenshot: kept by the team, not in the repository (the street picture in the preview; the sentence is below the visible part).
+
+## Re-check after Kiro run 45 (F2, F3, F4, F7), 12:38–12:42
+
+Team work, no Kiro run, no code changed. Served from a copy of `apps/`, `kit/` and the output of `npm run vendor` (no team extras any more: this checks F4). Same Mac and Chrome.
+
+| Case | Result |
+|---|---|
+| Street video as fake camera | model loads from the repository's own vendor copy (7 requests, 38.1 MB); detections arrive (cars 0.97). **But the first Describe ends with "Nothing came back from the camera. Please press Describe to try again."**: the new 10 s limit runs out while the model is still downloading on first use (about 20 s here). → **F8** |
+| Chrome's test pattern | "A kite. In front of you." (one false detection at 0.58 on the moving pattern). Describe is enabled again afterwards, **but the focus is on the page body, not on Describe** (Kiro's own report of run 45 warned about this). → **F9** |
+| No vendor files (`npm run vendor` not run) | "The vision model failed to load. Please reload the page."; **Describe stays enabled and keeps the focus (F3 fixed for this path)**; no requests to other hosts |
+
+- F4 fixed: `npm run vendor` puts transformers.js and the ONNX WASM files where `main.js` expects them; the app runs without anything else.
+- F2 and F7: covered by Kiro's new tests; not provoked in the browser in this round (F7 needs a frame with zero detections in the first cycle).
+- **Mistake in this check (team):** speech output was not muted in the test browser, so the app spoke aloud on the Mac. From now on the test driver replaces `speechSynthesis` before the page loads and only logs what would be spoken.
+- **F8** (`apps/haunted-mirror/main.js`, Describe cycle): the 10 s timeout must not start before the model is ready; during the first download the app should say that it is loading (and repeat progress at most every 10 s) instead of reporting a camera problem.
+- **F9** (`apps/haunted-mirror/main.js` / `ui.js`): after a normal result Describe is disabled and re-enabled, and the focus is lost. Focus must stay on (or return to) Describe after every cycle.
