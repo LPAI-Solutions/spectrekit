@@ -136,12 +136,19 @@ included in the same run as the code. Kit modules are imported from
     of the safety text in a real browser is a team step in the browser check.
   - → REQ-HM-31, REQ-HM-32, AC-HM-33, AC-HM-34, P-HM-4
 
-- [ ] 9. **Accessibility audit and keyboard navigation test**
-  - Run axe-core against the loaded page in each major state; assert zero
-    critical/serious violations.
-  - Write a keyboard navigation test: Tab-sequence covers Describe, Speak
-    toggle, Detail button (when present), counter panel.
-  - Verify all interactive elements have a computed accessible name.
+- [x] 9. **Accessibility audit and keyboard navigation test**
+  - (Adapted: axe-core is a new package and needs a real browser, so it is
+    not added. The axe-core audit in each major state, zero critical/serious
+    violations, the browser's computed accessibility tree and colour contrast
+    are a team step in the browser check.)
+  - Node test (`tests/haunted-mirror-a11y.test.js`): Tab sequence computed
+    from the real `index.html` after the real `ui.js` updates, for each major
+    state: Describe, Detail button (when present), Speak toggle, counter
+    panel. The counter panel gets `tabindex="0"` so Tab reaches it. Describe
+    is skipped only while loading/describing; after an error the app is in
+    phase `ready` and Describe is a Tab stop again (F3/F9).
+  - Node test: every interactive element has an accessible name (aria-label,
+    label[for] or content), no positive tabindex, none inside `aria-hidden`.
   - → REQ-HM-33, REQ-HM-34, REQ-HM-35, AC-HM-35, AC-HM-36, AC-HM-37
 
 - [ ] 10. **Privacy and network counter integration test**

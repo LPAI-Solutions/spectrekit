@@ -47,7 +47,8 @@
     <input type="checkbox" id="speak-toggle" checked>
   </main>
 
-  <aside id="counter-panel" aria-label="Network counter">
+  <!-- tabindex="0": the counter panel is a Tab stop so keyboard users can reach it (AC-HM-37) -->
+  <aside id="counter-panel" aria-label="Network counter" tabindex="0">
     <span id="counter-label">Since load: 0 requests</span>
     <dl id="counter-origins"></dl>
   </aside>
