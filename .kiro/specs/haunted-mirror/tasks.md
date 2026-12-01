@@ -98,15 +98,22 @@ included in the same run as the code. Kit modules are imported from
     REQ-HM-23, AC-HM-17, AC-HM-18, AC-HM-19, AC-HM-20, AC-HM-21, AC-HM-22,
     AC-HM-23, AC-HM-24
 
-- [ ] 7. **Error state handling**
+- [x] 7. **Error state handling**
   - In `main.js`, handle `camera.init()` rejection by calling
-    `applyUpdate({error: message, phase:'error'})` and then `kit/speak speak(message)`.
+    `applyUpdate({error: message, phase:'ready'})` and then `kit/speak speak(message)`.
+    (Adapted: browser fixes F3/F9 keep the app in phase `ready`, not a dead
+    `error` phase. After an error, Describe is enabled, not `aria-busy` and
+    focused, so the user can retry without reloading. This replaces "Describe
+    stays disabled until reload" of REQ-HM-27 / AC-HM-32.)
   - Guard with `if (state.lastError) return` to prevent duplicate announcements.
+    `lastError` is cleared when the user presses Describe again, so an
+    explicit retry may announce again (REQ-HM-30).
   - Map `code:'camera-denied'` and `code:'no-camera'` to distinct messages.
-  - Handle `kit/see` model-load failure (listen for `see:error` event or catch
-    from init) → `'model-failed'` error state.
+  - Handle `kit/see` model-load failure (catch from `camera.init()`) →
+    `'model-failed'` error state. A `see:error` event during a cycle is the
+    frames-failing message of F2, not a model failure.
   - Test: camera-denied fires `applyUpdate` with error message and sets
-    `aria-live` region content; `speak()` called once.
+    `aria-live` region content; `speak()` called once; Describe enabled and focused.
   - Test: calling the same error handler a second time does not call `speak()`
     again.
   - Test: no-camera message is distinct from camera-denied message.

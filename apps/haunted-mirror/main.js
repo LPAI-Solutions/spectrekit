@@ -52,6 +52,15 @@ const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
 /** Spec: never silent for more than 10 seconds. */
 const CYCLE_TIMEOUT_MS = 10000;
 
+/** Error key → message shown and spoken (design.md §6). */
+const ERROR_MESSAGES = {
+  'camera-denied':
+    'Camera access was denied. Please allow camera access and reload the page.',
+  'no-camera': 'No camera was found on this device.',
+  'model-failed':
+    'The vision model failed to load. Please reload the page.',
+};
+
 const TIMEOUT_MESSAGE =
   'Nothing came back from the camera. Please press Describe to try again.';
 const MODEL_LOADING_MESSAGE =
@@ -437,14 +446,18 @@ export async function createApp(deps = {}) {
     }
   }
 
-  // ── Error path (guarded; full mapping is task 7) ──────────────────────────
+  // ── Error path (REQ-HM-27 … REQ-HM-30, design §6) ─────────────────────────
 
   /**
    * End a failed cycle: show and speak the message once, enable Describe
    * again (not aria-busy) and put focus back on it so the next press
-   * retries (F3).
+   * retries (F3). Guarded: while state.lastError is set (one error event
+   * per cycle) a repeated call announces nothing more (P-HM-1, P-HM-2).
+   * The next Describe press clears lastError, so an explicit retry may
+   * announce again.
    */
   function failCycle(code, message) {
+    if (state.lastError) return;
     state.lastError = code ?? 'unknown';
     state.phase = 'ready';
     uiMod.applyUpdate({ error: message, phase: 'ready' });
@@ -453,18 +466,18 @@ export async function createApp(deps = {}) {
   }
 
   /**
-   * Announce a cycle error. The camera errors arrive pre-mapped from
-   * camera.js with code and message.
+   * Announce a cycle error. Camera and model errors arrive from camera.js
+   * as { code, message }; the code picks the message so the three states
+   * stay distinct. Anything unmapped is reported as a model failure.
    */
   function handleError(err) {
-    failCycle(
-      err?.code,
-      err?.message ?? 'The vision model failed to load. Please reload the page.',
-    );
+    const code = ERROR_MESSAGES[err?.code] ? err.code : 'model-failed';
+    failCycle(code, ERROR_MESSAGES[code]);
   }
 
   return {
     state,
+    handleError,
     onDescribe,
     onSpeakToggle,
     onDetailRequest,
