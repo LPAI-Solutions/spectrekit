@@ -207,3 +207,25 @@ export function bindDetailButton(onDetailRequest) {
   if (!btn || typeof onDetailRequest !== 'function') return;
   btn.addEventListener('click', () => onDetailRequest());
 }
+
+// ─── Small state helpers used by main.js ─────────────────────────────────────
+
+/**
+ * Sync the Speak results checkbox with a persisted value (main.js reads
+ * sessionStorage before the first user interaction and mirrors it here).
+ * @param {boolean} enabled
+ */
+export function setSpeakToggleChecked(enabled) {
+  const toggle = el('speak-toggle');
+  if (toggle) toggle.checked = Boolean(enabled);
+}
+
+/**
+ * Hide the Detail button after the detail model has loaded
+ * (REQ-HM-22; the button's DOM lifecycle for the gpuReady reveal is
+ * handled by the mode-badge task).
+ */
+export function hideDetailButton() {
+  const btn = el('detail-btn');
+  if (btn) btn.setAttribute('hidden', '');
+}

@@ -1,0 +1,502 @@
+/**
+ * tests/haunted-mirror-main.test.js
+ *
+ * Task 5 — apps/haunted-mirror/main.js: boot sequence (net install →
+ * detect → speak init → counter-panel.start → ready UI), lazy camera,
+ * one describe cycle per activation (Enter / Space / click, no
+ * double-fire), Speak toggle gating speak(), and the Detail wiring.
+ *
+ * All browser objects (document, getUserMedia, sessionStorage) are
+ * hand-written fakes; the kit blocks are stubs. No jsdom.
+ * → REQ-HM-3, REQ-HM-4, REQ-HM-5, REQ-HM-9, REQ-HM-11, REQ-HM-12,
+ *   REQ-HM-13, REQ-HM-15, REQ-HM-21 / AC-HM-1, AC-HM-2, AC-HM-3,
+ *   AC-HM-9, AC-HM-10, AC-HM-11, AC-HM-12, AC-HM-13, P-HM-3
+ */
+
+import { describe, it, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fc from 'fast-check';
+
+import { createApp } from '../apps/haunted-mirror/main.js';
+import * as ui from '../apps/haunted-mirror/ui.js';
+import { buildSentence } from '../kit/see/sentence.js';
+
+// ─── CustomEvent shim (older Node versions lack the global) ─────────────────
+
+if (typeof globalThis.CustomEvent !== 'function') {
+  globalThis.CustomEvent = class CustomEvent extends globalThis.Event {
+    constructor(type, init = {}) {
+      super(type);
+      this.detail = init.detail ?? null;
+    }
+  };
+}
+
+// ─── Hand-written DOM fake ───────────────────────────────────────────────────
+
+class FakeEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.key = init.key ?? '';
+    this.defaultPrevented = false;
+  }
+  preventDefault() {
+    this.defaultPrevented = true;
+  }
+}
+
+class FakeElement {
+  constructor(tag, id = null) {
+    this.tagName = tag.toUpperCase();
+    this.id = id;
+    this.children = [];
+    this.textContent = '';
+    this.checked = false;
+    this.focused = false;
+    this._attrs = new Map();
+    this._listeners = new Map();
+  }
+  setAttribute(name, value) { this._attrs.set(name, String(value)); }
+  getAttribute(name) { return this._attrs.has(name) ? this._attrs.get(name) : null; }
+  removeAttribute(name) { this._attrs.delete(name); }
+  hasAttribute(name) { return this._attrs.has(name); }
+
+  get disabled() { return this._attrs.has('disabled'); }
+  set disabled(v) { if (v) this._attrs.set('disabled', ''); else this._attrs.delete('disabled'); }
+
+  get hidden() { return this._attrs.has('hidden'); }
+  set hidden(v) { if (v) this._attrs.set('hidden', ''); else this._attrs.delete('hidden'); }
+
+  addEventListener(type, cb) {
+    if (!this._listeners.has(type)) this._listeners.set(type, []);
+    this._listeners.get(type).push(cb);
+  }
+  removeEventListener(type, cb) {
+    const list = this._listeners.get(type) ?? [];
+    const i = list.indexOf(cb);
+    if (i >= 0) list.splice(i, 1);
+  }
+  dispatchEvent(ev) {
+    for (const cb of this._listeners.get(ev.type) ?? []) cb(ev);
+    return true;
+  }
+  focus() { this.focused = true; }
+
+  click() { this.dispatchEvent(new FakeEvent('click')); }
+  keyDown(key) { this.dispatchEvent(new FakeEvent('keydown', { key })); }
+  change() { this.dispatchEvent(new FakeEvent('change')); }
+}
+
+class FakeDocument {
+  constructor(elements) {
+    this._byId = new Map(elements.map((e) => [e.id, e]));
+  }
+  getElementById(id) { return this._byId.get(id) ?? null; }
+}
+
+function makeDoc() {
+  return new FakeDocument([
+    new FakeElement('button', 'describe-btn'),
+    new FakeElement('button', 'detail-btn'),
+    new FakeElement('p', 'detail-progress'),
+    new FakeElement('p', 'mode-badge'),
+    new FakeElement('p', 'result-region'),
+    new FakeElement('p', 'safety-text'),
+    new FakeElement('input', 'speak-toggle'),
+  ]);
+}
+
+class FakeStorage {
+  constructor() { this.map = new Map(); }
+  getItem(k) { return this.map.has(k) ? this.map.get(k) : null; }
+  setItem(k, v) { this.map.set(k, String(v)); }
+  removeItem(k) { this.map.delete(k); }
+}
+
+// ─── Kit / app stubs ─────────────────────────────────────────────────────────
+
+function makeBootStub(caps, order = []) {
+  const boot = async (cfg) => {
+    boot.calls.push(cfg);
+    order.push('boot');
+    return { capabilities: caps, failed: [], skipped: [] };
+  };
+  boot.calls = [];
+  return boot;
+}
+
+function makeCameraStub() {
+  const cam = {
+    initCalls: 0,
+    started: 0,
+    lastConfig: null,
+    async init(caps, config) {
+      cam.initCalls += 1;
+      cam.lastConfig = config;
+    },
+    start() { cam.started += 1; },
+    stop() {},
+  };
+  return cam;
+}
+
+function makeSpeakStub() {
+  const s = {
+    spoken: [],
+    enabled: true,
+    init: async () => {},
+    speak(text) { s.spoken.push(text); },
+    setEnabled(v) { s.enabled = Boolean(v); },
+    cancel() {},
+  };
+  return s;
+}
+
+function makeCounterStub(order = []) {
+  const c = {
+    startCalls: 0,
+    start() { c.startCalls += 1; order.push('counter'); },
+    stop() {},
+  };
+  return c;
+}
+
+function makeLoadDetailStub() {
+  const l = { calls: 0, async load() { l.calls += 1; } };
+  return l;
+}
+
+// ─── Fixture ─────────────────────────────────────────────────────────────────
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function detection(label, side, box) {
+  return {
+    label,
+    score: 0.9,
+    box: box ?? { x: 0.05, y: 0.6, w: 0.2, h: 0.3 },
+    side,
+  };
+}
+
+function fireResult(target, detections, mode = 'basic') {
+  target.dispatchEvent(new CustomEvent('see:result', {
+    detail: { detections, mode, frameTimestamp: 0 },
+  }));
+}
+
+/**
+ * Build one fully wired app on a fresh fake DOM.
+ * opts: capabilities, speakEnabled (persisted), loadDetail (stub).
+ */
+async function makeApp(opts = {}) {
+  const doc = makeDoc();
+  const storage = new FakeStorage();
+  if (opts.speakEnabled !== undefined) {
+    storage.map.set('speakEnabled', String(opts.speakEnabled));
+  }
+  ui._setDocument(doc);
+  ui._setSessionStorage(storage);
+
+  const eventTarget = new EventTarget();
+  const order = [];
+  const caps = opts.capabilities ?? {
+    gpuReady: false,
+    localVoicesAvailable: true,
+    facingMode: null,
+  };
+  const boot = makeBootStub(caps, order);
+  const cam = makeCameraStub();
+  const speak = makeSpeakStub();
+  const counter = makeCounterStub(order);
+  const loadDetail = opts.loadDetail ?? makeLoadDetailStub();
+
+  const app = await createApp({
+    boot,
+    camera: cam,
+    speak,
+    counterPanel: counter,
+    ui,
+    buildSentence: buildSentence,
+    eventTarget,
+    document: doc,
+    cameraConfig: { eventTarget },
+    loadDetail: loadDetail.load,
+  });
+
+  return { app, doc, eventTarget, boot, cam, speak, counter, loadDetail, order };
+}
+
+afterEach(() => {
+  ui._reset();
+});
+
+// ─── Boot sequence and initial UI ────────────────────────────────────────────
+
+describe('main.js — boot sequence', () => {
+  it('boots through kit/boot with needs ["speak"] only (see/hear lazy or unused)', async () => {
+    const { boot } = await makeApp();
+    assert.equal(boot.calls.length, 1);
+    assert.deepEqual(boot.calls[0].needs, ['speak']);
+  });
+
+  it('starts the counter panel after boot (order: boot → counter)', async () => {
+    const { counter, order } = await makeApp();
+    assert.equal(counter.startCalls, 1);
+    assert.deepEqual(order, ['boot', 'counter']);
+  });
+
+  it('renders the ready UI: Describe enabled and not busy, basic badge', async () => {
+    const { doc } = await makeApp();
+    const btn = doc.getElementById('describe-btn');
+    assert.equal(btn.disabled, false);
+    assert.equal(btn.getAttribute('aria-busy'), 'false');
+    assert.equal(
+      doc.getElementById('mode-badge').textContent,
+      'Basic mode: names 80 common objects and their side.',
+    );
+  });
+
+  it('gives the Describe button focus on load (AC-HM-1, REQ-HM-3)', async () => {
+    const { doc } = await makeApp();
+    assert.equal(doc.getElementById('describe-btn').focused, true);
+  });
+
+  it('does not open the camera before the first Describe (lazy camera)', async () => {
+    const { cam } = await makeApp();
+    assert.equal(cam.initCalls, 0);
+    assert.equal(cam.started, 0);
+  });
+});
+
+// ─── Describe cycle ──────────────────────────────────────────────────────────
+
+describe('main.js — describe cycle', () => {
+  it('Enter while focused fires exactly one describe cycle (AC-HM-2, AC-HM-3)', async () => {
+    const { app, doc, eventTarget, cam, speak } = await makeApp();
+    const btn = doc.getElementById('describe-btn');
+
+    btn.keyDown('Enter');
+    btn.click(); // synthetic click a keyboard press still emits
+    await flush();
+
+    assert.equal(app.describeCycles(), 1, 'one cycle, not two');
+    assert.equal(cam.initCalls, 1, 'camera opened lazily, once');
+
+    // While awaiting the result the button is disabled and busy (AC-HM-10).
+    assert.equal(btn.disabled, true);
+    assert.equal(btn.getAttribute('aria-busy'), 'true');
+
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+
+    assert.equal(btn.disabled, false, 're-enabled after inference (AC-HM-13)');
+    assert.equal(btn.getAttribute('aria-busy'), 'false');
+    assert.equal(
+      doc.getElementById('result-region').textContent,
+      'A cup. To your left.',
+    );
+    assert.deepEqual(speak.spoken, ['A cup. To your left.']);
+  });
+
+  it('Space while focused fires exactly one describe cycle (AC-HM-3)', async () => {
+    const { app, doc, eventTarget } = await makeApp();
+    const btn = doc.getElementById('describe-btn');
+    btn.keyDown(' ');
+    btn.click(); // synthetic click from Space keyup
+    await flush();
+    assert.equal(app.describeCycles(), 1);
+    fireResult(eventTarget, [detection('chair', 'center', { x: 0.4, y: 0.1, w: 0.2, h: 0.2 })]);
+    await flush();
+    assert.equal(
+      doc.getElementById('result-region').textContent,
+      'A chair. In front of you.',
+    );
+  });
+
+  it('a plain click fires exactly one describe cycle', async () => {
+    const { app, doc, eventTarget } = await makeApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    assert.equal(app.describeCycles(), 1);
+    fireResult(eventTarget, [detection('cup', 'right', { x: 0.7, y: 0.2, w: 0.2, h: 0.3 })]);
+    await flush();
+    assert.equal(
+      doc.getElementById('result-region').textContent,
+      'A cup. To your right.',
+    );
+  });
+
+  it('builds a two-object sentence via kit/see/sentence.js (AC-HM-9)', async () => {
+    const { doc, eventTarget, speak } = await makeApp();
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [
+      detection('cup', 'left', { x: 0.05, y: 0.6, w: 0.2, h: 0.3 }),
+      detection('chair', 'center', { x: 0.4, y: 0.1, w: 0.2, h: 0.2 }),
+    ]);
+    await flush();
+    const sentence =
+      'A cup to your left and a chair in front of you.';
+    assert.equal(doc.getElementById('result-region').textContent, sentence);
+    assert.deepEqual(speak.spoken, [sentence], 'speak called exactly once (AC-HM-11)');
+  });
+
+  it('a second activation while describing is ignored (one cycle at a time)', async () => {
+    const { app, doc, eventTarget, cam } = await makeApp();
+    const btn = doc.getElementById('describe-btn');
+    btn.keyDown('Enter');
+    btn.click();
+    btn.keyDown(' ');
+    btn.click();
+    await flush();
+    assert.equal(app.describeCycles(), 1);
+    assert.equal(cam.initCalls, 1);
+
+    fireResult(eventTarget, []);
+    await flush();
+    btn.click(); // camera already ready: no second camera.init
+    await flush();
+    assert.equal(app.describeCycles(), 2);
+    assert.equal(cam.initCalls, 1, 'camera.init runs only on the first activation');
+    fireResult(eventTarget, []);
+    await flush();
+  });
+});
+
+// ─── Speak toggle ────────────────────────────────────────────────────────────
+
+describe('main.js — Speak results toggle', () => {
+  it('toggle off: no speak() after a describe cycle (AC-HM-12)', async () => {
+    const { doc, eventTarget, speak } = await makeApp();
+    const toggle = doc.getElementById('speak-toggle');
+    toggle.checked = false;
+    toggle.change();
+    assert.equal(speak.enabled, false, 'kit/speak setEnabled(false) (REQ-HM-15)');
+
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(speak.spoken.length, 0, 'no audio when the toggle is off');
+    assert.equal(
+      doc.getElementById('result-region').textContent,
+      'A cup. To your left.',
+      'the sentence is still displayed',
+    );
+  });
+
+  it('toggling back on resumes audio on the next cycle (AC-HM-15)', async () => {
+    const { doc, eventTarget, speak } = await makeApp();
+    const toggle = doc.getElementById('speak-toggle');
+    const btn = doc.getElementById('describe-btn');
+
+    toggle.checked = false;
+    toggle.change();
+    btn.click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(speak.spoken.length, 0);
+
+    toggle.checked = true;
+    toggle.change();
+    assert.equal(speak.enabled, true);
+
+    btn.click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.deepEqual(speak.spoken, ['A cup. To your left.']);
+  });
+
+  it('a persisted off state is applied at load (REQ-HM-16)', async () => {
+    const { doc, eventTarget, speak } =
+      await makeApp({ speakEnabled: false });
+    assert.equal(doc.getElementById('speak-toggle').checked, false);
+    doc.getElementById('describe-btn').click();
+    await flush();
+    fireResult(eventTarget, [detection('cup', 'left')]);
+    await flush();
+    assert.equal(speak.spoken.length, 0);
+  });
+});
+
+// ─── Detail wiring ───────────────────────────────────────────────────────────
+
+describe('main.js — Detail opt-in wiring', () => {
+  it('is a no-op without WebGPU (REQ-HM-23)', async () => {
+    const { doc, loadDetail } = await makeApp({
+      capabilities: { gpuReady: false, localVoicesAvailable: true, facingMode: null },
+    });
+    doc.getElementById('detail-btn').click();
+    await flush();
+    assert.equal(loadDetail.calls, 0);
+  });
+
+  it('clicking Detail calls the loader once (REQ-HM-21)', async () => {
+    const { doc, loadDetail } = await makeApp({
+      capabilities: { gpuReady: true, localVoicesAvailable: true, facingMode: null },
+    });
+    const btn = doc.getElementById('detail-btn');
+    btn.click();
+    await flush();
+    assert.equal(loadDetail.calls, 1);
+    btn.click(); // idempotent while a load is in flight / done
+    await flush();
+    assert.equal(loadDetail.calls, 1);
+  });
+
+  it('shows progress from kit:progress events and switches the badge on a detail result', async () => {
+    const { doc, eventTarget } = await makeApp({
+      capabilities: { gpuReady: true, localVoicesAvailable: true, facingMode: null },
+    });
+    doc.getElementById('detail-btn').click();
+    await flush();
+
+    eventTarget.dispatchEvent(new CustomEvent('kit:progress', {
+      detail: { block: 'see:detail', phase: 'download', loaded: 50, total: 100 },
+    }));
+    const progress = doc.getElementById('detail-progress');
+    assert.ok(progress.textContent.includes('50%'), progress.textContent);
+
+    fireResult(eventTarget, [], 'detail');
+    assert.equal(
+      doc.getElementById('mode-badge').textContent,
+      'Detail mode (WebGPU)',
+    );
+    assert.equal(doc.getElementById('detail-btn').hidden, true, 'Detail button hidden after load (REQ-HM-22)');
+  });
+});
+
+// ─── Property P-HM-3 ─────────────────────────────────────────────────────────
+
+describe('main.js — P-HM-3', () => {
+  it('the Describe button is never enabled while aria-busy="true"', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(
+          fc.constantFrom('enter', 'space', 'click', 'result', 'wait'),
+          { maxLength: 30 },
+        ),
+        async (commands) => {
+          const { doc, eventTarget } = await makeApp();
+          const btn = doc.getElementById('describe-btn');
+          for (const cmd of commands) {
+            if (cmd === 'enter') btn.keyDown('Enter');
+            else if (cmd === 'space') btn.keyDown(' ');
+            else if (cmd === 'click') btn.click();
+            else if (cmd === 'result') fireResult(eventTarget, [detection('cup', 'left')]);
+            await flush();
+            const busy = btn.getAttribute('aria-busy') === 'true';
+            assert.ok(
+              !(busy && btn.disabled === false),
+              `after "${cmd}": enabled while aria-busy`,
+            );
+          }
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+});

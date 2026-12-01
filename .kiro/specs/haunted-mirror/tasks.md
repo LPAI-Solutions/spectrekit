@@ -55,7 +55,7 @@ included in the same run as the code. Kit modules are imported from
     and origin breakdown reflects `byOrigin`.
   - → REQ-HM-24, REQ-HM-25, REQ-HM-26, AC-HM-25, AC-HM-26, AC-HM-27
 
-- [ ] 5. **Create `main.js`: entry point, app wiring, keyboard handlers**
+- [x] 5. **Create `main.js`: entry point, app wiring, keyboard handlers**
   - Sequence: `kit/net install` → `detect()` → `kit/speak init()` →
     `counter-panel.start()` → render initial UI.
   - Camera opened lazily on first Describe activation (call `camera.init()`).
