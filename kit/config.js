@@ -43,6 +43,37 @@ export const BASIC_MODELS = {
 export const BASIC_MODEL = BASIC_MODELS.small;
 
 /**
+ * Hearing models (kit/hear block).
+ * Both run via the transformers.js automatic-speech-recognition
+ * pipeline on WASM. The primary is Moonshine tiny int8; when it fails
+ * to load (measured path: load 4.5 s, real-time factor 0.05 in Chrome on
+ * an Intel laptop), the block falls back to Whisper tiny.en. The failure
+ * reason is logged to the console only.
+ *
+ * `name` is the modelName reported by kit/hear getModelName()
+ * (AC-21 primary, AC-22 fallback).
+ *
+ * @type {{
+ *   primary:  { id: string, dtype: string, name: string },
+ *   fallback: { id: string, dtype: string, name: string },
+ * }}
+ */
+export const HEAR_MODELS = {
+  /** Primary: Moonshine tiny int8 */
+  primary: {
+    id: 'onnx-community/moonshine-tiny-ONNX',
+    dtype: 'q8',
+    name: 'moonshine-tiny-int8',
+  },
+  /** Fallback: Whisper tiny.en */
+  fallback: {
+    id: 'onnx-community/whisper-tiny.en',
+    dtype: 'q8',
+    name: 'whisper-tiny.en',
+  },
+};
+
+/**
  * Detail-mode model (Florence-2-base-ft, WebGPU only).
  *
  * dtype breakdown measured 2026-11-30 — the uniform 'q4f16' dtype

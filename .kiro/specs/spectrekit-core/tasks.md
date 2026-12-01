@@ -54,7 +54,7 @@ requirements.md. Tests are included in the same run as the code.
   - Assert silent fallback to basic mode when WebGPU is unavailable (`AC-12`).
   - → REQ-9, REQ-11
 
-- [ ] 9. **Create `kit/hear/` block**
+- [x] 9. **Create `kit/hear/` block**
   - Moonshine tiny int8 primary, Whisper tiny.en fallback, segment events with timestamps.
   - Test `modelName()` in both paths (`AC-21`, `AC-22`).
   - Test segment shape and `startMs < endMs` (`AC-23`, `AC-24`).
