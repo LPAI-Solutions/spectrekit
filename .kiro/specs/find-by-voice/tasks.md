@@ -27,7 +27,7 @@ tasks 1–3.
   - → REQ-FV-14, REQ-FV-15, REQ-FV-16, REQ-FV-18, AC-FV-13, AC-FV-14,
     AC-FV-15, AC-FV-16
 
-- [ ] 2. **Create `direction.js`: direction message builder (pure)**
+- [x] 2. **Create `direction.js`: direction message builder (pure)**
   - Implement `buildDirectionMessage(targetSpokenName, side, box)` per
     design §3.2.
   - Output forms: "Name, to your left.", "Name, in front of you.", "Name, to
