@@ -56,7 +56,7 @@ Same setup, variant B, commit `cfa43cf`. Team work, no Kiro run, no code changed
 - Still open: F2 (no back-off; less visible now that frames succeed), F3, F4, F5, F6. Chrome also warns that the frame canvas should be created with `willReadFrequently: true` (speed only).
 - Not checked: spoken output (the app voice), a real camera, screen readers, Safari.
 
-Screenshot: kept by the team, not in the repository (the street picture in the preview; the sentence is below the visible part).
+Screenshot: kept by the team, not in the repository (the street picture in the preview; not for the submission material).
 
 ## Re-check after Kiro run 45 (F2, F3, F4, F7), 12:38–12:42
 
