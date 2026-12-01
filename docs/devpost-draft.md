@@ -13,8 +13,8 @@ A small kit that sees, hears and speaks, for blind people. Your camera and your 
 ## In short (first screen)
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
-- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 727 tests, 57 properties, green 10 times in a row.
-- **Exactly how we used Kiro:** 69 headless Kiro CLI runs, each logged with time and credits (172.56 in total), every Kiro mistake with its fix. **[update after the last run]**
+- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 816 tests, 60 properties, green 10 times in a row.
+- **Exactly how we used Kiro:** 75 headless Kiro CLI runs, each logged with time and credits (262.53 in total), every Kiro mistake with its fix. **[update after the last run]**
 
 ## Inspiration
 
@@ -47,7 +47,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 ## Accomplishments that we're proud of
 
-- 727 tests, green ten times in a row, with fast-check properties for every rule in the spec.
+- 816 tests, green ten times in a row, with fast-check properties for every rule in the spec.
 - A first spoken sentence 40 seconds after opening the page on a 10 Mbit/s line, from a fresh browser, with the download included.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 

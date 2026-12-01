@@ -8,16 +8,16 @@
 
 | | |
 |---|---|
-| Kiro runs | 69 (12 on 29 Nov, 18 on 30 Nov, 39 on 1 Dec); run 63 did not start (CLI logged out), and a team script error sent three prompts twice (logged) |
-| Credits | 172.56: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 76.11 of a Kiro Pro plan from 1 Dec 12:31 (1.56 of them wasted by the team's repeated prompts) |
+| Kiro runs | 75 (12 on 29 Nov, 18 on 30 Nov, 45 on 1 Dec); run 63 did not start (CLI logged out), and a team script error sent three prompts twice (logged) |
+| Credits | 262.53: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 166.08 of a Kiro Pro plan from 1 Dec 12:31 (1.56 of them wasted by the team's repeated prompts) |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 5 written by Kiro: kit, Haunted Mirror, Find by Voice (not built yet), Grandma's Tapes (cancelled later), one bugfix spec |
-| Tasks done | kit 14 of 14, Haunted Mirror 11 of 11, Find by Voice 9 of 9 (the last task of each app, offline use, was added after the team's browser finding F10); each ticked only after the team ran the tests |
-| Tests | 727, all green in 10 runs in a row; 57 of them are fast-check properties |
+| Tasks done | kit 15 of 15, Haunted Mirror 13 of 13, Find by Voice 15 of 15 (later tasks came from the team's browser findings F10–F12, the review and the voice measurements); each ticked only after the team ran the tests |
+| Tests | 816, all green in 10 runs in a row; 60 of them are fast-check properties |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
-| Bugs the team found in Chrome | 12 (F1–F12, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46 and confirmed in the browser, F10 (no offline use) fixed by runs 67–68 and confirmed; F5, F6 are documentation and harmless; F11 (the page counter counted a file served from the offline cache) fixed by run 69 and confirmed; F12 (first Describe on a first visit can time out, seen 1 time in 3) is open |
+| Bugs the team found in Chrome | 12 (F1–F12, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46 and confirmed in the browser, F10 (no offline use) fixed by runs 67–68 and confirmed; F5, F6 are documentation and harmless; F11 (the page counter counted a file served from the offline cache) fixed by run 69 and confirmed; F12 (first Describe on a first visit could time out: the detection loop stopped in a covered window) fixed by run 75, browser re-check pending. The team's first guess for F12 was wrong (run 70); the measurement found the real cause |
 
 Credits by phase: setup with steering, specs, hooks and agents 17.32; two failed runs without write permission 1.41; kit tasks 1 to 8 including all fixes and the model switch 27.72.
 

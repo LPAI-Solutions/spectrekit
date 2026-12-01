@@ -16,8 +16,8 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 | Built with Kiro | |
 |---|---|
-| Kiro CLI runs, each logged with time and credits | **69**, 172.56 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **727 tests**, **57 fast-check property tests**, green 10 times in a row |
+| Kiro CLI runs, each logged with time and credits | **75**, 262.53 credits ([build log](docs/kiro-build-log.md)) |
+| Specs → tasks → tests | every task from a Kiro spec; **816 tests**, **60 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -28,7 +28,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 | App | What it does | Folder |
 |---|---|---|
 | **Haunted Mirror** | Says what is in front of the camera and on which side: "A cup to your left and a chair in front of you." | `apps/haunted-mirror/` |
-| **Find by Voice** (working title) | You say what you are looking for ("find my cup"). When the camera sees it, the app tells you where: "Cup, to your left." | `apps/find-by-voice/` |
+| **Find by Voice** (working title) | You say what you are looking for in a short sentence ("find my cup"). If it did not catch it, it asks once more; you can also pick the object from a list of 80 with the screen reader. When the camera sees it, the app tells you where: "Cup, to your left." | `apps/find-by-voice/` |
 
 Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **speak**.
 
@@ -39,6 +39,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - **Find by Voice** only finds those 80 objects. For anything else it says "I do not know that one."
 - Directions come only from where the object is in the picture: left, in front, right. The apps do not measure distance.
 - Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.
+- Speech output uses only the voices installed on your device. If there is none, the apps show the result as text and say so; they never send text to an online voice.
 - Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
 
 ## Safety
@@ -62,7 +63,7 @@ Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-p
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 727 tests at the time of writing
+npm test           # node --test, 816 tests at the time of writing
 ```
 
 **[when built]** Serve the repository with any static web server and open `apps/haunted-mirror/` or `apps/find-by-voice/`.

@@ -279,7 +279,7 @@ tasks 1–3.
     is a team step in the browser check, not part of this task.
   - → REQ-FV-49, AC-FV-54, AC-FV-55
 
-- [ ] 11. **Start prompt names the pattern (REQ-FV-50)**
+- [x] 11. **Start prompt names the pattern (REQ-FV-50)**
   - `MESSAGES.prompt` = "Say what you are looking for, in a short sentence,
     for example: find my cup." Spoken and written to the result region (the
     existing `say()` does both).
@@ -287,13 +287,13 @@ tasks 1–3.
     the result region after Enter.
   - → REQ-FV-50, AC-FV-56
 
-- [ ] 12. **Too-long message asks for a sentence (REQ-FV-51)**
+- [x] 12. **Too-long message asks for a sentence (REQ-FV-51)**
   - `MESSAGES.tooLong` = "Please say it in a short sentence, for example:
     find my cup." The too-long result still ends the cycle after one listen.
   - Tests: exact text, no "only the name" / "single word"; spoken and shown.
   - → REQ-FV-51, AC-FV-57
 
-- [ ] 13. **Ask again once instead of giving up (REQ-FV-52)**
+- [x] 13. **Ask again once instead of giving up (REQ-FV-52)**
   - `main.js`: `MESSAGES.retry`; listen loop with `MAX_LISTENS = 2`; empty text
     or a `null` match says the retry and listens again with no key press, after
     `waitForSilence()`, with cancel words; the second failure says "I do not
@@ -307,7 +307,7 @@ tasks 1–3.
     transcript for a `null` match now script two (listed in the report).
   - → REQ-FV-52, AC-FV-58, AC-FV-59
 
-- [ ] 14. **List of the 80 objects for screen-reader users (REQ-FV-53)**
+- [x] 14. **List of the 80 objects for screen-reader users (REQ-FV-53)**
   - `index.html`: label, hint and `ul#object-list` (listbox) after the result
     region; `styles.css`; `ui.js` `populateObjectList`, `bindObjectList`,
     `aria-disabled` in `applyUpdate`; `main.js` `buildObjectChoices`,
@@ -321,7 +321,7 @@ tasks 1–3.
   - Browser part (team step): NVDA and VoiceOver (AC-FV-64).
   - → REQ-FV-53, AC-FV-60, AC-FV-61, AC-FV-62, AC-FV-64
 
-- [ ] 15. **Matcher: measured transcripts (REQ-FV-54)**
+- [x] 15. **Matcher: measured transcripts (REQ-FV-54)**
   - `matcher.js`: `HEARD_AS` (exact only: coach -> sofa, cell -> cell phone);
     `plan` in `COMMON_WORDS`.
   - Tests (`tests/find-by-voice-matcher-transcripts.test.js`, new; existing
