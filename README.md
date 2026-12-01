@@ -35,7 +35,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 ## What it can and cannot do
 
 - **Basic mode** works in every modern browser. It knows 80 everyday objects (the COCO classes: cup, chair, bottle, laptop, ...) and says on which side of the picture they are.
-- **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers (median 5.4 s per picture on an Intel MacBook Pro with a Core i5 and 8 GB).
+- **[when built]** **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers (median 5.4 s per picture on an Intel MacBook Pro with a Core i5 and 8 GB).
 - **Find by Voice** only finds those 80 objects. For anything else it says "I do not know that one."
 - Directions come only from where the object is in the picture: left, in front, right. The apps do not measure distance.
 - Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.

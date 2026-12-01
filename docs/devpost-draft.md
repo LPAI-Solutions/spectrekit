@@ -35,7 +35,7 @@ No account, no server, no tracking. A network counter on the page shows every re
 
 With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 43 runs and 90.16 credits so far. **[update after the last run]**
 
-Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Moonshine (MIT) for speech, and Florence-2 (MIT) for detail mode. Speech output uses the voices on the device.
+Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Moonshine (MIT) for speech, and Florence-2 (MIT) for detail mode **[when built]**. Speech output uses the voices on the device.
 
 ## Challenges we ran into
 
