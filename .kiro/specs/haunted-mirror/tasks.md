@@ -33,7 +33,7 @@ included in the same run as the code. Kit modules are imported from
     returns `false`.
   - → REQ-HM-3, REQ-HM-12, REQ-HM-13, REQ-HM-16, AC-HM-10, AC-HM-16
 
-- [ ] 3. **Create `camera.js`: camera init wrapper**
+- [x] 3. **Create `camera.js`: camera init wrapper**
   - Call `getUserMedia({ video: { facingMode: { ideal: 'environment' } } })`.
   - On success, pass the stream to `kit/see init()` and assign it to the
     `<video>` element.
