@@ -14,7 +14,7 @@ A small kit that sees, hears and speaks, for blind people. Your camera and your 
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
 - **Property-based tests:** every rule in the Kiro spec is a fast-check property. 468 tests, 37 properties, green 10 times in a row.
-- **Exactly how we used Kiro:** 51 headless Kiro CLI runs, each logged with time and credits (114.90 in total), every Kiro mistake with its fix. **[update after the last run]**
+- **Exactly how we used Kiro:** 52 headless Kiro CLI runs, each logged with time and credits (116.10 in total), every Kiro mistake with its fix. **[update after the last run]**
 
 ## Inspiration
 

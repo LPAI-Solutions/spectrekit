@@ -199,15 +199,19 @@ default view) so privacy can be audited at a glance.
 ## 8. Error States
 
 **REQ-HM-27** When camera access is denied, the system SHALL display an error
-message in the aria-live region, speak the error via `kit/speak`, and keep
-the Describe button disabled until the page is reloaded.
+message in the aria-live region, speak the error via `kit/speak`, return to
+phase `ready` with the Describe button enabled, not `aria-busy` and focused,
+so that the user can retry without reloading the page. This applies equally
+to the no-camera, model-failed and frames-failing errors and to a cycle
+timeout (REQ-HM-28, REQ-HM-29, REQ-HM-37, REQ-HM-40).
 
 **REQ-HM-28** When no camera is detected (device has no camera), the system SHALL
 display a distinct message from permission-denied, announce it, and speak it.
 
 **REQ-HM-29** When the basic model fails to load, the system SHALL display an
-error message, announce it via the aria-live region, speak it, and disable
-the Describe button.
+error message, announce it via the aria-live region, speak it, and return to
+phase `ready` as described in REQ-HM-27 (the Describe button is not
+disabled).
 
 **REQ-HM-30** Each error state SHALL produce exactly one aria-live announcement
 and exactly one `kit/speak speak()` call. Retrying a failed state SHALL NOT
@@ -222,7 +226,12 @@ produce a second announcement unless the user explicitly retries.
   `kit/speak speak()` is called exactly once.
 - AC-HM-31: Exactly one announcement is produced per error event regardless of
   how many times the error handler fires.
-- AC-HM-32: After any error, the Describe button has the `disabled` attribute.
+- AC-HM-32: After any error (camera-denied, no-camera, model-failed,
+  frames-failing) or a cycle timeout, `phase` is `ready`, the Describe button
+  does not have the `disabled` attribute, is not `aria-busy="true"`, and is
+  `document.activeElement`. Pressing Describe again starts a new cycle
+  without a page reload.
+  Covered by `tests/haunted-mirror-errors.test.js`.
 
 ---
 
@@ -266,11 +275,76 @@ controls, Enter/Space activates buttons and toggles.
 
 ---
 
+## 11. Describe Cycle Robustness
+
+Added after the browser check of 2026-12-01
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, findings F2, F3, F7, F8,
+F9; Kiro runs 45, 46 and 48). These items extend sections 3 and 8; existing
+numbers are unchanged.
+
+**REQ-HM-36** While the vision model is downloading for the first time, the
+system SHALL say "Loading the vision model. The first time takes up to a
+minute." once at the start, and SHALL then say "Still loading." at most once
+every 10 s until the model is ready, so that the user is never without a
+message for more than 10 s.
+
+**REQ-HM-37** The system SHALL start the 10 s describe-cycle timeout only when
+the model is ready. When a cycle exceeds the timeout, the system SHALL
+announce the timeout message once and return to phase `ready` as described in
+REQ-HM-27.
+
+**REQ-HM-38** When a describe cycle ends (result, nothing recognised, error or
+timeout), the system SHALL place the focus on the Describe button.
+
+**REQ-HM-39** When a describe cycle completes and nothing is recognised, the
+system SHALL announce and speak "I do not see anything I know. Try pointing
+the camera somewhere else."
+
+**REQ-HM-40** When `kit/see` has 5 failing frames in a row, it SHALL stop the
+loop with back-off (no immediate retry) and dispatch a `see:error` event.
+When the app receives `see:error`, it SHALL announce the frames-failing error
+once and return to phase `ready` as described in REQ-HM-27.
+
+**Acceptance criteria**
+
+- AC-HM-38: During the first model download, the aria-live region receives
+  "Loading the vision model. The first time takes up to a minute." once.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-39: While the model is still downloading, "Still loading." is
+  announced, and two such announcements are at least 10 s apart (fake
+  timers). No gap between messages exceeds 10 s.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-40: With a model download longer than 10 s, no timeout message is
+  announced during the download; the 10 s timeout starts at the moment the
+  model becomes ready.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-41: When no result arrives within 10 s after the model is ready, the
+  timeout message is announced exactly once and spoken exactly once, and the
+  state of AC-HM-32 holds.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-42: After every cycle end (result, nothing recognised, error,
+  timeout), `document.activeElement` is the Describe button, which is enabled
+  and not `aria-busy`.
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-43: When `see:result` carries zero detections, the aria-live region
+  contains "I do not see anything I know. Try pointing the camera somewhere
+  else." and `speak()` is called once with the same text (Speak results on).
+  Covered by `tests/haunted-mirror-main.test.js`.
+- AC-HM-44: After 5 consecutive failing frames, `kit/see` stops the loop,
+  waits with back-off before any further attempt, and dispatches `see:error`
+  once. A successful frame resets the failure count.
+  Covered by `tests/see-backoff.test.js`.
+- AC-HM-45: When `see:error` fires, the app announces the frames-failing
+  message once, speaks it once, and the state of AC-HM-32 holds.
+  Covered by `tests/haunted-mirror-main.test.js`.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 | # | Property | fast-check strategy |
 |---|---|---|
-| P-HM-1 | Every error state (camera-denied, no-camera, model-failed) produces exactly one aria-live announcement | `fc.constantFrom('camera-denied','no-camera','model-failed')` applied to the error handler |
+| P-HM-1 | Every error state (camera-denied, no-camera, model-failed, frames-failing) produces exactly one aria-live announcement | `fc.constantFrom('camera-denied','no-camera','model-failed')` applied to the error handler |
 | P-HM-2 | Every error state calls `kit/speak speak()` exactly once | same |
 | P-HM-3 | The Describe button is never enabled while `aria-busy="true"` on the same element | arbitrary activation sequence |
 | P-HM-4 | The safety text element is always in the DOM regardless of state transitions | `fc.array(fc.constantFrom('load','describe','error','detail'))` applied as state sequence |

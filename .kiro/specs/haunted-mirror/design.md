@@ -37,10 +37,10 @@ kit/net/index.js
 ```js
 /**
  * @typedef {Object} AppState
- * @property {'loading'|'ready'|'describing'|'error'} phase
+ * @property {'loading'|'ready'|'describing'} phase
  * @property {'basic'|'detail'} mode
  * @property {boolean} speakEnabled        - mirrors Speak results toggle
- * @property {string|null} lastError       - error key: 'camera-denied'|'no-camera'|'model-failed'|null
+ * @property {string|null} lastError       - error key: 'camera-denied'|'no-camera'|'model-failed'|'timeout'|'frames-failing'|null
  * @property {boolean} detailAvailable     - true when gpuReady and detail not yet loaded
  * @property {boolean} detailLoading       - true while detail model download is in progress
  */
@@ -53,7 +53,7 @@ kit/net/index.js
  * @typedef {Object} UIUpdate
  * @property {string}  [result]          - sentence to show in aria-live region
  * @property {string}  [error]           - error message to show and speak
- * @property {'loading'|'ready'|'describing'|'error'} [phase]
+ * @property {'loading'|'ready'|'describing'} [phase]
  * @property {'basic'|'detail'} [mode]
  * @property {number}  [detailProgress]  - 0–100, present during detail load
  * @property {string}  [detailPhase]     - phase label from kit:progress
@@ -236,10 +236,18 @@ it is structurally present in every state.
 user clicks / Enter / Space
   └─► onDescribe()
         ├─ if phase !== 'ready': return
+        ├─ clear lastError (an explicit retry may announce again)
         ├─ applyUpdate({ phase: 'describing' })   → disables button, aria-busy
-        ├─ await one see:result event
-        ├─ sentence = buildSentence(detections)
+        ├─ if model not ready: announce "Loading the vision model. The first
+        │    time takes up to a minute."; then "Still loading." at most
+        │    every 10 s until kit/see reports ready (no timeout yet)
+        ├─ model ready → start the 10 s cycle timeout
+        ├─ await one see:result event (or timeout)
+        ├─ detections empty → sentence = "I do not see anything I know. Try
+        │    pointing the camera somewhere else."
+        │    else sentence = buildSentence(detections)
         ├─ applyUpdate({ result: sentence, phase: 'ready' })
+        │    → enables button, clears aria-busy, focuses Describe
         └─ if speakEnabled: speak(sentence)
 
 window 'kit:progress' (block: 'see:detail')
@@ -248,10 +256,18 @@ window 'kit:progress' (block: 'see:detail')
 window 'see:result' (mode: 'detail')
   └─► applyUpdate({ mode: 'detail' })
 
-camera.init() rejects
-  └─► applyUpdate({ error: errorMessage, phase: 'error' })
+camera.init() rejects, model load fails, cycle timeout, or window 'see:error'
+  └─► applyUpdate({ error: errorMessage, phase: 'ready' })
+        │    → enables button, clears aria-busy, focuses Describe
         └─ speak(errorMessage)   [exactly once per error event]
 ```
+
+Every cycle end (result, nothing recognised, error, timeout) goes through
+`applyUpdate({ phase: 'ready' })`, which is the single place that enables
+Describe, clears `aria-busy` and moves the focus to Describe.
+
+`kit/see` stops its loop after 5 failing frames in a row, waits with
+back-off, and dispatches `see:error`. A successful frame resets the count.
 
 ---
 
@@ -263,10 +279,17 @@ camera.init() rejects
 | No camera device | `'no-camera'` | "No camera was found on this device." |
 | Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
 | Detail model load failed | — | Silent in UI; mode badge stays at "Basic mode…"; error logged to console |
+| Cycle timeout (10 s after model ready) | `'timeout'` | "Nothing came back from the camera. Please press Describe to try again." |
+| 5 failing frames in a row (`see:error`) | `'frames-failing'` | Message text set in the implementation; announced once |
+
+After every error in this table (except the silent detail failure) the app
+returns to phase `ready`: Describe is enabled, not `aria-busy`, and focused.
+Nothing in `phase` blocks a retry, so no reload is needed.
 
 Error handler is guarded by `if (state.lastError) return` so a repeated
 rejection does not produce a second announcement or speech call (satisfies
-P-HM-1, P-HM-2).
+P-HM-1, P-HM-2). `lastError` is cleared when the user presses Describe
+again, so an explicit retry can announce a new error.
 
 ---
 
@@ -300,7 +323,7 @@ touchpoints.
 |---|---|---|
 | P-HM-1 | Each error state → exactly one aria-live announcement | `lastError` guard in error handler |
 | P-HM-2 | Each error state → exactly one `speak()` call | Same guard; speak called once inside the guarded block |
-| P-HM-3 | Describe button never enabled while `aria-busy="true"` | `applyUpdate` sets both atomically; re-enable only on `phase: 'ready'/'error'` |
+| P-HM-3 | Describe button never enabled while `aria-busy="true"` | `applyUpdate` sets both atomically; re-enable only on `phase: 'ready'`, which also moves the focus to Describe |
 | P-HM-4 | Safety text always in DOM | Static HTML; no code path removes or hides it |
 | P-HM-5 | Counter display equals `getTotals().requestCount` | `counter-panel.js` reads `getTotals()` and writes directly to DOM without caching |
 
