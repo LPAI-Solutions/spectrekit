@@ -56,6 +56,8 @@ import * as counterPanel from './counter-panel.js';
 import { matchClass as defaultMatchClass } from './matcher.js';
 import { buildDirectionMessage as defaultBuildDirection } from './direction.js';
 import { search as defaultSearch } from './search-loop.js';
+import { paramsFor as defaultParamsFor } from './guidance.js';
+import { GuidancePlayer } from './guidance-player.js';
 
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 // Both paths are made by npm run vendor (scripts/vendor.mjs).
@@ -70,6 +72,8 @@ const CANCEL_LISTEN_MS = 2500;
 const CANCEL_LISTEN_PAUSE_MS = 250;
 const SILENCE_POLL_MS = 100;
 const SILENCE_MAX_MS = 4000;
+/** The guiding sound stays on this long after the last frame with the object. */
+const GUIDANCE_GRACE_MS = 1000;
 
 // ─── Messages ───────────────────────────────────────────────────────────────
 
@@ -88,6 +92,7 @@ export const MESSAGES = Object.freeze({
   framesFailing:
     'The camera picture could not be read. Please press Find to try again.',
   listenFailed: 'Listening failed. Please press Find to try again.',
+  centred: 'Right in front of you.',
 });
 
 /** Error key → message shown and spoken (design §8; mic and camera differ). */
@@ -200,6 +205,8 @@ export async function createApp(deps = {}) {
   const searchFn = deps.search ?? defaultSearch;
   const buildDirection = deps.buildDirectionMessage ?? defaultBuildDirection;
   const toSpoken = deps.spokenName ?? kitSpokenName;
+  const paramsFor = deps.paramsFor ?? defaultParamsFor;
+  const nowMs = deps.now ?? (() => Date.now());
   const docRef = deps.document ?? (typeof document !== 'undefined' ? document : null);
   const setTimer = deps.setTimeout ?? globalThis.setTimeout.bind(globalThis);
   const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout.bind(globalThis);
@@ -212,6 +219,7 @@ export async function createApp(deps = {}) {
   const state = {
     phase: 'loading',
     speakEnabled: true,
+    guidanceEnabled: true,
     targetClass: null,
     targetSpokenName: null,
     lastError: null,
@@ -229,6 +237,8 @@ export async function createApp(deps = {}) {
   const tickers = new Set();
   let cameraInit = null;
   let micInit = null;
+  let guidancePlayer = deps.guidancePlayer ?? null; // otherwise created on first use
+  let guidanceCleanup = null;
 
   // ── Boot (steps 1–5) ───────────────────────────────────────────────────────
   uiMod.applyUpdate({ phase: 'loading', mode: 'basic' });
@@ -245,6 +255,7 @@ export async function createApp(deps = {}) {
   state.speakEnabled = uiMod.readSpeakToggleState();
   uiMod.setSpeakToggleChecked?.(state.speakEnabled);
   speakMod.setEnabled?.(state.speakEnabled);
+  state.guidanceEnabled = uiMod.readGuidanceToggleState?.() ?? true;
 
   state.phase = 'ready';
   uiMod.applyUpdate({ phase: 'ready', mode: 'basic' });
@@ -252,6 +263,7 @@ export async function createApp(deps = {}) {
 
   uiMod.bindFindButton(onFind);
   uiMod.bindSpeakToggle(onSpeakToggle);
+  uiMod.bindGuidanceToggle?.(onGuidanceToggle);
   docRef?.addEventListener?.('keydown', onKeyDown);
 
   // ── Output ─────────────────────────────────────────────────────────────────
@@ -390,6 +402,8 @@ export async function createApp(deps = {}) {
   function teardown() {
     searchHandle?.cancel?.();
     searchHandle = null;
+    guidanceCleanup?.();
+    guidanceCleanup = null;
     for (const t of [...tickers]) t.stop();
     stopMic();
     releaseCamera();
@@ -472,6 +486,65 @@ export async function createApp(deps = {}) {
   function onSpeakToggle(enabled) {
     state.speakEnabled = Boolean(enabled);
     speakMod.setEnabled?.(state.speakEnabled);
+    if (!guidanceActive()) guidancePlayer?.stop();
+  }
+
+  function onGuidanceToggle(enabled) {
+    state.guidanceEnabled = Boolean(enabled);
+    if (!guidanceActive()) guidancePlayer?.stop();
+  }
+
+  // ── Guiding sound (task 8) ─────────────────────────────────────────────────
+
+  /** Both "Guiding sound" and "Speak results" must be on. */
+  function guidanceActive() {
+    return state.guidanceEnabled && state.speakEnabled;
+  }
+
+  function getGuidancePlayer() {
+    if (guidancePlayer) return guidancePlayer;
+    if (typeof (globalThis.AudioContext ?? globalThis.webkitAudioContext) === 'function') {
+      guidancePlayer = new GuidancePlayer();
+    }
+    return guidancePlayer;
+  }
+
+  /**
+   * While searching, follow every frame: sound from the side of the object,
+   * beat faster as it gets central and larger, final tone and "Right in
+   * front of you." when centred. Silent when the object is not in view
+   * (after a short grace so one missed frame does not cut the sound).
+   */
+  function startGuidance(token, targetClass) {
+    let lastSeenAt = null;
+
+    const onResult = (ev) => {
+      if (token !== cycle || state.phase !== 'searching') return;
+      const player = guidanceActive() ? getGuidancePlayer() : null;
+      if (!player) return;
+
+      let best = null;
+      for (const d of ev?.detail?.detections ?? []) {
+        if (d?.label !== targetClass || !d.box) continue;
+        if (best === null || (d.score ?? 0) > (best.score ?? 0)) best = d;
+      }
+
+      if (best) {
+        lastSeenAt = nowMs();
+        const facing = cameraMod.facingMode?.() ?? null;
+        const params = paramsFor(best.box, facing);
+        if (player.update(params)) say(MESSAGES.centred);
+      } else if (lastSeenAt !== null && nowMs() - lastSeenAt >= GUIDANCE_GRACE_MS) {
+        lastSeenAt = null;
+        player.stop();
+      }
+    };
+
+    eventTarget.addEventListener('see:result', onResult);
+    guidanceCleanup = () => {
+      eventTarget.removeEventListener('see:result', onResult);
+      guidancePlayer?.stop();
+    };
   }
 
   // ── Find cycle ─────────────────────────────────────────────────────────────
@@ -606,6 +679,7 @@ export async function createApp(deps = {}) {
     });
 
     cameraMod.start?.();
+    startGuidance(token, targetClass);
     void watchVoiceCancel(token);
   }
 

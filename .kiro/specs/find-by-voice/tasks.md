@@ -194,7 +194,7 @@ tasks 1–3.
     AC-FV-6, AC-FV-7, AC-FV-30, AC-FV-31, AC-FV-32, AC-FV-36, AC-FV-37,
     AC-FV-38
 
-- [ ] 8. **[optional, can be dropped without affecting any other task] Create `guidance.js`: guiding sound (Web Audio)**
+- [x] 8. **[optional, can be dropped without affecting any other task] Create `guidance.js`: guiding sound (Web Audio)**
   - Implement the pure function `paramsFor(box, facingMode)` per design §7:
     pan from box cx mirrored for front camera; beat interval as a clamped
     monotone function of distanceFromCentre and box area; centred flag when
@@ -217,3 +217,15 @@ tasks 1–3.
       and larger (monotonicity over sampled pairs).
     - `paramsFor` with centred + large box → `centred === true`.
   - → P-FV-7, P-FV-8, P-FV-9
+  - Layout as built: `guidance.js` (pure `paramsFor` only),
+    `guidance-player.js` (`GuidancePlayer`, Web Audio, injectable fakes),
+    wiring in `main.js`, `ui.js` (`bindGuidanceToggle`) and `camera.js`
+    (`facingMode()`); the toggle is revealed in `index.html`. Node tests:
+    `tests/find-by-voice-guidance.test.js` (pure function, player with a
+    fake AudioContext, main.js wiring).
+  - Browser part (team step in the browser check, not a Kiro test): hear the
+    sound with headphones (left object → left ear, front camera mirrored),
+    the beat speeding up as the object gets central and larger, the final
+    tone with "Right in front of you.", silence when the object leaves the
+    picture, both toggles, `navigator.vibrate` on a phone, and that the
+    audio context starts after the Find key press.

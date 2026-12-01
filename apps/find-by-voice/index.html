@@ -45,11 +45,16 @@
     <!-- Result / error region -->
     <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
 
-    <!-- Guiding sound toggle, hidden until task 8 reveals it -->
-    <label id="guidance-row" hidden>
+    <!-- Guiding sound toggle (task 8) -->
+    <label id="guidance-row">
       <input type="checkbox" id="guidance-toggle" checked>
       Guiding sound
     </label>
+    <p id="guidance-note">
+      While the object is in view, a tick comes from its side and beats
+      faster the more central and larger it is in the picture. Larger in the
+      picture is not a distance measurement.
+    </p>
 
     <!-- Speak results toggle -->
     <label for="speak-toggle">Speak results</label>

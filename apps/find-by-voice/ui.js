@@ -206,3 +206,26 @@ export function setSpeakToggleChecked(enabled) {
   const toggle = el('speak-toggle');
   if (toggle) toggle.checked = Boolean(enabled);
 }
+
+
+// ─── Guiding sound toggle (task 8; in memory, not persisted) ────────────────
+
+/**
+ * Current state of the Guiding sound checkbox. True (on) when the element
+ * is absent.
+ * @returns {boolean}
+ */
+export function readGuidanceToggleState() {
+  const toggle = el('guidance-toggle');
+  return toggle ? Boolean(toggle.checked) : true;
+}
+
+/**
+ * Register the Guiding sound toggle's change handler.
+ * @param {(enabled: boolean) => void} onChange
+ */
+export function bindGuidanceToggle(onChange) {
+  const toggle = el('guidance-toggle');
+  if (!toggle || typeof onChange !== 'function') return;
+  toggle.addEventListener('change', () => onChange(Boolean(toggle.checked)));
+}

@@ -218,17 +218,19 @@ describe('index.html accessibility (static)', () => {
     assert.ok(!isFocusableByTab(video));
   });
 
-  it('the guiding-sound toggle stays hidden until task 8', () => {
+  it('the guiding-sound toggle is revealed (task 8) and has an accessible name', () => {
     const row = nodes.find((n) => n.attrs.id === 'guidance-row');
-    assert.ok(isHidden(row));
+    assert.ok(!isHidden(row));
+    const toggle = nodes.find((n) => n.attrs.id === 'guidance-toggle');
+    assert.equal(accessibleName(toggle, root), 'Guiding sound');
   });
 });
 
 // ─── Tab sequence per phase ──────────────────────────────────────────────────
 
 describe('Tab sequence (AC-FV-38)', () => {
-  const FULL = ['find-btn', 'speak-toggle', 'counter-panel'];
-  const WITHOUT_FIND = ['speak-toggle', 'counter-panel'];
+  const FULL = ['find-btn', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
+  const WITHOUT_FIND = ['guidance-toggle', 'speak-toggle', 'counter-panel'];
 
   function setup() {
     const d = makeDocument();
@@ -236,7 +238,7 @@ describe('Tab sequence (AC-FV-38)', () => {
     return d;
   }
 
-  it('initial page: Find, Speak results, counter panel', () => {
+  it('initial page: Find, Guiding sound, Speak results, counter panel', () => {
     assert.deepEqual(tabOrder(setup().root), FULL);
   });
 
@@ -273,6 +275,7 @@ describe('Tab sequence (AC-FV-38)', () => {
         const last = phases[phases.length - 1];
         const find = d.getElementById('find-btn');
         assert.ok(order.includes('speak-toggle'));
+        assert.ok(order.includes('guidance-toggle'));
         assert.ok(order.includes('counter-panel'));
         assert.equal(order.includes('find-btn'), last === 'ready' || last === 'error');
         if (order.includes('find-btn')) assert.equal(find.getAttribute('aria-busy'), 'false');

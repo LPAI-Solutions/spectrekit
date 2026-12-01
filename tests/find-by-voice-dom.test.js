@@ -156,14 +156,22 @@ describe('find-by-voice index.html: task 3 DOM snapshot', () => {
     assert.equal(norm(textContent(labels[0])), 'Speak results');
   });
 
-  it('Guiding sound toggle exists, is labelled, and is hidden until task 8', () => {
+  it('Guiding sound toggle is a labelled checkbox, on by default, visible (task 8)', () => {
     const input = byId(doc, 'guidance-toggle')[0];
     assert.ok(input);
     assert.equal(input.attrs.type, 'checkbox');
-    assert.equal(isHidden(input), true);
+    assert.ok('checked' in input.attrs);
+    assert.equal(isHidden(input), false);
     const label = ancestors(input).find((a) => a.tag === 'label');
     assert.ok(label);
     assert.equal(norm(textContent(label)), 'Guiding sound');
+  });
+
+  it('guiding sound note says larger in the picture is not a distance measurement', () => {
+    const note = byId(doc, 'guidance-note')[0];
+    assert.ok(note);
+    assert.equal(isHidden(note), false);
+    assert.match(norm(textContent(note)).toLowerCase(), /not a distance measurement/);
   });
 
   it('counter panel is visible, named, a Tab stop, with zero-state label', () => {
