@@ -40,3 +40,20 @@
 Real camera, real objects, spoken output, screen readers, offline reload, Detail mode, Safari.
 
 Screenshot (variant B, 45 s after Describe): kept by the team, not in the repository.
+
+## Re-check after Kiro run 44 (fix of F1), 09:55–10:00
+
+Same setup, variant B, commit `cfa43cf`. Team work, no Kiro run, no code changed.
+
+| Fake camera | Result |
+|---|---|
+| Chrome's test pattern | no error any more; detection runs about once per second; result region stays empty (nothing to recognise) |
+| MJPEG file (`--use-file-for-fake-video-capture`) | Chrome on the Mac showed only green frames; detection correctly found nothing. Not usable as a test input on this Mac |
+| Y4M file made from the team's street test picture (cars, bicycles, people) | **yes: the result region shows "A bicycle to your right and a person to your right."** Raw detections include two cars (scores 0.96 and 0.98), so the model really works on the frames; the sentence names the two lowest boxes in the picture (closest, as specified) |
+
+- F1 is fixed in the browser. No more "Unsupported input type"; Describe is enabled again after the cycle.
+- New finding **F7**: with nothing recognised (test pattern, green frames) the result region stays empty and nothing is said. The screen-reader test path (Haunted Mirror step 8) expects a clear "nothing recognised" message.
+- Still open: F2 (no back-off; less visible now that frames succeed), F3, F4, F5, F6. Chrome also warns that the frame canvas should be created with `willReadFrequently: true` (speed only).
+- Not checked: spoken output (the app voice), a real camera, screen readers, Safari.
+
+Screenshot: kept by the team, not in the repository (the street picture in the preview; the sentence is below the visible part).
