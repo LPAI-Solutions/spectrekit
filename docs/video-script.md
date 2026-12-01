@@ -6,7 +6,7 @@
 
 | # | Time | Picture | Narration / sound |
 |---|---|---|---|
-| 1 | 0:00–0:12 | Dark living room. A phone-sized browser window on a laptop, camera pointed at a couch with two cats and two remote controls. Hand presses Enter. | App voice: "A sofa in front of you and a cat to your left." (measured output on this picture) |
+| 1 | 0:00–0:12 | Dark living room. A phone-sized browser window on a laptop, camera pointed at a real couch with a remote control and a cup on it. Hand presses Enter. | App voice speaks its sentence, for example "A sofa in front of you and a cup to your left." **[check: use what the app really says in this room]** |
 | 2 | 0:12–0:25 | Title card on black: **SpectreKit**. Under it: "Camera and voice never leave your device." | Narrator: "SpectreKit is a small kit for apps that see, hear and speak. For blind and low-vision people. Everything runs in the browser." |
 | 3 | 0:25–0:45 | Screen recording: the browser's network counter on the page, "Since load: 0 requests", next to the Wi-Fi icon switched off. Page reloads, still works. | Narrator: "No account. No server. No tracking. After the first visit it works offline, and the counter on the page proves it: zero requests." |
 | 4 | 0:45–1:15 | **Haunted Mirror.** Same room, camera moves slowly from the couch to a table with a cup and a bottle. Enter, sentence; Enter, next sentence. Text of each sentence fades in large on the picture. | App voice speaks two sentences **[check: record what it really says]**. Narrator: "Haunted Mirror says what is in front of the camera, and on which side. Press Enter, listen, press again." |
@@ -17,7 +17,7 @@
 
 ## Shots to record (checklist)
 
-- [ ] Couch with cats and remote controls, warm lamp light, camera at chest height.
+- [ ] A real couch with a remote control and a cup, warm lamp light, camera at chest height. Do not film the test picture used in the browser checks (two cats on a couch): it is a third-party photo from the COCO data set.
 - [ ] Table with a cup and a bottle (two objects, one on each side).
 - [ ] A real Find by Voice run with a real voice, including one "I did not catch that" if it happens.
 - [ ] Offline reload with the Wi-Fi icon visible.
