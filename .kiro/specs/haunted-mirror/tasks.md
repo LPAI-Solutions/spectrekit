@@ -122,12 +122,18 @@ included in the same run as the code. Kit modules are imported from
   - → REQ-HM-27, REQ-HM-28, REQ-HM-29, REQ-HM-30, AC-HM-28, AC-HM-29,
     AC-HM-30, AC-HM-31, AC-HM-32
 
-- [ ] 8. **Safety text invariant and static-content test**
+- [x] 8. **Safety text invariant and static-content test**
   - Add a test that walks every reachable app state (loading, ready, describing,
     error, detail-loading, detail-ready) and asserts the safety text element is
-    present and not hidden in the DOM.
+    present and not hidden in the DOM. (Adapted: browser fixes F3/F9 keep the
+    app in phase `ready` after an error, so "error" means the state after a
+    failed cycle, with the message in the result region.)
   - Property test P-HM-4: apply arbitrary state sequences; safety text is always
     in `document.body`.
+  - Node covers: static checks on `index.html`/`styles.css`/scripts, and the
+    runtime walk with a hand-written DOM fake
+    (`tests/haunted-mirror-safety.test.js`). Rendered visibility and contrast
+    of the safety text in a real browser is a team step in the browser check.
   - → REQ-HM-31, REQ-HM-32, AC-HM-33, AC-HM-34, P-HM-4
 
 - [ ] 9. **Accessibility audit and keyboard navigation test**
