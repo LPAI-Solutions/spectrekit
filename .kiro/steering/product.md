@@ -17,15 +17,19 @@ and zero telemetry, in plain web technology anyone can fork.
 
 - Blind and low-vision people using Haunted Mirror to know what is in front
   of the camera ("A cup. To your left.").
-- Families recording elders' spoken stories with Grandma's Tapes and turning
-  them into chaptered audiobooks.
+- Blind and low-vision people using Find by Voice to search for a named object
+  by saying what they want ("find my cup") and hearing where it is.
 - Developers who fork the kit to build their own on-device apps.
 
 ## Two apps, one kit
 
 - `apps/haunted-mirror/`: describes camera view, with side (left/center/right).
-- `apps/grandmas-tapes/`: records, transcribes, and builds a chaptered
-  audiobook. Local playback only.
+- `apps/find-by-voice/`: user names an object by voice; app watches the camera
+  and reports which side the object is on when it appears. Knows the 80 COCO
+  classes; says "I do not know that one." for anything else.
+
+Note: Grandma's Tapes was cancelled; its spec is kept as a record in
+`.kiro/specs/grandmas-tapes/` and must not be edited.
 
 ## Honesty rules
 
@@ -33,8 +37,10 @@ and zero telemetry, in plain web technology anyone can fork.
   mode (WebGPU only) writes full sentences.
 - Never claim accuracy, medical, or mobility capabilities. It is a camera
   descriptor, not a navigation aid.
+- Directions come from where the box is in the picture; this is not a distance
+  or depth measurement. Never report metres or give navigation guidance.
 - Say "working title" and "draft" while that is true.
-- Demo content in Grandma's Tapes is fictional; no real personal data.
+- No real personal data in the repo.
 
 ## Safety text (must appear everywhere results are shown)
 

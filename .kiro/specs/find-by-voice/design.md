@@ -1,0 +1,470 @@
+# find-by-voice — Design
+
+Plain ES modules, no bundler, no framework. The app composes kit blocks
+imported from `../../kit/`; it never talks to models directly. All logic that
+can be pure is pure, so it runs under `node --test` with fast-check without a
+browser.
+
+---
+
+## 1. Module Map
+
+```
+apps/find-by-voice/
+├── index.html          # single HTML page; all structure is here
+├── main.js             # app entry: wires kit blocks, state machine
+├── ui.js               # DOM helpers: aria-live, button states, badge
+├── camera.js           # camera init wrapper: getUserMedia → kit/see init
+├── mic.js              # microphone init wrapper: getUserMedia → kit/hear init
+├── matcher.js          # PURE: transcript → {class, confidence, alternatives} | null
+├── direction.js        # PURE: (targetSpokenName, side, box) → message + optional size cue
+├── search-loop.js      # rate-limited inference loop, side-change tracking, timeout
+├── counter-panel.js    # network counter panel (same as haunted-mirror)
+└── styles.css          # layout and visual styles only; no logic
+```
+
+Kit blocks consumed (not modified, not reimplemented):
+
+```
+kit/detect/index.js
+kit/see/index.js
+kit/see/side.js
+kit/see/spoken-names.js     # [kit change, see §6]
+kit/hear/index.js
+kit/speak/index.js
+kit/net/index.js
+kit/config.js               # class list source of truth
+```
+
+---
+
+## 2. Data Shapes
+
+### 2.1 App state (module-level in `main.js`, never persisted)
+
+```js
+/**
+ * @typedef {Object} AppState
+ * @property {'loading'|'ready'|'listening'|'confirming'|'searching'|'error'} phase
+ * @property {boolean} speakEnabled        - mirrors Speak results toggle
+ * @property {string|null} targetClass    - raw COCO label, e.g. 'pottedplant'
+ * @property {string|null} targetSpokenName - spoken form, e.g. 'potted plant'
+ * @property {string|null} lastError      - 'camera-denied'|'mic-denied'|'model-failed'|null
+ * @property {string|null} lastReportedSide
+ * @property {number|null}  lastReportedAt - ms timestamp
+ */
+```
+
+### 2.2 Matcher result (pure, `matcher.js`)
+
+```js
+/**
+ * @typedef {Object} MatchResult
+ * @property {string}  cls          - canonical COCO class name (raw label string)
+ * @property {number}   score        - similarity score in [0, 1]
+ * @property {Array}    alternatives - [{cls, score}] runner-ups, sorted desc
+ * @property {boolean} ambiguous    - true when top two scores are within
+ *                                      AMBIGUITY_TOLERANCE of each other
+ */
+```
+
+### 2.3 Direction message (pure, `direction.js`)
+
+```js
+/**
+ * @typedef {Object} DirectionMessage
+ * @property {string} text  - e.g. 'Potted plant, to your left.'
+ * @property {string} [sizeCue] - 'close' | 'far' | undefined (optional, from
+ *                                box area fraction only; NEVER a distance)
+ */
+```
+
+### 2.4 Guiding sound parameters (pure, `guidance.js`, optional task 8)
+
+```js
+/**
+ * @typedef {Object|null} GuidanceParams
+ * @property {number} pan         - [-1, 1]; sign matches side
+ * @property {number} beatIntervalMs - decreases as box gets more central and larger
+ * @property {boolean} centred     - true when centred and large (final tone)
+ */
+```
+
+---
+
+## 3. Module Interfaces
+
+### 3.1 `apps/find-by-voice/matcher.js` (PURE)
+
+```js
+/** Filler words stripped from the transcript before matching. */
+export const FILLER_WORDS = [
+  'find', 'my', 'the', 'a', 'an', 'where', 'is', 'are',
+  'look', 'for', 'show', 'me', 'please', 'can', 'you', 'i', 'want',
+];
+
+/**
+ * Fixed alias table: alternative spoken names → canonical COCO class.
+ * At minimum: mug→cup, phone→cell phone, mobile→cell phone, sofa→couch,
+ * telly→tv, television→tv, 'tv monitor'→tv.
+ */
+export const ALIASES = { /* ... */ };
+
+/**
+ * The 80 canonical COCO class names, imported from kit/config.js.
+ */
+export const COCO_CLASSES = [/* imported */];
+
+/**
+ * Match a transcript against the 80 class names and aliases.
+ * Tolerates mis-heard words via normalised edit distance and
+ * sound-alike comparison (metaphone or double-metaphone on tokens).
+ * Pure, synchronous, no I/O.
+ * @param {string} transcript
+ * @returns {MatchResult|null} null when no candidate exceeds MIN_SCORE
+ */
+export function matchClass(transcript) {}
+```
+
+**Why the similarity scoring exists.** The team measured Moonshine tiny
+at 29.5% word error rate on ten read sentences, non-native English speaker,
+laptop microphone (2026-11-30). A blind exact match against 80 class names
+would fail on most real utterances. The matcher therefore:
+
+1. Lower-cases, strips punctuation, tokenises.
+2. Drops filler words (FILLER_WORDS).
+3. Strips a trailing plural "s" from each token.
+4. Maps tokens through ALIASES.
+5. Scores each remaining token against all 80 class names and alias keys
+   using normalised Levenshtein distance plus a sound-alike (metaphone)
+   comparison, taking the maximum of the two scores.
+6. Returns the best candidate, runner-ups, and an ambiguity flag when the
+   top two scores are within `AMBIGUITY_TOLERANCE` (default 0.15) of each
+   other AND the top score is below `CONFIRM_SCORE` (default 0.8).
+
+Constants (pure, exported): `MIN_SCORE = 0.45`, `AMBIGUITY_TOLERANCE = 0.15`,
+`CONFIRM_SCORE = 0.8`.
+
+**Why the app invites a short sentence.** Single words are harder for speech
+recognition than short sentences: a one-word utterance gives the model no
+context. The prompt "Say what you are looking for" and the UI hint both ask
+for a short phrase ("find my cup") rather than a bare word. No text in the
+app promises accurate dictation.
+
+### 3.2 `apps/find-by-voice/direction.js` (PURE)
+
+```js
+/**
+ * Build the direction message for a found object.
+ * Pure, synchronous.
+ * @param {string} targetSpokenName - from the spoken-names table (§6)
+ * @param {'left'|'center'|'right'} side - from kit/see/side.js
+ * @param {Box|null} [box]          - bounding box, frame fractions
+ * @returns {DirectionMessage}
+ */
+export function buildDirectionMessage(targetSpokenName, side, box) {}
+```
+
+Output forms:
+- `'<Name>, to your left.'`
+- `'<Name>, in front of you.'`
+- `'<Name>, to your right.'`
+
+The side mapping itself is delegated to `kit/see/side.js` (thresholds
+0.4 / 0.6). The direction depends only on where the box lies in the picture.
+**This is not a depth or distance measurement**, and the app never reports
+metres or navigation guidance. The optional size cue (box area fraction ≥
+0.25 → "close", < 0.05 → "far") uses only how much of the picture the box
+covers; the UI note states: "'Close' means the object is large in the
+picture, not that a distance has been measured." This is not a distance
+measurement.
+
+### 3.3 `apps/find-by-voice/search-loop.js`
+
+```js
+/**
+ * Run the search for a target class.
+ * - Samples kit/see basic results at MAX_RATE_FPS (default 2, min interval 500ms).
+ * - Stops as soon as the target is detected and the direction has been spoken.
+ * - After the first find, reports side changes at most every 2 s.
+ * - Times out after SEARCH_TIMEOUT_MS (default 60000) with the message
+ *   "I could not see it yet. Try turning slowly."
+ * - Cancelled by cancel() (Escape or voice "stop").
+ *
+ * @param {SearchConfig} config
+ * @returns {Promise<void>} resolves when found, timed out, or cancelled
+ */
+export function search(config) {}
+```
+
+Constants (exported, pure): `MAX_RATE_FPS = 2`, `MIN_INTERVAL_MS = 500`,
+`SIDE_REPORT_INTERVAL_MS = 2000`, `SEARCH_TIMEOUT_MS = 60000`.
+
+The loop reads `see:result` events, filters for
+`d.label === targetClass`, and calls back into `main.js` with the first
+match and subsequent side changes. The label comparison uses the raw
+label string (the model emits `tvmonitor`, not `tv`); the spoken message
+uses the spoken name from the kit table.
+
+### 3.4 `apps/find-by-voice/main.js` (state machine)
+
+```
+ready
+  └─ Find button / Enter / Space
+       └─ listening: speak "Say what you are looking for"
+            ├─ hear transcript → matcher
+            │    ├─ null → "I do not know that one." → ready
+            │    ├─ ambiguous → confirming: "Did you mean <name>?"
+            │    │     yes (voice or Y) → searching
+            │    │     no (voice or N) → ready
+            │    └─ match → searching
+            └─ searching: search-loop for targetClass
+                 ├─ found → speak direction message → keep watching side
+                 │          changes (≤ every 2 s) until user acts
+                 ├─ timeout (60 s) → "I could not see it yet. Try turning slowly." → ready
+                 └─ Escape / voice "stop" → cancel → ready
+
+every spoken message is also written to the aria-live region
+```
+
+### 3.5 `apps/find-by-voice/ui.js`, `camera.js`, `mic.js`, `counter-panel.js`
+
+Same shape as the haunted-mirror modules (see that spec's design.md §3).
+`mic.js` mirrors `camera.js`: `getUserMedia({ audio: true })` →
+`kit/hear init()`; rejects with `{code:'mic-denied'}` on `NotAllowedError`.
+
+### 3.6 Kit/hear one-shot transcription (KIT REQUIREMENT)
+
+`kit/hear` is specified with `start()` / `stop()` and continuous
+`hear:segment` events (spectrekit-core REQ-17). Find by Voice needs a
+**single short phrase**. The design requires a one-shot wrapper in the kit:
+
+> `kit/hear` SHALL expose `listenOnce({maxDurationMs = 5000})` returning
+> `Promise<{text: string, startMs: number, endMs: number}>` that starts
+> recording, waits for the first segment (or a silence/endpointing
+> boundary), stops, and resolves with the transcript.
+
+This belongs to **kit task 9** in
+`.kiro/specs/spectrekit-core/tasks.md` (kit/hear block). It is recorded
+here as a requirement on the kit; no kit task is added in this spec, and
+the app must not reimplement it.
+
+---
+
+## 4. HTML Structure (skeleton)
+
+```html
+<body>
+  <header>
+    <h1>Find by Voice</h1>
+    <p class="safety-text">
+      Not a mobility aid. Do not use it to identify medication or cross streets.
+    </p>
+  </header>
+
+  <main>
+    <!-- Camera/microphone explanation text — present before getUserMedia -->
+    <p id="permission-explainer">...</p>
+
+    <!-- Hint: short phrases work better; no dictation promise -->
+    <p id="usage-hint">
+      Say a short phrase, like "find my cup". Short phrases work better
+      than single words. It knows 80 everyday objects.
+    </p>
+
+    <!-- Live camera preview -->
+    <video id="preview" autoplay playsinline aria-hidden="true"></video>
+
+    <!-- Mode badge -->
+    <p id="mode-badge" aria-live="polite">
+      Basic mode: finds 80 common objects and says their side.
+    </p>
+
+    <!-- Primary find button -->
+    <button id="find-btn" autofocus>Find</button>
+
+    <!-- Result / error region -->
+    <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+
+    <!-- Optional guiding sound toggle (task 8) -->
+    <label>
+      <input type="checkbox" id="guidance-toggle" checked>
+      Guiding sound
+    </label>
+
+    <!-- Speak results toggle -->
+    <label>
+      <input type="checkbox" id="speak-toggle" checked>
+      Speak results
+    </label>
+  </main>
+
+  <aside id="counter-panel" aria-label="Network counter">
+    <span id="counter-label">Since load: 0 requests</span>
+    <dl id="counter-origins"></dl>
+  </aside>
+</body>
+```
+
+The `safety-text` element has no dynamic classes and no `hidden` attribute;
+it is structurally present in every state.
+
+---
+
+## 5. Event Wiring
+
+```
+user clicks Find / Enter / Space
+  └─► onFind()
+        ├─ if phase !== 'ready': return
+        ├─ speak("Say what you are looking for") + aria-live
+        ├─ await kit/hear listenOnce()
+        ├─ result = matchClass(transcript)
+        │    ├─ result === null → speak "I do not know that one." → ready
+        │    ├─ result.ambiguous → speak "Did you mean <spoken name>?"
+        │    │     await yes/no (voice: yes/no/yeah/nope; key: Y/N)
+        │    ├─ no → ready
+        │    └─ yes/definite → search
+        └─ search: loop see:result at ≤2 fps for targetClass
+             ├─ match: msg = buildDirectionMessage(spokenName, side, box)
+             │        speak(msg) + aria-live; stop loop; watch side changes
+             ├─ 60 s timeout → speak "I could not see it yet. Try turning slowly." → ready
+             └─ Escape / voice "stop" → cancel loop + mic → ready
+
+see:result while watching after first find
+  └─ side change AND (now - lastReportedAt ≥ 2000 ms) → speak new direction
+```
+
+---
+
+## 6. Spoken-Names Table (KIT CHANGE, no kit task added here)
+
+Measured fact (team, from the model's `config.json`, 2026-11-30): D-FINE's
+`id2label` uses VOC-style spellings for six of the 80 classes —
+`motorbike`, `aeroplane`, `sofa`, `pottedplant`, `diningtable`, `tvmonitor`.
+The other 74 are the usual COCO names (e.g. `cell phone`, `hair drier`).
+
+`kit/see/sentence.js` currently speaks the raw label, so Haunted Mirror
+says "A diningtable". Requirement on the kit:
+
+> `kit/see` SHALL provide one shared spoken-names table (a new
+> `kit/see/spoken-names.js`, or a lookup in `sentence.js`) mapping raw
+> labels to spoken names, used by BOTH apps. At minimum:
+> `pottedplant` → "potted plant", `diningtable` → "dining table",
+> `tvmonitor` → "TV", `sofa` → "couch or sofa" (pick one; the spoken value
+> is a single fixed string, e.g. "couch"). `motorbike` and `aeroplane`
+> are acceptable spoken forms and pass through unchanged. All other 74
+> labels pass through unchanged.
+
+This belongs to the sentence-builder work of **kit task 4** in
+`.kiro/specs/spectrekit-core/tasks.md` (reopen/extend `kit/see/sentence.js`).
+It is recorded here as a requirement on the kit; this spec adds no kit
+task. The app imports the table from `kit/see/spoken-names.js` (or from
+`sentence.js`) and never contains its own inline mapping.
+
+The matcher's ALIASES map *spoken alternatives to the raw label* (telly →
+`tvmonitor`); the spoken-names table maps *the raw label back to human
+speech* (`tvmonitor` → "TV"). The two tables are separate and both live in
+the kit; the alias table's canonical keys must equal the raw label strings
+so the lookup round-trips.
+
+---
+
+## 7. Guiding Sound (OPTIONAL, task 8, droppable)
+
+Web Audio only; no model, no download, no new dependency.
+
+- **Stereo position**: `StereoPannerNode`, `pan = clamp((cx - 0.5) * 2, -1, 1)`
+  — the sound comes from the side where the thing is. When
+  `facingMode === 'user'`, pan mirrors exactly as `kit/see/side.js` does, so
+  pan sign always matches the announced side.
+- **Beat rate**: a short tick (oscillator envelope) repeated at
+  `beatIntervalMs = f(distanceFromCentre, boxArea)` where
+  `distanceFromCentre = |cx - 0.5| * 2`. Interval shrinks (faster beat) as
+  the box centre nears the picture centre and as the box covers more of the
+  picture. Range clamped to [150 ms, 1000 ms].
+- **Final tone**: when `distanceFromCentre < 0.1` and box area fraction ≥
+  0.25, a single clear tone (e.g. 880 Hz, 300 ms) then the sentence
+  "Right in front of you."
+- **Gating**: no sound at all while the thing is not in view; the sound
+  respects the "Speak results" toggle and its own "Guiding sound" toggle;
+  both must be on.
+- **Vibration**: `navigator.vibrate` on phones where it exists; never
+  promised (iOS does not support it). Feature-detected, silently skipped.
+
+The mapping from box to `{pan, beatIntervalMs, centred}` is a pure
+function `guidance.js: paramsFor(box, facingMode)` with fast-check
+properties P-FV-7, P-FV-8, P-FV-9. "Closer" may only come from box size;
+the UI note says this is not a distance measurement.
+
+No other task depends on this task; it can be dropped without affecting
+REQ-FV-1 – REQ-FV-44 or tasks 1–7.
+
+---
+
+## 8. Error Handling
+
+| Failure | `lastError` key | Message shown and spoken |
+|---|---|---|
+| Camera permission denied | `'camera-denied'` | "Camera access was denied. Please allow camera access and reload the page." |
+| Microphone permission denied | `'mic-denied'` | "Microphone access was denied. Please allow microphone access and reload the page." |
+| No camera device | `'no-camera'` | "No camera was found on this device." |
+| Basic model load failed | `'model-failed'` | "The vision model failed to load. Please reload the page." |
+| `listenOnce` returns empty transcript | — | Not an error; treat as "I do not know that one." path |
+
+Error handler guarded by `if (state.lastError) return` so a repeated
+rejection produces no second announcement (P-FV-6 analogue of P-HM-1/P-HM-2).
+
+---
+
+## 9. Loading Order
+
+```
+1. kit/net install()                           (before any fetch)
+2. detect()                                    (parallel probes)
+3. kit/speak init()                            (local voice or Kokoro)
+4. counter-panel.start()
+5. Render initial UI; Find button enabled
+   — camera and microphone NOT opened yet
+
+On first Find activation:
+6. camera.init() → kit/see init()              (camera, basic model)
+7. mic.init() → kit/hear init()                (microphone, Moonshine/Whisper)
+8. speak("Say what you are looking for") → listenOnce() → matchClass()
+9. search() loop → direction message → speak
+```
+
+Permissions are requested on first user gesture, contextual, in the order
+camera then microphone (both are explained in the explainer text before
+the prompt appears).
+
+---
+
+## 10. Privacy Invariants
+
+- `camera.js` and `mic.js` pass streams to `kit/see` / `kit/hear`; they
+  never read frames or audio themselves.
+- `main.js` reads `see:result` Detection arrays and `hear` transcripts only;
+  it never accesses `ImageData`, canvas pixels, or audio buffers.
+- `sessionStorage` stores one boolean key (`speakEnabled`); no frames, no
+  audio, no transcripts.
+- `kit/net` is installed before any `fetch`; the counter panel is always
+  visible.
+- No third-party URL in `index.html`, `main.js`, or any app module; no
+  runtime dependency beyond the kit (fast-check is dev-only, for tests).
+
+---
+
+## 11. Correctness Properties (implementation mapping)
+
+| # | Property | Implementation guarantee |
+|---|---|---|
+| P-FV-1 | Every class and alias maps to its class | `matcher.js` pure; `matchClass(alias)` returns the mapped canonical class |
+| P-FV-2 | Case-insensitive | lower-casing before tokenising |
+| P-FV-3 | Filler-insensitive | FILLER_WORDS dropped before scoring |
+| P-FV-4 | Plural "s" stripped | trailing-s rule before alias lookup |
+| P-FV-5 | No class word → no match | MIN_SCORE gate; score 0 when no token resembles any class |
+| P-FV-6 | Direction message depends only on spoken name + side | `buildDirectionMessage` pure |
+| P-FV-7 | Pan sign matches side | `paramsFor` pan = mirrored (cx−0.5)×2 |
+| P-FV-8 | Beat interval decreases as box gets central and larger | monotonic clamped function of distanceFromCentre and area |
+| P-FV-9 | No params when nothing in view | `paramsFor(null, _)` returns null |

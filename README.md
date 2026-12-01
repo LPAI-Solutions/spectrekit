@@ -16,7 +16,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 | Built with Kiro | |
 |---|---|
-| Kiro CLI runs, each logged with time and credits | **30**, 46.45 credits ([build log](docs/kiro-build-log.md)) |
+| Kiro CLI runs, each logged with time and credits | **31**, 49.57 credits ([build log](docs/kiro-build-log.md)) |
 | Specs → tasks → tests | every task from a Kiro spec; **234 tests**, **19 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |

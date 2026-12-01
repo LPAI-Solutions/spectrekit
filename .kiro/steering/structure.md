@@ -16,7 +16,7 @@ spectrekit/
 │   └── net/        # network counter: every request, origin, bytes
 ├── apps/
 │   ├── haunted-mirror/   # live camera description app
-│   └── grandmas-tapes/   # record, transcribe, chaptered audiobook
+│   └── find-by-voice/    # voice-named object search app
 ├── tests/          # browser tests, run headless where possible
 ├── docs/           # usage, model credits, offline verification guide
 ├── .kiro/steering/ # these files

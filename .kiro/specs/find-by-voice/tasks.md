@@ -1,0 +1,205 @@
+# find-by-voice — Tasks
+
+Each task is sized for one agent run. `→ REQ-FV-N` / `AC-FV-N` reference
+requirements.md. `→ P-FV-N` reference correctness properties. Tests are
+included in the same run as the code. Kit modules are imported from
+`../../kit/`; do not reimplement them. All pure-function tests run with
+`node --test tests/*.test.js` and fast-check; no browser required for
+tasks 1–3.
+
+---
+
+- [ ] 1. **Create `matcher.js`: transcript → class matching (pure)**
+  - Implement `matchClass(transcript)` per design §3.1: filler-word removal,
+    plural stripping, alias expansion, normalised Levenshtein + metaphone
+    scoring against all 80 COCO classes, ambiguity detection.
+  - Export `FILLER_WORDS`, `ALIASES`, `COCO_CLASSES`, `MIN_SCORE`,
+    `AMBIGUITY_TOLERANCE`, `CONFIRM_SCORE`.
+  - Import the class list from `../../kit/config.js`; do not duplicate the list.
+  - Tests (node --test, no browser):
+    - "find my cup" → `{cls:'cup', ambiguous:false}`.
+    - "mug" → `{cls:'cup'}` via alias.
+    - "find my cups" → `{cls:'cup'}` via plural strip.
+    - "where is the phone" → `{cls:'cell phone'}` via alias.
+    - "telly" → `{cls:'tvmonitor'}` via alias.
+    - Transcript with no class word → returns `null`.
+  - Property tests P-FV-1, P-FV-2, P-FV-3, P-FV-4, P-FV-5 with fast-check.
+  - → REQ-FV-14, REQ-FV-15, REQ-FV-16, REQ-FV-18, AC-FV-13, AC-FV-14,
+    AC-FV-15, AC-FV-16
+
+- [ ] 2. **Create `direction.js`: direction message builder (pure)**
+  - Implement `buildDirectionMessage(targetSpokenName, side, box)` per
+    design §3.2.
+  - Output forms: "Name, to your left.", "Name, in front of you.", "Name, to
+    your right." Use side `'center'` → "in front of you"; never output "to
+    your center".
+  - Optional size cue: when `box` is provided and box area fraction ≥ 0.25,
+    append "close" qualifier ("close" in spoken output only); when < 0.05,
+    append "far". When box is null or area is in between, omit.
+  - Spoken message for `pottedplant` lookup shows "potted plant" (this
+    function receives the spoken name, not the raw label; the mapping
+    happens in main.js via the kit spoken-names table).
+  - Tests (node --test, no browser):
+    - Side 'left' → message contains "to your left".
+    - Side 'center' → message contains "in front of you"; does not contain
+      "to your center".
+    - Side 'right' → message contains "to your right".
+    - Target "potted plant", side 'left' → "Potted plant, to your left."
+    - Target "TV", side 'center' → "TV, in front of you."
+    - Large box (area ≥ 0.25) → message contains "close"; note present.
+    - Null box → no size cue.
+  - Property test P-FV-6: same (name, side, box) → same output always.
+  - → REQ-FV-25, REQ-FV-26, REQ-FV-30, AC-FV-20, AC-FV-21, AC-FV-26,
+    AC-FV-27, AC-FV-28, AC-FV-29
+
+- [ ] 3. **Create `index.html` page skeleton**
+  - Full HTML structure from design.md §4: `<h1>`, safety text, permission
+    explainer, usage hint (no dictation promise), `<video>`, mode badge,
+    Find button with `autofocus`, result region, Speak toggle, Guiding sound
+    toggle (hidden until task 8), counter panel.
+  - Safety text static and outside any conditional rendering path.
+  - Hint text must NOT contain "accurately" or promise free dictation;
+    it MUST state that short phrases work better than single words.
+  - `<script type="module" src="main.js">`.
+  - Tests (DOM snapshot):
+    - Safety text present in DOM; text is exactly "Not a mobility aid. Do
+      not use it to identify medication or cross streets."
+    - Find is a native `<button>` with `autofocus`.
+    - Result region has `aria-live="assertive"`.
+    - Mode badge has `aria-live="polite"`.
+    - Page contains exactly one `<h1>`.
+    - Hint text does not contain "accurately" and does not promise
+      free dictation.
+  - → REQ-FV-1, REQ-FV-2, REQ-FV-6, REQ-FV-7, REQ-FV-19, REQ-FV-38,
+    AC-FV-5, AC-FV-6, AC-FV-7, AC-FV-18
+
+- [ ] 4. **Create `ui.js`, `camera.js`, `mic.js`, `counter-panel.js`**
+  - `ui.js`: `applyUpdate(update)` covering all phases (loading, ready,
+    listening, confirming, searching, error); `bindFindButton`,
+    `bindSpeakToggle`; `readSpeakToggleState` / `writeSpeakToggleState`
+    via `sessionStorage`; all DOM mutations go through `applyUpdate`.
+  - `camera.js`: `getUserMedia({ video: { facingMode: { ideal: 'environment' }
+    } })` → `kit/see init()`; rejects `{code:'camera-denied'}` on
+    `NotAllowedError`, `{code:'no-camera'}` on `NotFoundError`.
+  - `mic.js`: `getUserMedia({ audio: true })` → `kit/hear init()`; rejects
+    `{code:'mic-denied'}` on `NotAllowedError`.
+  - `counter-panel.js`: same as haunted-mirror; poll `kit/net getTotals()`
+    every 1 s; show "Since load: 0 requests" at zero; export `start()` and
+    `stop()`.
+  - Tests:
+    - `applyUpdate({phase:'searching'})` disables Find button, sets
+      `aria-busy="true"`.
+    - `applyUpdate({phase:'ready'})` re-enables Find button.
+    - `readSpeakToggleState` returns `true` when no key is set.
+    - `writeSpeakToggleState(false)` → `readSpeakToggleState` returns
+      `false`.
+    - `camera.js` stub: `NotAllowedError` → rejects with
+      `{code:'camera-denied'}`.
+    - `mic.js` stub: `NotAllowedError` → rejects with `{code:'mic-denied'}`.
+    - Counter panel with `getTotals()` stub returning count=0 → "Since load:
+      0 requests".
+  - → REQ-FV-3, REQ-FV-8, REQ-FV-10, REQ-FV-31, REQ-FV-34, REQ-FV-36,
+    AC-FV-1, AC-FV-8, AC-FV-9, AC-FV-30, AC-FV-33, AC-FV-35
+
+- [ ] 5. **Create `search-loop.js`: rate-limited inference loop**
+  - Implement `search(config)` per design §3.3: listen to `see:result`
+    events, enforce ≤ 2 fps (MIN_INTERVAL_MS 500 ms), report first match
+    and subsequent side changes (at most every SIDE_REPORT_INTERVAL_MS 2000
+    ms), 60-second timeout, `cancel()` path.
+  - Export `MAX_RATE_FPS`, `MIN_INTERVAL_MS`, `SIDE_REPORT_INTERVAL_MS`,
+    `SEARCH_TIMEOUT_MS`.
+  - Tests (using stubbed `see:result` events, node --test):
+    - Emitting 5 `see:result` events within 500 ms produces at most 1 frame
+      processed (rate limit enforced).
+    - When a matching label appears, the callback is called with the correct
+      side and the loop stops.
+    - When a non-matching label appears, the callback is not called.
+    - Timeout fires after SEARCH_TIMEOUT_MS with the timeout message, not
+      the found callback.
+    - `cancel()` before timeout resolves without calling found or timeout
+      callbacks.
+    - Side change after first find: callback called again after 2 s; a
+      second same-side result within 2 s does not fire the callback.
+  - → REQ-FV-20, REQ-FV-21, REQ-FV-22, REQ-FV-23, REQ-FV-24, AC-FV-19,
+    AC-FV-22, AC-FV-23, AC-FV-24, AC-FV-25
+
+- [ ] 6. **Create `main.js`: entry point, state machine, keyboard/voice cancel**
+  - Loading sequence: `kit/net install` → `detect()` → `kit/speak init()`
+    → `counter-panel.start()` → render initial UI; camera and mic opened
+    lazily on first Find activation.
+  - State machine per design §3.4 / §5: ready → listening → (confirming |
+    searching) → ready.
+  - On listening: speak "Say what you are looking for"; call
+    `kit/hear listenOnce()`; run `matchClass()`; dispatch state.
+  - On confirming: speak "Did you mean [name]?"; await voice (yes/no) or
+    key (Y/N); proceed or return to ready.
+  - On searching: call `search-loop.js search()`; handle found, timeout, and
+    cancel paths; speak and write direction messages.
+  - Keyboard: Escape cancels at any phase; Enter/Space fire Find when in
+    ready phase.
+  - Voice cancel: if `matchClass(transcript) === 'stop'/'cancel'/'quit'` during
+    search, cancel and return to ready. (These words are not COCO classes and
+    need explicit handling, not matcher scoring.)
+  - Spoken-names lookup: before building the direction message, look up the
+    raw label in `kit/see/spoken-names.js` (or equivalent kit export) to get
+    the spoken name; never build a message with the raw label directly.
+  - Error handler guarded by `if (state.lastError) return`.
+  - Tests:
+    - Pressing Enter while ready fires one listen cycle.
+    - Speak toggle off → `kit/speak speak()` not called but aria-live updated.
+    - Camera-denied → aria-live updated, `speak()` called once; second call
+      to same error handler → `speak()` still called only once.
+    - Microphone-denied → distinct error message from camera-denied.
+    - `matchClass` returning null → "I do not know that one." spoken and in
+      aria-live.
+    - After ambiguous match, yes → search loop starts; no → returns to ready.
+  - Property test: error handler called N times → exactly one `speak()` call
+    (matches P-HM-1/P-HM-2 pattern, applied to FV error states).
+  - → REQ-FV-4, REQ-FV-5, REQ-FV-13, REQ-FV-17, REQ-FV-24, REQ-FV-27,
+    REQ-FV-28, REQ-FV-30, REQ-FV-34, REQ-FV-35, REQ-FV-38, REQ-FV-41,
+    REQ-FV-42, REQ-FV-43, REQ-FV-44,
+    AC-FV-2, AC-FV-3, AC-FV-12, AC-FV-17, AC-FV-25, AC-FV-33, AC-FV-39,
+    AC-FV-40, AC-FV-41, AC-FV-42, AC-FV-43, AC-FV-44
+
+- [ ] 7. **Safety text, accessibility audit, and privacy integration test**
+  - Safety text invariant: test that walks every reachable app state (loading,
+    ready, listening, confirming, searching, error) and asserts the safety
+    text element is present and not hidden.
+  - Property test P-FV-5 analogue: apply arbitrary state sequences via
+    `applyUpdate`; safety text always in `document.body`.
+  - Run axe-core against the loaded page in each major state; assert zero
+    critical/serious violations.
+  - Tab-sequence test: Tab alone reaches Find button, Speak toggle, counter
+    panel; all have computed accessible names.
+  - Privacy: on a warm cache, `kit/net getTotals().requestCount` is 0 and
+    counter panel shows "Since load: 0 requests".
+  - Property test: N simulated fetches → panel count equals
+    `getTotals().requestCount`.
+  - → REQ-FV-6, REQ-FV-7, REQ-FV-11, REQ-FV-12, REQ-FV-32, REQ-FV-33,
+    REQ-FV-37, REQ-FV-38, REQ-FV-39,
+    AC-FV-6, AC-FV-7, AC-FV-30, AC-FV-31, AC-FV-32, AC-FV-36, AC-FV-37,
+    AC-FV-38
+
+- [ ] 8. **[optional, can be dropped without affecting any other task] Create `guidance.js`: guiding sound (Web Audio)**
+  - Implement the pure function `paramsFor(box, facingMode)` per design §7:
+    pan from box cx mirrored for front camera; beat interval as a clamped
+    monotone function of distanceFromCentre and box area; centred flag when
+    distanceFromCentre < 0.1 and area ≥ 0.25; returns null when box is null.
+  - Implement `GuidancePlayer`: `start(params)` → StereoPannerNode + ticking
+    oscillator at beatIntervalMs; `update(params)` → smooth pan and interval
+    changes; `stop()` → silence; final tone (880 Hz, 300 ms) on centred;
+    vibrate call guarded by feature detection; respects both Guiding sound
+    and Speak results toggles; no sound while object is not in view.
+  - No new dependency beyond Web Audio (already in the browser); no model
+    download; `guidance.js` exports only pure `paramsFor`; `GuidancePlayer`
+    is separate.
+  - Bind the Guiding sound toggle in `main.js` (toggle hidden in skeleton
+    HTML until this task; task reveals it).
+  - Tests (node --test, pure functions only; GuidancePlayer is integration):
+    - `paramsFor(box, false)` pan sign matches side per P-FV-7.
+    - `paramsFor(box, true)` pan mirrors (front camera) per P-FV-7.
+    - `paramsFor(null, false)` returns null per P-FV-9.
+    - Property test P-FV-8: beat interval decreases as box gets more central
+      and larger (monotonicity over sampled pairs).
+    - `paramsFor` with centred + large box → `centred === true`.
+  - → P-FV-7, P-FV-8, P-FV-9

@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| Kiro runs | 30 (12 on 29 Nov, 18 on 30 Nov) |
-| Credits | 46.45 of the 50 in the free plan |
+| Kiro runs | 31 (12 on 29 Nov, 18 on 30 Nov, 1 on 1 Dec) |
+| Credits | 49.57: 46.45 of the November free plan, 3.12 of the December free plan (reset 1 Dec 01:06) |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 4 written by Kiro: kit, Haunted Mirror, Grandma's Tapes (cancelled later), one bugfix spec; Find by Voice **[next run]** |
 | Kit tasks done | 8 of 12, each ticked only after the team ran the tests |
