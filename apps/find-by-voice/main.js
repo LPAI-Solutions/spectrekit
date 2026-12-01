@@ -1,0 +1,651 @@
+/**
+ * apps/find-by-voice/main.js — entry point and state machine (task 6).
+ *
+ * Loading sequence (design §9):
+ *   1. kit/net install()   ┐
+ *   2. detect()             ├ via kit/boot with needs: ['speak']
+ *   3. kit/speak init()     ┘
+ *   4. counter-panel.start()
+ *   5. render the initial UI (Find enabled and focused). Camera and
+ *      microphone are opened lazily on the first Find activation.
+ *
+ * State machine (design §3.4 / §5):
+ *   ready → listening → (confirming | searching) → ready
+ *
+ * - listening: speak "Say what you are looking for", wait until the voice
+ *   has finished, then kit/hear listenOnce(); matchClass() decides.
+ * - confirming: "Did you mean <name>?", answered by voice (yes/no) or key
+ *   (Y/N).
+ * - searching: search-loop.js. The first find is announced, side changes
+ *   follow (at most every 2 s) until the user cancels.
+ * - Escape cancels in every phase. The voice words "stop", "cancel" and
+ *   "quit" cancel too: they are plain words, not COCO classes, so they are
+ *   handled here and not by the matcher.
+ *
+ * Every spoken message is also written to the aria-live region; with the
+ * Speak results toggle off only the aria-live region is updated.
+ *
+ * Lessons from the Haunted Mirror browser check (F1, F3, F7, F8, F9):
+ *   - frames reach the detector as RawImage (camera.js, createTransformersLoader);
+ *   - failing frames (see:error) are announced once;
+ *   - the user is never without a message for more than 10 s: loading
+ *     messages during the first model download, "Still looking." during the
+ *     search; the search timeout starts only when the model is ready;
+ *   - after every cycle Find is enabled, not aria-busy and focused;
+ *   - when nothing is found, the app says so.
+ *
+ * Testability: createApp(deps) takes every collaborator as an injectable
+ * dependency; the bootstrap at the bottom runs createApp() in a browser.
+ *
+ * → REQ-FV-4, REQ-FV-5, REQ-FV-13, REQ-FV-17, REQ-FV-24, REQ-FV-27,
+ *   REQ-FV-28, REQ-FV-30, REQ-FV-34, REQ-FV-35, REQ-FV-38, REQ-FV-41 – 44
+ */
+
+import { boot } from '../../kit/boot.js';
+import * as net from '../../kit/net/index.js';
+import * as detectKit from '../../kit/detect/index.js';
+import * as speakKit from '../../kit/speak/index.js';
+import * as hearKit from '../../kit/hear/index.js';
+import { spokenName as kitSpokenName } from '../../kit/see/spoken-names.js';
+import { configureModelEnv } from '../../kit/net/model-env.js';
+
+import * as camera from './camera.js';
+import * as mic from './mic.js';
+import * as ui from './ui.js';
+import * as counterPanel from './counter-panel.js';
+import { matchClass as defaultMatchClass } from './matcher.js';
+import { buildDirectionMessage as defaultBuildDirection } from './direction.js';
+import { search as defaultSearch } from './search-loop.js';
+
+// ─── Self-hosted transformers.js (browser only) ─────────────────────────────
+// Both paths are made by npm run vendor (scripts/vendor.mjs).
+
+const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
+
+/** Spec: never silent for more than 10 seconds. */
+const STATUS_INTERVAL_MS = 10000;
+const LISTEN_MAX_MS = 5000;
+const CONFIRM_LISTEN_MS = 3000;
+const CANCEL_LISTEN_MS = 2500;
+const CANCEL_LISTEN_PAUSE_MS = 250;
+const SILENCE_POLL_MS = 100;
+const SILENCE_MAX_MS = 4000;
+
+// ─── Messages ───────────────────────────────────────────────────────────────
+
+export const MESSAGES = Object.freeze({
+  prompt: 'Say what you are looking for',
+  unknown: 'I do not know that one.',
+  tooLong: 'Please say only the name of the object, for example: cup.',
+  declined: 'Okay. Press Find to try again.',
+  stopped: 'Stopped.',
+  modelLoading:
+    'Loading the vision model. The first time takes up to a minute.',
+  speechLoading:
+    'Loading the speech model. The first time takes up to a minute.',
+  stillLoading: 'Still loading.',
+  stillLooking: 'Still looking.',
+  framesFailing:
+    'The camera picture could not be read. Please press Find to try again.',
+  listenFailed: 'Listening failed. Please press Find to try again.',
+});
+
+/** Error key → message shown and spoken (design §8; mic and camera differ). */
+export const ERROR_MESSAGES = Object.freeze({
+  'camera-denied':
+    'Camera access was denied. Please allow camera access and reload the page.',
+  'mic-denied':
+    'Microphone access was denied. Please allow microphone access and reload the page.',
+  'no-camera': 'No camera was found on this device.',
+  'no-mic': 'No microphone was found on this device.',
+  'model-failed': 'The vision model failed to load. Please reload the page.',
+  'frames-failing': MESSAGES.framesFailing,
+  'listen-failed': MESSAGES.listenFailed,
+});
+
+// ─── Voice words (pure) ─────────────────────────────────────────────────────
+
+const CANCEL_WORDS = new Set(['stop', 'cancel', 'quit']);
+const YES_WORDS = new Set(['yes', 'yeah', 'yep', 'yup', 'sure', 'correct', 'ok', 'okay']);
+const NO_WORDS = new Set(['no', 'nope', 'nah']);
+
+function words(text) {
+  if (typeof text !== 'string') return [];
+  return text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+}
+
+/**
+ * True for an utterance that is only a cancel word ("stop", "Cancel.",
+ * "quit please"). "stop sign" is a class name and is not a cancel.
+ * @param {string} text
+ */
+export function isCancelWord(text) {
+  const w = words(text).filter((t) => t !== 'please');
+  return w.length === 1 && CANCEL_WORDS.has(w[0]);
+}
+
+/**
+ * Parse a spoken answer. The first yes/no word wins; anything else is
+ * treated as 'no' by the caller.
+ * @param {string} text
+ * @returns {'yes'|'no'|null}
+ */
+export function parseYesNo(text) {
+  for (const w of words(text)) {
+    if (YES_WORDS.has(w)) return 'yes';
+    if (NO_WORDS.has(w)) return 'no';
+  }
+  return null;
+}
+
+// ─── Browser-only helpers ───────────────────────────────────────────────────
+
+let _transformers; // undefined = not tried yet; null = not available
+
+async function loadTransformers() {
+  if (_transformers !== undefined) return _transformers;
+  try {
+    const mod = await import(TRANSFORMERS_SRC);
+    if (mod?.env) {
+      configureModelEnv(mod.env, { offline: !globalThis.navigator?.onLine });
+      const wasm = mod.env.backends?.onnx?.wasm;
+      if (wasm) wasm.wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
+    }
+    _transformers = mod;
+  } catch (err) {
+    console.error('main.js: self-hosted transformers.js not available —', err);
+    _transformers = null;
+  }
+  return _transformers;
+}
+
+async function browserCameraConfig(eventTarget) {
+  const t = await loadTransformers();
+  return {
+    eventTarget,
+    wasmPaths: new URL('../../onnx-wasm/', import.meta.url).href,
+    pipeline: t?.pipeline ?? null,
+    RawImage: t?.RawImage ?? null,
+  };
+}
+
+async function browserMicConfig(eventTarget) {
+  const t = await loadTransformers();
+  return { eventTarget, pipeline: t?.pipeline ?? null };
+}
+
+function defaultBoot(cfg) {
+  return boot({ ...cfg, blocks: { net, detect: detectKit, speak: speakKit } });
+}
+
+// ─── createApp ──────────────────────────────────────────────────────────────
+
+/**
+ * Wire the app. Every dependency is injectable for the Node tests.
+ *
+ * @param {object} [deps]
+ *   boot, camera, mic, hear, speak, counterPanel, ui, matchClass, search,
+ *   buildDirectionMessage, spokenName, document, eventTarget, cameraConfig,
+ *   micConfig, speakConfig, setTimeout, clearTimeout
+ * @returns {Promise<object>}
+ */
+export async function createApp(deps = {}) {
+  const uiMod = deps.ui ?? ui;
+  const cameraMod = deps.camera ?? camera;
+  const micMod = deps.mic ?? mic;
+  const hearMod = deps.hear ?? hearKit;
+  const speakMod = deps.speak ?? speakKit;
+  const counterMod = deps.counterPanel ?? counterPanel;
+  const match = deps.matchClass ?? defaultMatchClass;
+  const searchFn = deps.search ?? defaultSearch;
+  const buildDirection = deps.buildDirectionMessage ?? defaultBuildDirection;
+  const toSpoken = deps.spokenName ?? kitSpokenName;
+  const docRef = deps.document ?? (typeof document !== 'undefined' ? document : null);
+  const setTimer = deps.setTimeout ?? globalThis.setTimeout.bind(globalThis);
+  const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout.bind(globalThis);
+
+  const eventTarget =
+    deps.cameraConfig?.eventTarget
+    ?? deps.eventTarget
+    ?? (typeof globalThis.addEventListener === 'function' ? globalThis : new EventTarget());
+
+  const state = {
+    phase: 'loading',
+    speakEnabled: true,
+    targetClass: null,
+    targetSpokenName: null,
+    lastError: null,
+    lastReportedSide: null,
+    lastReportedAt: null,
+    cameraReady: false,
+    micReady: false,
+    cycles: 0,
+    capabilities: { gpuReady: false, localVoicesAvailable: false, facingMode: null },
+  };
+
+  let cycle = 0; // incremented by every start and every cancel
+  let searchHandle = null;
+  let confirmResolve = null;
+  const tickers = new Set();
+  let cameraInit = null;
+  let micInit = null;
+
+  // ── Boot (steps 1–5) ───────────────────────────────────────────────────────
+  uiMod.applyUpdate({ phase: 'loading', mode: 'basic' });
+
+  const bootResult = await (deps.boot ?? defaultBoot)({
+    needs: ['speak'],
+    eventTarget,
+    speakConfig: deps.speakConfig,
+  });
+  if (bootResult?.capabilities) state.capabilities = bootResult.capabilities;
+
+  counterMod.start?.();
+
+  state.speakEnabled = uiMod.readSpeakToggleState();
+  uiMod.setSpeakToggleChecked?.(state.speakEnabled);
+  speakMod.setEnabled?.(state.speakEnabled);
+
+  state.phase = 'ready';
+  uiMod.applyUpdate({ phase: 'ready', mode: 'basic' });
+  focusFind();
+
+  uiMod.bindFindButton(onFind);
+  uiMod.bindSpeakToggle(onSpeakToggle);
+  docRef?.addEventListener?.('keydown', onKeyDown);
+
+  // ── Output ─────────────────────────────────────────────────────────────────
+
+  /** Write to the aria-live region and speak (when Speak results is on). */
+  function say(text, extra = {}) {
+    uiMod.applyUpdate({ result: text, ...extra });
+    if (state.speakEnabled) speakMod.speak(text);
+  }
+
+  function focusFind() {
+    docRef?.getElementById?.('find-btn')?.focus?.();
+  }
+
+  function unref(t) {
+    t?.unref?.();
+    return t;
+  }
+
+  /** Repeat `text` every STATUS_INTERVAL_MS until stop() (10 s rule). */
+  function startTicker(text) {
+    let timer = null;
+    let stopped = false;
+    const schedule = () => {
+      timer = unref(setTimer(() => {
+        if (stopped) return;
+        say(text);
+        schedule();
+      }, STATUS_INTERVAL_MS));
+    };
+    schedule();
+    const handle = {
+      stop() {
+        stopped = true;
+        if (timer !== null) clearTimer(timer);
+        timer = null;
+        tickers.delete(handle);
+      },
+    };
+    tickers.add(handle);
+    return handle;
+  }
+
+  /**
+   * While camera or speech model download (init pending): say that it is
+   * loading, then "Still loading." every 10 s. The search timeout does not
+   * run yet; it starts in search().
+   */
+  function watchModelLoading() {
+    let ticker = null;
+    let stopped = false;
+    const onEvent = (text) => () => {
+      if (stopped) return;
+      say(text);
+      ticker?.stop();
+      ticker = startTicker(MESSAGES.stillLoading);
+    };
+    const onSee = onEvent(MESSAGES.modelLoading);
+    const onHear = onEvent(MESSAGES.speechLoading);
+    eventTarget.addEventListener('see:model-loading', onSee);
+    eventTarget.addEventListener('hear:model-loading', onHear);
+    return () => {
+      stopped = true;
+      eventTarget.removeEventListener('see:model-loading', onSee);
+      eventTarget.removeEventListener('hear:model-loading', onHear);
+      ticker?.stop();
+    };
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => unref(setTimer(resolve, ms)));
+  }
+
+  /** Wait until kit/speak has finished, so the microphone does not record it. */
+  function waitForSilence() {
+    if (typeof speakMod.isSpeaking !== 'function') return Promise.resolve();
+    return new Promise((resolve) => {
+      let waited = 0;
+      const tick = () => {
+        if (!speakMod.isSpeaking() || waited >= SILENCE_MAX_MS) {
+          resolve();
+          return;
+        }
+        waited += SILENCE_POLL_MS;
+        unref(setTimer(tick, SILENCE_POLL_MS));
+      };
+      tick();
+    });
+  }
+
+  // ── Lazy device init ───────────────────────────────────────────────────────
+
+  function ensureCamera() {
+    if (state.cameraReady) return Promise.resolve();
+    if (!cameraInit) {
+      cameraInit = (async () => {
+        const cfg = deps.cameraConfig ?? (await browserCameraConfig(eventTarget));
+        await cameraMod.init(state.capabilities, {
+          ...cfg,
+          eventTarget: cfg.eventTarget ?? eventTarget,
+        });
+        state.cameraReady = true;
+      })().finally(() => { cameraInit = null; });
+    }
+    return cameraInit;
+  }
+
+  function ensureMic() {
+    if (state.micReady) return Promise.resolve();
+    if (!micInit) {
+      micInit = (async () => {
+        const cfg = deps.micConfig ?? (await browserMicConfig(eventTarget));
+        await micMod.init({ ...cfg, eventTarget: cfg.eventTarget ?? eventTarget });
+        state.micReady = true;
+      })().finally(() => { micInit = null; });
+    }
+    return micInit;
+  }
+
+  /** Release the camera between searches (kit/see stop() closes the stream). */
+  function releaseCamera() {
+    try { cameraMod.stop?.(); } catch (err) { console.error('main.js: camera stop —', err); }
+    state.cameraReady = false;
+  }
+
+  function stopMic() {
+    try {
+      const p = micMod.stop?.();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (err) {
+      console.error('main.js: mic stop —', err);
+    }
+  }
+
+  /** Stop everything a cycle started. */
+  function teardown() {
+    searchHandle?.cancel?.();
+    searchHandle = null;
+    for (const t of [...tickers]) t.stop();
+    stopMic();
+    releaseCamera();
+  }
+
+  // ── Cycle ends ─────────────────────────────────────────────────────────────
+
+  /**
+   * End a cycle with a message. Find is enabled again, not aria-busy, and
+   * focused (F9). "Nothing found" and every other outcome go through here.
+   */
+  function endCycle(message) {
+    teardown();
+    state.phase = 'ready';
+    state.targetClass = null;
+    state.targetSpokenName = null;
+    say(message, { phase: 'ready' });
+    focusFind();
+  }
+
+  /**
+   * Announce a failed cycle once. Guarded by state.lastError; the next Find
+   * press clears it, so an explicit retry may announce again.
+   * Find stays usable (F3): the message says what to do.
+   */
+  function failCycle(code, message) {
+    if (state.lastError) return;
+    state.lastError = code;
+    cycle += 1;
+    teardown();
+    state.phase = 'ready';
+    state.targetClass = null;
+    state.targetSpokenName = null;
+    uiMod.applyUpdate({ error: message, phase: 'error' });
+    if (state.speakEnabled) speakMod.speak(message);
+    focusFind();
+  }
+
+  /**
+   * Map a rejection from camera.js, mic.js or kit/hear to a message.
+   * camera.js and mic.js both use code 'model-failed' and carry their own
+   * message, which names the right model.
+   */
+  function handleError(err) {
+    const code = ERROR_MESSAGES[err?.code] ? err.code : 'listen-failed';
+    const message = code === 'model-failed' && typeof err?.message === 'string'
+      ? err.message
+      : ERROR_MESSAGES[code];
+    failCycle(code, message);
+  }
+
+  /** Cancel at any phase: no error, back to ready. */
+  function cancelCycle() {
+    if (state.phase === 'ready' || state.phase === 'loading') return false;
+    cycle += 1;
+    confirmResolve?.('cancel');
+    teardown();
+    speakMod.cancel?.();
+    state.phase = 'ready';
+    state.targetClass = null;
+    state.targetSpokenName = null;
+    say(MESSAGES.stopped, { phase: 'ready' });
+    focusFind();
+    return true;
+  }
+
+  // ── Keyboard ───────────────────────────────────────────────────────────────
+
+  function onKeyDown(ev) {
+    const key = typeof ev?.key === 'string' ? ev.key.toLowerCase() : '';
+    if (key === 'escape') {
+      cancelCycle();
+      return;
+    }
+    if (confirmResolve && (key === 'y' || key === 'n')) {
+      confirmResolve(key === 'y' ? 'yes' : 'no');
+    }
+  }
+
+  function onSpeakToggle(enabled) {
+    state.speakEnabled = Boolean(enabled);
+    speakMod.setEnabled?.(state.speakEnabled);
+  }
+
+  // ── Find cycle ─────────────────────────────────────────────────────────────
+
+  async function onFind() {
+    if (state.phase !== 'ready') return;
+
+    const token = (cycle += 1);
+    const stale = () => token !== cycle;
+    state.phase = 'listening';
+    state.cycles += 1;
+    state.lastError = null;
+    uiMod.applyUpdate({ phase: 'listening' });
+
+    // A cancelled cycle may leave the camera open when a pending init
+    // finished late; release it unless a newer cycle is running.
+    const afterStale = () => { if (state.phase === 'ready') releaseCamera(); };
+
+    try {
+      const stopWatching = watchModelLoading();
+      try {
+        await ensureCamera();
+        if (stale()) return afterStale();
+        await ensureMic();
+      } finally {
+        stopWatching();
+      }
+      if (stale()) return afterStale();
+
+      say(MESSAGES.prompt);
+      await waitForSilence();
+      if (stale()) return afterStale();
+
+      const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
+      if (stale()) return afterStale();
+
+      const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+      if (isCancelWord(text)) {
+        cancelCycle();
+        return;
+      }
+
+      const result = match(text);
+      if (!result) {
+        endCycle(MESSAGES.unknown);
+        return;
+      }
+      if (result.tooLong) {
+        endCycle(MESSAGES.tooLong);
+        return;
+      }
+
+      if (result.ambiguous) {
+        state.phase = 'confirming';
+        uiMod.applyUpdate({ phase: 'confirming' });
+        const answer = await confirm(token, toSpoken(result.cls));
+        if (stale()) return afterStale();
+        if (answer !== 'yes') {
+          endCycle(MESSAGES.declined);
+          return;
+        }
+      }
+
+      startSearch(token, result.cls);
+    } catch (err) {
+      if (stale()) return afterStale();
+      handleError(err);
+    }
+  }
+
+  /** Ask once; answer by voice (yes/no) or key (Y/N). Unclear counts as no. */
+  function confirm(token, name) {
+    say(`Did you mean ${name}?`);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (answer) => {
+        if (done) return;
+        done = true;
+        confirmResolve = null;
+        stopMic(); // ends a pending listenOnce; its result is ignored
+        resolve(answer);
+      };
+      confirmResolve = finish;
+      (async () => {
+        await waitForSilence();
+        if (done || token !== cycle) return;
+        const heard = await hearMod.listenOnce({ maxDurationMs: CONFIRM_LISTEN_MS });
+        if (done || token !== cycle) return;
+        finish(parseYesNo(heard?.text) ?? 'no');
+      })().catch((err) => {
+        console.error('main.js: confirm listen failed —', err);
+        finish('no');
+      });
+    });
+  }
+
+  function startSearch(token, targetClass) {
+    state.phase = 'searching';
+    state.targetClass = targetClass;
+    state.targetSpokenName = toSpoken(targetClass);
+    state.lastReportedSide = null;
+    state.lastReportedAt = null;
+    uiMod.applyUpdate({ phase: 'searching' });
+    say(`Looking for ${state.targetSpokenName}.`);
+
+    let ticker = startTicker(MESSAGES.stillLooking);
+
+    // The search timeout starts here, after camera and model are ready.
+    searchHandle = searchFn({
+      targetClass,
+      eventTarget: deps.searchEventTarget ?? eventTarget,
+      onFound({ side, box }) {
+        if (token !== cycle) return;
+        ticker?.stop();
+        ticker = null;
+        const msg = buildDirection(state.targetSpokenName, side, box);
+        state.lastReportedSide = side;
+        state.lastReportedAt = Date.now();
+        // The size note is shown, not spoken.
+        uiMod.applyUpdate({ result: msg.note ? `${msg.text} ${msg.note}` : msg.text });
+        if (state.speakEnabled) speakMod.speak(msg.text);
+      },
+      onTimeout(message) {
+        if (token !== cycle) return;
+        endCycle(message);
+      },
+      onError() {
+        // see:error: frames keep failing. Announce once, back to ready.
+        if (token !== cycle) return;
+        failCycle('frames-failing', MESSAGES.framesFailing);
+      },
+    });
+
+    cameraMod.start?.();
+    void watchVoiceCancel(token);
+  }
+
+  /** Voice cancel while searching: "stop", "cancel", "quit". */
+  async function watchVoiceCancel(token) {
+    while (token === cycle && state.phase === 'searching') {
+      await sleep(CANCEL_LISTEN_PAUSE_MS);
+      if (token !== cycle) return;
+      await waitForSilence();
+      if (token !== cycle) return;
+      let heard;
+      try {
+        heard = await hearMod.listenOnce({ maxDurationMs: CANCEL_LISTEN_MS });
+      } catch (err) {
+        console.error('main.js: voice cancel listen failed —', err);
+        return;
+      }
+      if (token !== cycle) return;
+      if (isCancelWord(heard?.text)) {
+        cancelCycle();
+        return;
+      }
+    }
+  }
+
+  return {
+    state,
+    onFind,
+    onSpeakToggle,
+    handleError,
+    cancelCycle,
+    cycles: () => state.cycles,
+  };
+}
+
+// ─── Browser bootstrap ─────────────────────────────────────────────────────
+// Node (tests) has no window, so importing this module never boots.
+
+if (typeof window !== 'undefined') {
+  createApp().catch((err) => {
+    console.error('find-by-voice: boot failed —', err);
+  });
+}

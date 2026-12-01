@@ -123,7 +123,14 @@ tasks 1–3.
   - → REQ-FV-20, REQ-FV-21, REQ-FV-22, REQ-FV-23, REQ-FV-24, AC-FV-19,
     AC-FV-22, AC-FV-23, AC-FV-24, AC-FV-25
 
-- [ ] 6. **Create `main.js`: entry point, state machine, keyboard/voice cancel**
+- [x] 6. **Create `main.js`: entry point, state machine, keyboard/voice cancel**
+  - Node part (done): `tests/find-by-voice-main.test.js` with hand-written
+    fakes. Browser part (team step in the browser check, not a Kiro test):
+    real camera, microphone and voice ("stop" while the speech model and the
+    detector run together), the first-visit model download messages, focus
+    after each cycle, NVDA/VoiceOver. Permission and model errors re-enable
+    Find (F3) instead of keeping it disabled; the message tells the user to
+    reload.
   - Loading sequence: `kit/net install` → `detect()` → `kit/speak init()`
     → `counter-panel.start()` → render initial UI; camera and mic opened
     lazily on first Find activation.
