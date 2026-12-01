@@ -128,3 +128,17 @@ Team work, no Kiro run, no code changed. Commit `880f444`, served from a copy of
 ## Note on test pictures (team decision, 1 Dec 21:28)
 
 The street video used in the checks above was only a test input. The apps are not meant for streets ("Do not use it to cross streets"), so no street scene is used in the video, in screenshots for the submission or in the README. From now on the fake camera shows an indoor picture (two cats on a couch with two remote controls).
+
+## Re-check after Kiro run 69 (F11), 21:33–21:42
+
+Team work, no Kiro run, no code changed. Commit `02904d4`, sound off as before, **indoor picture** as fake camera (two cats on a couch, two remote controls), fresh profile each run. Three runs of the same script.
+
+| Check | Result |
+|---|---|
+| Offline reload, then Describe (runs a and c) | page loads, **"Since load: 0 requests" after the offline Describe (F11 fixed)**; worker `sw.js?v=2`, cache `spectrekit-shell-v2`; 0 requests to other hosts |
+| Sentence (run c, online and offline) | "A sofa in front of you and a cat to your left." |
+| axe-core 4 | 0 violations after load and after a cycle |
+| Run b | the test driver stopped after the first state (same as once before); no result, not counted |
+
+- **F12** (`apps/haunted-mirror/main.js`, first Describe on a first visit), **seen in run a, not in run c**: "Loading the vision model…" for about 13 s, then at about 20 s "Nothing came back from the camera. Please press Describe to try again." The second press gave the right sentence. Likely cause (not proven): on a first visit the model load and the worker's download of the offline files (42 MB) run at the same time, and the first frame takes longer than the 10 s limit after the model is ready. A jury's first visit is exactly this case.
+- Run a also had one offline Describe press with no reaction at all (no message, button enabled); run c reacted normally. Cause unknown; possibly the key press reached the page before it was ready after the reload. Not reproduced.
