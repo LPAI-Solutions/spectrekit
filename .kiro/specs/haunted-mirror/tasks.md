@@ -44,7 +44,7 @@ included in the same run as the code. Kit modules are imported from
     rejects with `code:'no-camera'`.
   - → REQ-HM-6, REQ-HM-7, REQ-HM-8, AC-HM-6, AC-HM-7, AC-HM-8
 
-- [ ] 4. **Create `counter-panel.js`: network counter display**
+- [x] 4. **Create `counter-panel.js`: network counter display**
   - Poll `kit/net getTotals()` every 1 s via `setInterval`.
   - Render: when `requestCount === 0`, show "Since load: 0 requests"; when
     `requestCount > 0`, show count, total bytes, and per-origin breakdown.
