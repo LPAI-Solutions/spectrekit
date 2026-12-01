@@ -93,7 +93,7 @@ Team work, no Kiro run, no code changed. **Sound off:** Chrome started with `--m
 - Chrome still warns about `willReadFrequently` on the frame canvas (speed only).
 - Not checked: the voice itself (muted on purpose), a real camera, screen readers, Safari.
 
-## Re-check after Kiro runs 67–68 (F10, offline use) and first check of Find by Voice, 21:25–21:40
+## Re-check after Kiro runs 67–68 (F10, offline use) and first check of Find by Voice, 21:19–21:25
 
 Team work, no Kiro run, no code changed. Commit `880f444`, served from a copy of `apps/`, `kit/` and the output of `npm run vendor`. **Sound off** as before (`--mute-audio`, `speechSynthesis` replaced before load, spoken text only logged). Fresh profile, street video as fake camera, Chrome's fake microphone (a test tone, no speech).
 
