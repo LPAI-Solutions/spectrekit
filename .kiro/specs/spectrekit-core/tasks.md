@@ -68,7 +68,7 @@ requirements.md. Tests are included in the same run as the code.
   - Test that `enabled=false` silences output (`AC-29`).
   - → REQ-20, REQ-21, REQ-22, REQ-23, REQ-24
 
-- [ ] 11. **Create service worker and CacheStorage layer**
+- [x] 11. **Create service worker and CacheStorage layer**
   - Precache app shell; versioned cache names for model files; `wasmPaths` self-hosted.
   - Test that a reload with the network disabled serves from cache (`AC-36`, `AC-37`, `AC-38`).
   - Test that the net counter shows 0 after warm cache (`AC-35`).
