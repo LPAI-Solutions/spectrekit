@@ -54,7 +54,7 @@ import * as camera from './camera.js';
 import * as mic from './mic.js';
 import * as ui from './ui.js';
 import * as counterPanel from './counter-panel.js';
-import { matchClass as defaultMatchClass } from './matcher.js';
+import { matchClass as defaultMatchClass, COCO_CLASSES } from './matcher.js';
 import { buildDirectionMessage as defaultBuildDirection } from './direction.js';
 import { search as defaultSearch } from './search-loop.js';
 import { paramsFor as defaultParamsFor } from './guidance.js';
@@ -73,15 +73,19 @@ const CANCEL_LISTEN_MS = 2500;
 const CANCEL_LISTEN_PAUSE_MS = 250;
 const SILENCE_POLL_MS = 100;
 const SILENCE_MAX_MS = 4000;
+/** Listens per Find cycle: the prompt and one automatic retry (REQ-FV-52). */
+const MAX_LISTENS = 2;
+const CLASS_SET = new Set(COCO_CLASSES);
 /** The guiding sound stays on this long after the last frame with the object. */
 const GUIDANCE_GRACE_MS = 1000;
 
 // ─── Messages ───────────────────────────────────────────────────────────────
 
 export const MESSAGES = Object.freeze({
-  prompt: 'Say what you are looking for',
+  prompt: 'Say what you are looking for, in a short sentence, for example: find my cup.',
+  retry: 'I did not catch that. Say it in a short sentence, for example: find my cup.',
   unknown: 'I do not know that one.',
-  tooLong: 'Please say only the name of the object, for example: cup.',
+  tooLong: 'Please say it in a short sentence, for example: find my cup.',
   declined: 'Okay. Press Find to try again.',
   stopped: 'Stopped.',
   modelLoading:
@@ -144,6 +148,22 @@ export function parseYesNo(text) {
   return null;
 }
 
+// ─── Object list (pure) ─────────────────────────────────────────────────────
+
+/**
+ * The 80 entries of the object list: raw label and spoken name, sorted
+ * alphabetically by spoken name. The spoken names come from
+ * kit/see/spoken-names.js (the app has no table of its own).
+ *
+ * @param {(label: string) => string} [spokenName]
+ * @returns {{cls: string, name: string}[]}
+ */
+export function buildObjectChoices(spokenName = kitSpokenName) {
+  return COCO_CLASSES
+    .map((cls) => ({ cls, name: spokenName(cls) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
 // ─── Browser-only helpers ───────────────────────────────────────────────────
 
 let _transformers; // undefined = not tried yet; null = not available
@@ -175,7 +195,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '3';
+export const OFFLINE_VERSION = '4';
 
 /** The app's own worker, relative to the page. */
 export const OFFLINE_SW_URL = './sw.js';
@@ -312,6 +332,8 @@ export async function createApp(deps = {}) {
   focusFind();
 
   uiMod.bindFindButton(onFind);
+  uiMod.populateObjectList?.(buildObjectChoices(toSpoken));
+  uiMod.bindObjectList?.(onChoose);
   uiMod.bindSpeakToggle(onSpeakToggle);
   uiMod.bindGuidanceToggle?.(onGuidanceToggle);
   docRef?.addEventListener?.('keydown', onKeyDown);
@@ -612,16 +634,50 @@ export async function createApp(deps = {}) {
 
   // ── Find cycle ─────────────────────────────────────────────────────────────
 
+  /** Common start of a cycle (Find or a list choice). Returns its token. */
+  function beginCycle(phase) {
+    const token = (cycle += 1);
+    state.phase = phase;
+    state.cycles += 1;
+    state.lastError = null;
+    uiMod.applyUpdate({ phase });
+    offline?.hold?.(); // F12: no worker download in the middle of a cycle
+    return token;
+  }
+
+  /**
+   * An entry of the object list was chosen (REQ-FV-53): the same search as
+   * a spoken match, without the microphone. Only the camera is opened.
+   * Ignored unless the app is ready, so a second activation does nothing.
+   */
+  async function onChoose(cls) {
+    if (state.phase !== 'ready' || !CLASS_SET.has(cls)) return;
+
+    // 'searching' from the start: Escape cancels while the camera loads.
+    const token = beginCycle('searching');
+    const stale = () => token !== cycle;
+    const afterStale = () => { if (state.phase === 'ready') releaseCamera(); };
+
+    try {
+      const stopWatching = watchModelLoading();
+      try {
+        await ensureCamera();
+      } finally {
+        stopWatching();
+      }
+      if (stale()) return afterStale();
+      startSearch(token, cls);
+    } catch (err) {
+      if (stale()) return afterStale();
+      handleError(err);
+    }
+  }
+
   async function onFind() {
     if (state.phase !== 'ready') return;
 
-    const token = (cycle += 1);
+    const token = beginCycle('listening');
     const stale = () => token !== cycle;
-    state.phase = 'listening';
-    state.cycles += 1;
-    state.lastError = null;
-    uiMod.applyUpdate({ phase: 'listening' });
-    offline?.hold?.(); // F12: no worker download in the middle of a cycle
 
     // A cancelled cycle may leave the camera open when a pending init
     // finished late; release it unless a newer cycle is running.
@@ -638,26 +694,33 @@ export async function createApp(deps = {}) {
       }
       if (stale()) return afterStale();
 
-      say(MESSAGES.prompt);
-      await waitForSilence();
-      if (stale()) return afterStale();
+      // At most MAX_LISTENS listens per cycle: the prompt, then one automatic
+      // retry when nothing was heard or nothing matched. Both listens wait
+      // until the app's own voice has finished and both accept cancel words.
+      let result = null;
+      for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
+        say(attempt === 0 ? MESSAGES.prompt : MESSAGES.retry);
+        await waitForSilence();
+        if (stale()) return afterStale();
 
-      const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
-      if (stale()) return afterStale();
+        const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
+        if (stale()) return afterStale();
 
-      const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
-      if (isCancelWord(text)) {
-        cancelCycle();
-        return;
+        const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+        if (isCancelWord(text)) {
+          cancelCycle();
+          return;
+        }
+
+        const found = text ? match(text) : null;
+        if (found?.tooLong) {
+          endCycle(MESSAGES.tooLong);
+          return;
+        }
+        result = found ?? null;
       }
-
-      const result = match(text);
       if (!result) {
         endCycle(MESSAGES.unknown);
-        return;
-      }
-      if (result.tooLong) {
-        endCycle(MESSAGES.tooLong);
         return;
       }
 
@@ -747,7 +810,10 @@ export async function createApp(deps = {}) {
 
     cameraMod.start?.();
     startGuidance(token, targetClass);
-    void watchVoiceCancel(token);
+    // Voice cancel needs the microphone. A list choice does not open it, so
+    // it is only watched when an earlier Find already did; otherwise
+    // Escape cancels.
+    if (state.micReady) void watchVoiceCancel(token);
   }
 
   /** Voice cancel while searching: "stop", "cancel", "quit". */
@@ -775,6 +841,7 @@ export async function createApp(deps = {}) {
   return {
     state,
     onFind,
+    onChoose,
     onSpeakToggle,
     handleError,
     cancelCycle,

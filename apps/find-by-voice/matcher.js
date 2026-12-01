@@ -87,6 +87,24 @@ export const ALIASES = Object.freeze({
 });
 
 /**
+ * Words that moonshine-tiny produced for part of an object name, measured by
+ * the team on 1 Dec 2026 (20 short sentences, one speaker, one Mac):
+ *   "where is the couch"      -> "Where's the coach?"
+ *   "where is my cell phone"  -> "Where is my cell for?" ("phone" became the
+ *                                filler word "for" and is dropped)
+ * Keys are lower case and singular. Values must be members of COCO_CLASSES.
+ *
+ * Unlike ALIASES these match EXACTLY only: they are not compared by sound.
+ * A short key such as "cell" has the sound code "sl", and a sound match
+ * would send "sail", "seal", "slow" and "silly" to cell phone.
+ * Keys must not be class names, aliases, filler words or COMMON_WORDS.
+ */
+export const HEARD_AS = Object.freeze({
+  coach: 'sofa',
+  cell: 'cell phone',
+});
+
+/**
  * Common English words that are not objects. A word in this list (or its
  * plural, "thinks") is never matched fuzzily; it can only match a class
  * name or alias exactly. Without it, "about" reached "boat" and "think"
@@ -117,6 +135,9 @@ export const COMMON_WORDS = Object.freeze([
   'left', 'beautiful', 'wonderful', 'yellow', 'sunshine', 'water', 'hand',
   'music', 'light', 'people', 'thing', 'things', 'time', 'day', 'night',
   'morning', 'evening', 'home', 'house', 'work',
+  // "plan" sounds like "plane": "bordered plan" (potted plant) reached
+  // aeroplane at 0.85 (team, 1 Dec 2026)
+  'plan',
   // days and times
   'today', 'tomorrow', 'yesterday', 'weekend', 'holiday', 'week', 'year',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
@@ -214,6 +235,9 @@ const ENTRIES = [
   ...Object.entries(ALIASES).map(([text, cls]) => ({
     text, cls, isAlias: true,
   })),
+  ...Object.entries(HEARD_AS).map(([text, cls]) => ({
+    text, cls, isAlias: true, exactOnly: true,
+  })),
 ].map((e) => {
   const compact = e.text.replace(/ /g, '');
   return { ...e, compact, code: phoneticCode(compact) };
@@ -243,7 +267,7 @@ function maxEdits(maxLen) {
  */
 function similarity(compact, entry, exactOnly) {
   if (compact === entry.compact) return 1;
-  if (exactOnly || compact.length < 3) return 0;
+  if (exactOnly || entry.exactOnly || compact.length < 3) return 0;
   const code = phoneticCode(compact);
   const sounds = code.length >= 2 && code === entry.code;
   let score = 0;

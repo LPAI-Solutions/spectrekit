@@ -31,3 +31,32 @@ body {
   border: 1px solid #888;
   padding: 0.5rem;
 }
+
+#object-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #888;
+}
+
+#object-list[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+#object-list:focus {
+  outline: 3px solid #005fcc;
+  outline-offset: 2px;
+}
+
+#object-list [role="option"] {
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+#object-list [aria-selected="true"] {
+  background: #005fcc;
+  color: #fff;
+  font-weight: bold;
+}

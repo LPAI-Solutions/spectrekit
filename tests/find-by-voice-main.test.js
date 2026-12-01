@@ -13,10 +13,13 @@ import {
   createApp,
   isCancelWord,
   parseYesNo,
+  buildObjectChoices,
   MESSAGES,
   ERROR_MESSAGES,
 } from '../apps/find-by-voice/main.js';
 import * as ui from '../apps/find-by-voice/ui.js';
+import { COCO_CLASSES } from '../apps/find-by-voice/matcher.js';
+import { spokenName } from '../kit/see/spoken-names.js';
 import { search as realSearch } from '../apps/find-by-voice/search-loop.js';
 import { createDeferredRegistration } from '../kit/offline/register.js';
 
@@ -26,6 +29,7 @@ class FakeEvent {
   constructor(type, init = {}) {
     this.type = type;
     this.key = init.key ?? '';
+    this.target = init.target ?? null;
     this.defaultPrevented = false;
   }
   preventDefault() { this.defaultPrevented = true; }
@@ -37,6 +41,7 @@ class FakeElement {
     this.textContent = '';
     this.checked = false;
     this.focused = false;
+    this.children = [];
     this._attrs = new Map();
     this._listeners = new Map();
   }
@@ -44,6 +49,13 @@ class FakeElement {
   getAttribute(n) { return this._attrs.has(n) ? this._attrs.get(n) : null; }
   removeAttribute(n) { this._attrs.delete(n); }
   hasAttribute(n) { return this._attrs.has(n); }
+  appendChild(c) { this.children.push(c); return c; }
+  removeChild(c) {
+    const i = this.children.indexOf(c);
+    if (i >= 0) this.children.splice(i, 1);
+    return c;
+  }
+  get firstChild() { return this.children[0] ?? null; }
   addEventListener(t, cb) {
     if (!this._listeners.has(t)) this._listeners.set(t, []);
     this._listeners.get(t).push(cb);
@@ -52,20 +64,21 @@ class FakeElement {
   focus() { this.focused = true; }
   blur() { this.focused = false; }
   keyDown(key) { this.dispatch(new FakeEvent('keydown', { key })); }
-  click() { this.dispatch(new FakeEvent('click')); }
+  click(target) { this.dispatch(new FakeEvent('click', { target })); }
   change() { this.dispatch(new FakeEvent('change')); }
 }
 
 class FakeDocument {
   constructor() {
     this.els = new Map(
-      ['find-btn', 'result-region', 'mode-badge', 'speak-toggle'].map(
+      ['find-btn', 'result-region', 'mode-badge', 'speak-toggle', 'object-list'].map(
         (id) => [id, new FakeElement(id)],
       ),
     );
     this._listeners = new Map();
   }
   getElementById(id) { return this.els.get(id) ?? null; }
+  createElement() { return new FakeElement(null); }
   addEventListener(t, cb) {
     if (!this._listeners.has(t)) this._listeners.set(t, []);
     this._listeners.get(t).push(cb);
@@ -175,6 +188,7 @@ function rig(opts = {}) {
   return {
     doc, eventTarget, timers, spoken, log, hear, deps, fireTimers,
     find: doc.getElementById('find-btn'),
+    list: doc.getElementById('object-list'),
     region: doc.getElementById('result-region'),
     toggle: doc.getElementById('speak-toggle'),
     create: () => createApp(deps),
@@ -229,7 +243,7 @@ describe('Enter / Space', () => {
 
 describe('Speak toggle', () => {
   it('off: speak() is not called but the aria-live region is updated', async () => {
-    const r = rig({ speakStored: false, script: ['I do not know'] , match: () => null });
+    const r = rig({ speakStored: false, script: ['I do not know', 'again'] , match: () => null });
     await r.create();
     r.find.keyDown('Enter');
     await settle();
@@ -238,7 +252,7 @@ describe('Speak toggle', () => {
   });
 
   it('on again after off: next message is spoken', async () => {
-    const r = rig({ speakStored: false, script: ['x'], match: () => null });
+    const r = rig({ speakStored: false, script: ['x', 'x'], match: () => null });
     const app = await r.create();
     r.toggle.checked = true;
     r.toggle.change();
@@ -303,8 +317,8 @@ describe('errors', () => {
 });
 
 describe('matching', () => {
-  it('no match: "I do not know that one." spoken and shown, ready again', async () => {
-    const r = rig({ script: ['blah'], match: () => null });
+  it('no match twice: "I do not know that one." spoken and shown, ready again', async () => {
+    const r = rig({ script: ['blah', 'blah'], match: () => null });
     await r.create();
     r.find.keyDown('Enter');
     await settle();
@@ -508,7 +522,7 @@ describe('model download messages', () => {
   it('says it is loading, repeats every 10 s, and the first press still works', async () => {
     let release;
     const r = rig({
-      script: ['x'],
+      script: ['x', 'x'],
       match: () => null,
       onCameraInit: (target) => new Promise((resolve) => {
         target.dispatchEvent(new CustomEvent('see:model-loading'));
@@ -659,7 +673,7 @@ describe('first search after the first model load (F12)', () => {
 describe('deferred offline registration (F12)', () => {
   it('no registration before the first finished cycle; registered after it, once', async () => {
     const { offline, registered } = makeOffline();
-    const r = rig({ script: ['blah', 'blah'], match: () => null, deps: { offline } });
+    const r = rig({ script: ['blah', 'blah', 'blah', 'blah'], match: () => null, deps: { offline } });
     await r.create();
     offline.arm(); // what the bootstrap does after createApp()
 
@@ -739,7 +753,7 @@ describe('deferred offline registration (F12)', () => {
   it('a registration that fails does not change the cycle', async (t) => {
     t.mock.method(console, 'warn', () => {});
     const { offline, registered } = makeOffline(() => { throw new Error('SecurityError'); });
-    const r = rig({ script: ['blah'], match: () => null, deps: { offline } });
+    const r = rig({ script: ['blah', 'blah'], match: () => null, deps: { offline } });
     const app = await r.create();
     offline.arm();
     r.find.keyDown('Enter');
@@ -748,5 +762,331 @@ describe('deferred offline registration (F12)', () => {
     assert.equal(r.region.textContent, MESSAGES.unknown);
     assert.equal(app.state.phase, 'ready');
     assertEnabledFocused(r);
+  });
+});
+
+// ─── Tasks 11–14: the spoken path for blind users (REQ-FV-50 – REQ-FV-53) ───
+
+const PROMPT = 'Say what you are looking for, in a short sentence, for example: find my cup.';
+const RETRY = 'I did not catch that. Say it in a short sentence, for example: find my cup.';
+const TOO_LONG = 'Please say it in a short sentence, for example: find my cup.';
+
+describe('prompt and messages (REQ-FV-50, REQ-FV-51)', () => {
+  it('the start prompt names the pattern, and is spoken and shown', async () => {
+    assert.equal(MESSAGES.prompt, PROMPT);
+    const r = rig();
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.region.textContent, PROMPT);
+    assert.deepEqual(r.spoken, [PROMPT]);
+  });
+
+  it('the too-long message asks for a short sentence, not for a single word', () => {
+    assert.equal(MESSAGES.tooLong, TOO_LONG);
+    assert.doesNotMatch(MESSAGES.tooLong, /only the name|single word|one word/i);
+    assert.equal(MESSAGES.retry, RETRY);
+  });
+
+  it('too long: the message is spoken and shown, the cycle ends with one listen', async () => {
+    const r = rig({ script: ['x'], match: () => ({ tooLong: true }) });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.region.textContent, TOO_LONG);
+    assert.ok(r.spoken.includes(TOO_LONG));
+    assert.equal(r.hear.calls, 1);
+    assertEnabledFocused(r);
+  });
+});
+
+describe('automatic second listen (REQ-FV-52)', () => {
+  it('empty first transcript: says it, listens again without a key press, then searches', async () => {
+    const r = rig({ script: ['', 'find my cup'] });
+    const app = await r.create();
+    r.find.keyDown('Enter'); // the only key press
+    await settle();
+    assert.deepEqual(r.spoken.slice(0, 2), [PROMPT, RETRY]);
+    assert.equal(r.hear.calls, 2);
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
+  });
+
+  it('empty twice: "I do not know that one." and Find enabled and focused', async () => {
+    const r = rig({ script: ['', ''] });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    r.find.blur();
+    await settle();
+    assert.equal(r.hear.calls, 2);
+    assert.equal(r.spoken.filter((s) => s === RETRY).length, 1, 'asked once');
+    assert.equal(r.region.textContent, MESSAGES.unknown);
+    assert.equal(r.spoken.at(-1), 'I do not know that one.');
+    assert.equal(app.state.phase, 'ready');
+    assertEnabledFocused(r);
+  });
+
+  it('no match first (null), then a match: searches for the second answer', async () => {
+    const r = rig({
+      script: ['blah blah', 'the cup'],
+      match: (t) => (t === 'the cup' ? { cls: 'cup', score: 1, alternatives: [], ambiguous: false } : null),
+    });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.ok(r.spoken.includes(RETRY));
+    assert.equal(r.hear.calls, 2);
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
+  });
+
+  it('no match twice (null, null): "I do not know that one." and Find focused', async () => {
+    const r = rig({ script: ['a', 'b'], match: () => null });
+    await r.create();
+    r.find.keyDown('Enter');
+    r.find.blur();
+    await settle();
+    assert.equal(r.hear.calls, 2);
+    assert.equal(r.region.textContent, MESSAGES.unknown);
+    assertEnabledFocused(r);
+  });
+
+  it('a cancel word during the second listen cancels without an error', async () => {
+    const r = rig({ script: ['', 'Stop.'] });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    r.find.blur();
+    await settle();
+    assert.equal(r.hear.calls, 2);
+    assert.equal(app.state.phase, 'ready');
+    assert.equal(app.state.lastError, null);
+    assert.equal(r.region.textContent, MESSAGES.stopped);
+    assert.equal(r.log.searches.length, 0);
+    assertEnabledFocused(r);
+  });
+
+  it('an ambiguous answer keeps the "Did you mean" question, also on the second listen', async () => {
+    const r = rig({
+      script: ['', 'cap', 'yes'],
+      match: () => ({ cls: 'cup', score: 0.6, alternatives: [], ambiguous: true }),
+    });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.spoken.filter((s) => s === 'Did you mean cup?').length, 1);
+    assert.equal(app.state.phase, 'searching');
+  });
+
+  it('the second listen also waits until the app has finished speaking', async () => {
+    let speaking = false;
+    const said = [];
+    const speak = {
+      speak(t) { said.push(t); speaking = true; },
+      isSpeaking: () => speaking,
+      setEnabled() {},
+      cancel() {},
+    };
+    const r = rig({ script: ['', 'find my cup'], deps: { speak } });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.hear.calls, 0, 'not while the prompt is spoken');
+
+    speaking = false; r.fireTimers(); await settle();
+    assert.equal(r.hear.calls, 1);
+    assert.equal(said.at(-1), RETRY);
+
+    await settle();
+    assert.equal(r.hear.calls, 1, 'not while the retry message is spoken');
+    speaking = false; r.fireTimers(); await settle();
+    assert.equal(r.hear.calls, 2);
+  });
+});
+
+describe('listen limit (property)', () => {
+  const TEXT = { empty: '', unknown: 'jjj qqq', valid: 'find my cup' };
+
+  it('for any sequence of empty/unknown/valid transcripts: at most two listens per cycle, and Find enabled and focused at the end', async () => {
+    const kind = fc.constantFrom('empty', 'unknown', 'valid');
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.tuple(kind, kind), { minLength: 1, maxLength: 4 }),
+        async (cycles) => {
+          const r = rig(); // real matcher
+          const app = await r.create();
+          for (const [first, second] of cycles) {
+            r.hear.script = [TEXT[first], TEXT[second]];
+            const before = r.hear.calls;
+            r.find.keyDown('Enter');
+            r.find.blur();
+            await settle();
+
+            const listens = r.hear.calls - before;
+            assert.ok(listens <= 2, `listens: ${listens}`);
+            assert.equal(listens, first === 'valid' ? 1 : 2);
+
+            const searches = first === 'valid' || second === 'valid';
+            assert.equal(app.state.phase, searches ? 'searching' : 'ready');
+            if (searches) r.log.searches.at(-1).cfg.onTimeout('I could not see it yet.');
+
+            assert.equal(app.state.phase, 'ready');
+            assertEnabledFocused(r);
+          }
+          ui._reset();
+        },
+      ),
+      { numRuns: 40 },
+    );
+  });
+});
+
+// ─── Object list (REQ-FV-51) ────────────────────────────────────────────────
+
+describe('object list (REQ-FV-53)', () => {
+  const optionFor = (r, cls) => r.list.children.find((li) => li.getAttribute('data-class') === cls);
+
+  it('has 80 entries with unique spoken names, sorted alphabetically, from the kit table', async () => {
+    const r = rig();
+    await r.create();
+    const names = r.list.children.map((li) => li.textContent);
+    assert.equal(names.length, 80);
+    assert.equal(new Set(names).size, 80);
+    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
+    assert.deepEqual(
+      r.list.children.map((li) => li.getAttribute('data-class')).sort(),
+      [...COCO_CLASSES].sort(),
+    );
+    for (const li of r.list.children) {
+      assert.equal(li.getAttribute('role'), 'option');
+      assert.equal(li.textContent, spokenName(li.getAttribute('data-class')));
+    }
+    for (const raw of ['pottedplant', 'diningtable', 'tvmonitor']) {
+      assert.ok(!names.includes(raw), `${raw} is not spoken as is`);
+    }
+    for (const spoken of ['potted plant', 'dining table', 'TV']) {
+      assert.ok(names.includes(spoken), spoken);
+    }
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
+  });
+
+  it('buildObjectChoices is pure and uses the name function it is given', () => {
+    const choices = buildObjectChoices((c) => c.toUpperCase());
+    assert.equal(choices.length, 80);
+    assert.ok(choices.every((c) => c.name === c.cls.toUpperCase()));
+  });
+
+  it('choosing an entry (click) starts the search for that class without the microphone', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(r.log.searches.length, 1);
+    assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
+    assert.equal(r.log.camInit, 1);
+    assert.equal(r.log.micInit, 0, 'microphone never opened');
+    assert.equal(r.hear.calls, 0, 'nothing was listened to');
+    assert.equal(r.region.textContent, 'Looking for cup.');
+    assert.equal(r.find.hasAttribute('disabled'), true);
+  });
+
+  it('the pottedplant entry is spoken as "potted plant" and searched as pottedplant', async () => {
+    const r = rig();
+    await r.create();
+    r.list.click(optionFor(r, 'pottedplant'));
+    await settle();
+    assert.equal(r.log.searches[0].cfg.targetClass, 'pottedplant');
+    assert.equal(r.region.textContent, 'Looking for potted plant.');
+  });
+
+  it('keyboard: Arrow Down moves, Enter chooses the active entry', async () => {
+    const r = rig();
+    await r.create();
+    const choices = buildObjectChoices();
+    r.list.keyDown('ArrowDown');
+    r.list.keyDown('ArrowDown');
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[2].id);
+    assert.equal(r.list.children[2].getAttribute('aria-selected'), 'true');
+    assert.equal(r.list.children[0].getAttribute('aria-selected'), 'false');
+    r.list.keyDown('Enter');
+    await settle();
+    assert.equal(r.log.searches[0].cfg.targetClass, choices[2].cls);
+    assert.equal(r.hear.calls, 0);
+  });
+
+  it('Home, End and Arrow Up stay inside the list', async () => {
+    const r = rig();
+    await r.create();
+    r.list.keyDown('ArrowUp');
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
+    r.list.keyDown('End');
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[79].id);
+    r.list.keyDown('ArrowDown');
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[79].id);
+    r.list.keyDown('Home');
+    assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
+  });
+
+  it('while a cycle runs, a choice does nothing; the list is aria-disabled', async () => {
+    const r = rig();
+    const app = await r.create();
+    assert.equal(r.list.getAttribute('aria-disabled'), 'false');
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(app.state.phase, 'listening');
+    assert.equal(r.list.getAttribute('aria-disabled'), 'true');
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    assert.equal(app.state.phase, 'listening');
+    assert.equal(r.log.searches.length, 0);
+  });
+
+  it('Escape cancels a search started from the list; Find is enabled and focused', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    r.find.blur();
+    r.doc.key('Escape');
+    assert.equal(app.state.phase, 'ready');
+    assert.equal(r.log.searches[0].cancelled, true);
+    assertEnabledFocused(r);
+  });
+
+  it('Escape while the camera is still loading cancels too', async () => {
+    let release;
+    const r = rig({ onCameraInit: () => new Promise((resolve) => { release = resolve; }) });
+    const app = await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    r.doc.key('Escape');
+    release();
+    await settle();
+    assert.equal(app.state.phase, 'ready');
+    assert.equal(r.log.searches.length, 0);
+    assertEnabledFocused(r);
+  });
+
+  it('a camera error from a list choice is announced once and Find is usable', async () => {
+    const r = rig({ cameraError: { code: 'camera-denied', message: ERROR_MESSAGES['camera-denied'] } });
+    await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    assert.equal(r.region.textContent, ERROR_MESSAGES['camera-denied']);
+    assert.equal(r.spoken.length, 1);
+    assertEnabledFocused(r);
+  });
+
+  it('after the search ends, Find and the list work again', async () => {
+    const r = rig({ script: ['find my cup'] });
+    const app = await r.create();
+    r.list.click(optionFor(r, 'chair'));
+    await settle();
+    r.log.searches[0].cfg.onTimeout('I could not see it yet. Try turning slowly.');
+    assert.equal(app.state.phase, 'ready');
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.log.searches[1].cfg.targetClass, 'cup');
+    assert.equal(r.hear.calls, 1);
   });
 });

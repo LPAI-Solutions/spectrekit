@@ -86,7 +86,8 @@ buffers are released immediately after transcription by `kit/hear`.
 **REQ-FV-13** When the Find button is activated and the microphone is ready, the
 system SHALL request a single short transcription from `kit/hear` (a one-shot
 listen call, not a continuous recording loop). The app SHALL speak a prompt
-"Say what you are looking for" before recording begins, inviting a short
+"Say what you are looking for" before recording begins (text extended by
+REQ-FV-50), inviting a short
 phrase because single words are harder for speech recognition than short
 sentences (Moonshine tiny measured at 29.5% word error rate on a laptop
 microphone with a non-native English speaker, 2026-11-30).
@@ -360,7 +361,8 @@ NOT match any class and SHALL return the distinct result `{ tooLong: true }`
 with moonshine-tiny (single words, 1 Dec 2026), for example "can" in a long
 sentence matched "car" at 0.67. When the app receives `{ tooLong: true }`, it
 SHALL speak and display "Please say only the name of the object, for
-example: cup." and return to the ready state. This is not the "I do not
+example: cup." and return to the ready state. (Text changed on 1 Dec 2026 by
+REQ-FV-51.) This is not the "I do not
 know that one." message of REQ-FV-18.
 
 **Acceptance criteria**
@@ -474,6 +476,102 @@ registration SHALL NOT change anything else in the app.
   registration that throws or rejects leaves the cycle unchanged.
   Covered by `tests/find-by-voice-main.test.js` and
   `tests/offline-deferred.test.js`.
+
+---
+
+## 13. Spoken Path for Blind Users
+
+Decision of the account owner, 1 Dec 2026 21:39. Team measurement on 1 Dec
+21:01 with moonshine-tiny on the target Mac: single object words alone were
+heard as nothing in 10 of 20 cases and right in 6 of 20; a whole sentence had
+1 error in 11 words. The target group is blind: typing is not the main path
+and is not required anywhere. REQ-FV-13, AC-FV-12, REQ-FV-45 and AC-FV-48
+keep their numbers; where their message texts differ, this section decides.
+Existing numbers are unchanged.
+
+**REQ-FV-50** The spoken start prompt, and the same text in the result region,
+SHALL be "Say what you are looking for, in a short sentence, for example: find
+my cup."
+
+**REQ-FV-51** The too-long message (REQ-FV-45) SHALL be "Please say it in a
+short sentence, for example: find my cup." It SHALL NOT ask for a single word.
+
+**REQ-FV-52** When the heard text is empty, or `matchClass` returns `null`,
+the app SHALL, without a key press, say and show "I did not catch that. Say it
+in a short sentence, for example: find my cup." and listen again, under the
+same rules as the first listen: it waits until speaking has finished, and the
+cancel words work. A Find cycle SHALL listen at most twice. Only when the
+second listen also gives empty text or `null` SHALL the app say "I do not know
+that one." and end the cycle with Find enabled and focused. An ambiguous
+result keeps the "Did you mean ...?" question; a too-long result ends the
+cycle with the message of REQ-FV-51.
+
+**REQ-FV-53** The page SHALL offer the 80 objects as a list that a
+screen-reader user can operate without typing: a listbox labelled "Or choose
+what to look for", one Tab stop directly after Find, with one option per class,
+named by the spoken names of `kit/see/spoken-names.js` (through the app's
+names, no table of its own) and sorted alphabetically. Arrow Up/Down, Home and
+End move; Enter, Space or the screen reader's activate gesture (a click)
+chooses. Choosing an entry starts the same search as a spoken match and does
+not open the microphone. While a cycle runs the list is `aria-disabled` and a
+choice does nothing. The safety text stays visible.
+
+**REQ-FV-54** The matcher SHALL give the right class, or an ambiguous result
+that asks "Did you mean ...?", never a confidently wrong class, for the real
+transcripts of the team's sentence measurement of 1 Dec 2026 21:42 (20 short
+sentences, same speaker and Mac, 13 of 20 right before this requirement):
+
+| Transcript | Said | Result |
+|---|---|---|
+| "Where's the coach?" | where is the couch | sofa |
+| "Where is my cell for?" | where is my cell phone | cell phone |
+| "Where is the bordered plan?" | where is the potted plant | pottedplant (before: aeroplane 0.85) |
+| "Fint and I." | find the knife | no wrong class (null is fine: the app asks again) |
+
+"Where are my sisters?" (scissors), "Fight my two brush," (toothbrush),
+"Find "Sustit" chair." (chair), "What is the dinging table?" (diningtable),
+"I find my laptop" (laptop) and "Fight my umbrella." (umbrella) stay right;
+"hello" and "about" still match nothing.
+
+**Acceptance criteria**
+
+- AC-FV-56: The prompt is exactly the text of REQ-FV-50, spoken and in the
+  result region. Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-57: `MESSAGES.tooLong` is exactly the text of REQ-FV-51 and contains no
+  request for a single word; with a too-long result the app says it after one
+  listen. Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-58: Empty transcript then "find my cup": the retry message is spoken,
+  there are two listens and one key press, and the search for cup starts.
+  `null` then a match: same. Empty twice, and `null` twice: "I do not know that
+  one.", Find enabled, not aria-busy, focused. A cancel word during the second
+  listen cancels without an error. The second listen waits until speaking has
+  finished. Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-59 (property): for any sequence of cycles whose transcripts are empty,
+  unknown or valid, a cycle listens once when the first transcript is valid and
+  twice otherwise, never more than twice, and ends with Find enabled and
+  focused. Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-60: The list has 80 options with unique spoken names, sorted
+  alphabetically, covering the 80 classes; "potted plant", "dining table" and
+  "TV" appear, the raw VOC spellings do not. Covered by
+  `tests/find-by-voice-main.test.js`.
+- AC-FV-61: Choosing an entry (click, or Arrow keys and Enter) starts the
+  search for that class with `micInit` 0 and no `listenOnce` call; a choice
+  while a cycle runs does nothing; Escape cancels such a search; a camera error
+  is announced once. Covered by `tests/find-by-voice-main.test.js`.
+- AC-FV-62: In `index.html` the list is a `ul` with `role="listbox"`,
+  `tabindex="0"`, a name from `aria-labelledby`, and sits between Find and
+  Guiding sound in the Tab order in every phase. Covered by
+  `tests/find-by-voice-a11y.test.js` (expected Tab order updated:
+  Find, object list, Guiding sound, Speak results, counter panel).
+- AC-FV-63: Every row of the table in REQ-FV-54, the six already-right
+  transcripts, "hello" and "about" give the stated result; the 80 spoken names
+  give their own class alone and in a request; every word of `COMMON_WORDS`
+  matches nothing alone or in a request. Covered by
+  `tests/find-by-voice-matcher-transcripts.test.js`.
+- AC-FV-64 (team step, browser): NVDA and VoiceOver reach the list with Tab,
+  read its name and the active option, move with the arrow keys, and start the
+  search with Enter or the activate gesture; the retry is heard on the target
+  Mac with moonshine-tiny.
 
 ---
 

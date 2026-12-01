@@ -135,6 +135,10 @@ export function applyUpdate(update = {}) {
       find.setAttribute('aria-busy', busy ? 'true' : 'false');
       if (!disabled && typeof find.focus === 'function') find.focus();
     }
+    // The object list stays a Tab stop; while a cycle runs a screen reader
+    // announces it as unavailable and choosing an entry does nothing.
+    const list = el('object-list');
+    if (list) list.setAttribute('aria-disabled', disabled ? 'true' : 'false');
   }
 
   const region = el('result-region');
@@ -207,6 +211,91 @@ export function setSpeakToggleChecked(enabled) {
   if (toggle) toggle.checked = Boolean(enabled);
 }
 
+
+// ─── Object list (task 11): a way to choose without speaking or typing ──────
+
+const OPTION_ID_PREFIX = 'object-option-';
+
+/**
+ * Fill the listbox #object-list with one option per entry, in the given
+ * order. The first option is the active one. Does nothing when the page has
+ * no list or the document cannot create elements.
+ * @param {{cls: string, name: string}[]} entries
+ * @returns {number} the number of options made
+ */
+export function populateObjectList(entries) {
+  const list = el('object-list');
+  const d = doc();
+  if (!list || typeof d?.createElement !== 'function' || !Array.isArray(entries)) return 0;
+
+  while (list.firstChild) list.removeChild(list.firstChild);
+  entries.forEach(({ cls, name }, i) => {
+    const li = d.createElement('li');
+    li.id = `${OPTION_ID_PREFIX}${i}`;
+    li.setAttribute('role', 'option');
+    li.setAttribute('data-class', cls);
+    li.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    li.textContent = name;
+    list.appendChild(li);
+  });
+  if (entries.length > 0) list.setAttribute('aria-activedescendant', `${OPTION_ID_PREFIX}0`);
+  return entries.length;
+}
+
+/**
+ * Make #object-list operable without typing: Arrow Up/Down, Home and End
+ * move the active option, Enter or Space chooses it, a click (which is what
+ * a screen reader's activate gesture sends) chooses the option clicked.
+ * The list is one Tab stop; the active option is named by
+ * aria-activedescendant.
+ * @param {(cls: string) => void} onChoose
+ */
+export function bindObjectList(onChoose) {
+  const list = el('object-list');
+  if (!list || typeof onChoose !== 'function') return;
+
+  const options = () => Array.from(list.children ?? []);
+  let active = 0;
+
+  const setActive = (index) => {
+    const opts = options();
+    if (opts.length === 0) return null;
+    const next = Math.max(0, Math.min(opts.length - 1, index));
+    opts[active]?.setAttribute('aria-selected', 'false');
+    active = next;
+    const opt = opts[next];
+    opt.setAttribute('aria-selected', 'true');
+    list.setAttribute('aria-activedescendant', opt.id);
+    opt.scrollIntoView?.({ block: 'nearest' });
+    return opt;
+  };
+
+  list.addEventListener('keydown', (ev) => {
+    switch (ev.key) {
+      case 'ArrowDown': ev.preventDefault?.(); setActive(active + 1); break;
+      case 'ArrowUp': ev.preventDefault?.(); setActive(active - 1); break;
+      case 'Home': ev.preventDefault?.(); setActive(0); break;
+      case 'End': ev.preventDefault?.(); setActive(options().length - 1); break;
+      case 'Enter':
+      case ' ': {
+        ev.preventDefault?.();
+        const cls = options()[active]?.getAttribute('data-class');
+        if (cls) onChoose(cls);
+        break;
+      }
+      default:
+    }
+  });
+
+  list.addEventListener('click', (ev) => {
+    const target = ev.target;
+    const cls = target?.getAttribute?.('data-class');
+    if (!cls) return;
+    const index = options().indexOf(target);
+    if (index >= 0) setActive(index);
+    onChoose(cls);
+  });
+}
 
 // ─── Guiding sound toggle (task 8; in memory, not persisted) ────────────────
 

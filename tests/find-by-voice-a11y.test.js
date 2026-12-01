@@ -178,15 +178,30 @@ describe('index.html accessibility (static)', () => {
   it('every interactive element has a non-empty accessible name (AC-FV-37)', () => {
     assert.deepEqual(
       interactive.map((n) => n.attrs.id),
-      ['find-btn', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
+      ['find-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
     );
     for (const n of interactive) {
       assert.ok(accessibleName(n, root).length > 0, `${n.attrs.id} has an accessible name`);
     }
     const byId = (id) => nodes.find((n) => n.attrs.id === id);
     assert.equal(accessibleName(byId('find-btn'), root), 'Find');
+    assert.equal(accessibleName(byId('object-list'), root), 'Or choose what to look for');
     assert.equal(accessibleName(byId('speak-toggle'), root), 'Speak results');
     assert.equal(accessibleName(byId('counter-panel'), root), 'Network counter');
+  });
+
+  it('the object list is a native-order listbox: one Tab stop right after Find, labelled, with a description (REQ-FV-51)', () => {
+    const list = nodes.find((n) => n.attrs.id === 'object-list');
+    assert.equal(list.tag, 'ul');
+    assert.equal(list.attrs.role, 'listbox');
+    assert.equal(list.attrs.tabindex, '0');
+    assert.ok(!isHidden(list));
+    assert.ok(norm(text(nodes.find((n) => n.attrs.id === 'object-list-hint'))).length > 0);
+    assert.equal(list.attrs['aria-describedby'], 'object-list-hint');
+    const order = nodes.indexOf(nodes.find((n) => n.attrs.id === 'find-btn'));
+    const after = nodes.indexOf(list);
+    const guidance = nodes.indexOf(nodes.find((n) => n.attrs.id === 'guidance-toggle'));
+    assert.ok(order < after && after < guidance, 'DOM order: Find, list, Guiding sound');
   });
 
   it('aria-labelledby and label[for] targets exist', () => {
@@ -229,8 +244,8 @@ describe('index.html accessibility (static)', () => {
 // ─── Tab sequence per phase ──────────────────────────────────────────────────
 
 describe('Tab sequence (AC-FV-38)', () => {
-  const FULL = ['find-btn', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
-  const WITHOUT_FIND = ['guidance-toggle', 'speak-toggle', 'counter-panel'];
+  const FULL = ['find-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
+  const WITHOUT_FIND = ['object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
 
   function setup() {
     const d = makeDocument();
@@ -238,8 +253,22 @@ describe('Tab sequence (AC-FV-38)', () => {
     return d;
   }
 
-  it('initial page: Find, Guiding sound, Speak results, counter panel', () => {
+  it('initial page: Find, object list, Guiding sound, Speak results, counter panel', () => {
     assert.deepEqual(tabOrder(setup().root), FULL);
+  });
+
+  it('the object list is announced as unavailable while a cycle runs, available when ready or after an error', () => {
+    const expected = {
+      loading: 'true', listening: 'true', confirming: 'true', searching: 'true',
+      ready: 'false', error: 'false',
+    };
+    for (const [phase, value] of Object.entries(expected)) {
+      const d = setup();
+      ui.applyUpdate({ phase });
+      assert.equal(d.getElementById('object-list').getAttribute('aria-disabled'), value, phase);
+      assert.ok(tabOrder(d.root).includes('object-list'), `${phase}: still a Tab stop`);
+      ui._reset();
+    }
   });
 
   it('ready and error: Find is a Tab stop (error allows retry, F3/F9)', () => {
@@ -276,6 +305,7 @@ describe('Tab sequence (AC-FV-38)', () => {
         const find = d.getElementById('find-btn');
         assert.ok(order.includes('speak-toggle'));
         assert.ok(order.includes('guidance-toggle'));
+        assert.ok(order.includes('object-list'));
         assert.ok(order.includes('counter-panel'));
         assert.equal(order.includes('find-btn'), last === 'ready' || last === 'error');
         if (order.includes('find-btn')) assert.equal(find.getAttribute('aria-busy'), 'false');

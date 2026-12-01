@@ -546,3 +546,116 @@ bootstrap calls `arm()` after `createApp()` settled (30 s idle timer).
 
 **Shell version.** `OFFLINE_VERSION` and `version` in `shell-manifest.json`
 are both `"3"`.
+
+---
+
+## 14. Spoken Path for Blind Users (REQ-FV-50 – REQ-FV-54)
+
+Measured by the team on 1 Dec 2026 with moonshine-tiny on the target Mac:
+single object words were heard as nothing in 10 of 20 cases and right in 6 of
+20; a sentence had 1 error in 11 words. So the app asks for a sentence, asks
+again once instead of giving up, and offers a list that needs neither voice
+nor typing.
+
+### 14.1 Messages (`main.js`, `MESSAGES`)
+
+| Key | Text |
+|---|---|
+| `prompt` | Say what you are looking for, in a short sentence, for example: find my cup. |
+| `retry` | I did not catch that. Say it in a short sentence, for example: find my cup. |
+| `tooLong` | Please say it in a short sentence, for example: find my cup. |
+| `unknown` | I do not know that one. (unchanged) |
+
+### 14.2 Listen loop
+
+```
+onFind
+  attempt 0: say(prompt)   ┐ wait until speaking has finished (waitForSilence)
+  attempt 1: say(retry)    ┘ listenOnce(5 s)
+     cancel word          -> cancelCycle ("Stopped.")
+     text empty           -> match is not called; next attempt
+     match(text) == null  -> next attempt
+     match.tooLong        -> endCycle(tooLong)           (one listen)
+     match                -> leave the loop
+  no result after MAX_LISTENS = 2 -> endCycle(unknown)   (Find enabled, focused)
+  result.ambiguous -> confirm "Did you mean <name>?" (as before)
+  otherwise        -> startSearch
+```
+
+`MAX_LISTENS` is a constant, so the property "at most two listens per cycle"
+holds by construction and is tested over generated sequences.
+
+### 14.3 Object list
+
+`index.html` (after the result region, before Guiding sound):
+
+```html
+<p id="object-list-label">Or choose what to look for</p>
+<p id="object-list-hint">...</p>
+<ul id="object-list" role="listbox" tabindex="0"
+    aria-labelledby="object-list-label" aria-describedby="object-list-hint"
+    aria-disabled="false"></ul>
+```
+
+Pattern: ARIA listbox with `aria-activedescendant` (one Tab stop; the active
+option is named by the attribute; `aria-selected` marks it). A native
+`<select>` was rejected: in Chrome on Windows an arrow key on a closed select
+changes the value and fires `change`, so the first arrow press would start a
+search. Roving focus (`tabindex` on each option) was not used because the
+options are made by script and the static page, and its Tab-order test, would
+then have no Tab stop.
+
+- `main.js` `buildObjectChoices(spokenName)` (pure, exported): the 80 entries
+  `{cls, name}` from `COCO_CLASSES`, named by `kit/see/spoken-names.js`, sorted
+  by `localeCompare` on the name. The app has no name table of its own.
+- `ui.js` `populateObjectList(entries)` makes the `li role="option"` elements
+  (`data-class` holds the raw label); `bindObjectList(onChoose)` handles
+  ArrowUp/ArrowDown/Home/End (clamped, no wrap), Enter and Space (choose the
+  active option) and click (choose the option clicked; this is what a screen
+  reader's activate gesture sends). Both do nothing when the page has no
+  list, so the other tests' DOM fakes are unaffected.
+- `ui.js` `applyUpdate` sets `aria-disabled` on the list with the same phases
+  that disable Find. The list stays a Tab stop.
+- `main.js` `onChoose(cls)`: ignored unless `phase === 'ready'` and `cls` is one
+  of the 80; otherwise `beginCycle('searching')` (so Escape works while the
+  camera loads), `ensureCamera()` only, `startSearch(token, cls)`. The
+  microphone is not opened. Voice cancel (`watchVoiceCancel`) runs only when an
+  earlier Find has opened the microphone; otherwise Escape is the way to cancel.
+  This is a known limit for touch-only use and is listed in the browser check.
+- `beginCycle(phase)` is the start shared by `onFind` and `onChoose`.
+
+### 14.4 Matcher (REQ-FV-54)
+
+Measured transcripts and what changed:
+
+| Transcript | Cause | Change |
+|---|---|---|
+| "Where's the coach?" | "coach" is not "couch" by edit distance (alias keys are exact or sound only) and the sound code of both is "k", too short to compare | `HEARD_AS`: `coach` -> sofa |
+| "Where is my cell for?" | "phone" became the filler "for"; "cell" alone is 5 edits from "cell phone" | `HEARD_AS`: `cell` -> cell phone |
+| "Where is the bordered plan?" | "plan" has the same sound code as the alias "plane": aeroplane 0.85 | `plan` added to `COMMON_WORDS` (matches exactly only, so no sound match); the span "borderedplan" then reaches pottedplant at 0.5 (6 edits of 12) |
+| "Fint and I." | no class within range | none; `null` makes the app ask again |
+
+Rules changed: one new table, one new word.
+
+1. `HEARD_AS` (exported): measured mis-hearings -> class. Entries are matched
+   **exactly only**, never by edit distance or sound. A sound match would be
+   unsafe for a short key: "cell" has the code "sl", which "sail", "seal",
+   "slow" and "silly" share. An exact entry has score 1, so it is never
+   ambiguous and never loses to a fuzzy score.
+2. `plan` in `COMMON_WORDS`. Common words only match a class name or alias
+   exactly, which removes the sound match to "plane".
+
+Why this adds no false hit: a new exact key can only fire when the speaker
+says exactly that word ("coach", "cell", and their plurals). `COMMON_WORDS`
+can only remove matches. The tests run both over the 80 spoken names (each
+gives its own class, alone and in a request) and over every word of
+`COMMON_WORDS` (alone and in a request: nothing matches), and over a common
+word next to a class name (the class does not change). Known side effect:
+a British speaker who says "coach" for a bus gets sofa; and "plan" said for
+"plant" now asks again instead of giving aeroplane.
+
+### 14.5 Shell version
+
+`index.html` and `styles.css` are in the offline shell, so `OFFLINE_VERSION`
+in `main.js` and `version` in `shell-manifest.json` both change from "3" to
+"4". No file is added to or removed from `shellUrls`.

@@ -28,7 +28,8 @@
     <!-- Hint: short phrases work better; no dictation promise -->
     <p id="usage-hint">
       Say a short phrase, like "find my cup". Short phrases work better than
-      single words. It knows 80 everyday objects.
+      single words. It knows 80 everyday objects. If speaking does not work,
+      choose the object from the list below the Find button.
     </p>
 
     <!-- Live camera preview (stream attached by main.js on first Find) -->
@@ -44,6 +45,16 @@
 
     <!-- Result / error region -->
     <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+
+    <!-- Choose without speaking or typing: a listbox of the 80 objects.
+         Filled by main.js from the spoken-names table, sorted A to Z. -->
+    <p id="object-list-label">Or choose what to look for</p>
+    <p id="object-list-hint">
+      Arrow keys move, Enter chooses. The search starts as if you had said the name.
+    </p>
+    <ul id="object-list" role="listbox" tabindex="0"
+        aria-labelledby="object-list-label" aria-describedby="object-list-hint"
+        aria-disabled="false"></ul>
 
     <!-- Guiding sound toggle (task 8) -->
     <label id="guidance-row">
