@@ -175,6 +175,19 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 - AC-45: Calling `configureModelEnv(env, { offline: true })` twice installs the same wrapper function (reference-equal); the second call does not add a second wrapping layer.
 - AC-46: For any string appended to `LOCAL_MODEL_PREFIX` as a URL path, `baseFetch` is never called (property test with fast-check).
 
+**REQ-39** (browser finding F11) The network counter SHALL count only real network requests. The service worker SHALL mark every response it answers from the shell cache with the header `x-spectrekit-from-cache: 1` (a copy of the cached response; status, status text, other headers and body unchanged). `kit/net` SHALL NOT record a request, and SHALL NOT measure its bytes, when the response carries that mark, and SHALL still return the response unchanged to the caller. A shell-cache miss that goes to the network, and any other network answer, SHALL be counted as before. When the shell cache is served by a changed worker, the shell cache version SHALL be bumped together with `OFFLINE_VERSION` in both apps' `main.js`.
+
+**Acceptance criteria (REQ-39)**
+
+- AC-49: A response marked `x-spectrekit-from-cache: 1` leaves `requestCount`, `totalBytes`, `byOrigin` and `violations` unchanged.
+- AC-50: A response without the mark is counted with its bytes, as before.
+- AC-51: A shell-cache miss that the worker fetches from the network is not marked and is counted; a shell-cache hit is marked and not counted.
+- AC-52: The response returned to the caller is the one the fetch produced: same status, headers and unread body.
+
+**Property**
+
+- P-15: For any sequence of cache hits and network answers, `requestCount` equals the number of network answers and `totalBytes` equals the sum of their bytes.
+
 ---
 
 ## 9. Spoken-Names Table (`kit/see/spoken-names.js`)

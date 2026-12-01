@@ -100,3 +100,10 @@ requirements.md. Tests are included in the same run as the code.
     three raw VOC spellings; labels not in the table pass through unchanged.
   - → REQ-38 (implements the kit requirement of find-by-voice
     REQ-FV-27 – REQ-FV-30)
+
+- [x] 14. **Do not count shell-cache answers in the network counter (browser finding F11)**
+  - In `kit/offline/sw-core.js` add `FROM_CACHE_HEADER` and `markFromCache()`; `handleFetch` returns the marked copy for a shell-cache hit.
+  - In `kit/net/index.js` skip recording and byte measurement for a response with `x-spectrekit-from-cache: 1`; return the response unchanged.
+  - Bump the shell version to `2` in both `shell-manifest.json` files and both `main.js` `OFFLINE_VERSION`.
+  - Tests in `tests/net-cache-hits.test.js`: cache hit not counted (`AC-49`), network answer counted (`AC-50`), cache miss counted (`AC-51`), response unchanged (`AC-52`), property P-15; `tests/offline-apps.test.js` reads the cache name from the manifest.
+  - → REQ-39

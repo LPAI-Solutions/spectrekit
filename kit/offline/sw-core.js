@@ -19,6 +19,31 @@
  */
 
 /**
+ * Header put on every response that the worker answers from the shell cache.
+ * kit/net/index.js reads it (same string, kept in step by a test) and does
+ * not count such a response as a network request (REQ-39).
+ */
+export const FROM_CACHE_HEADER = 'x-spectrekit-from-cache';
+
+/**
+ * Copy of a cached response with the FROM_CACHE_HEADER mark. Status, status
+ * text, other headers and the body stream are unchanged. The original is not
+ * modified (a Response's headers are immutable when it comes from the Cache).
+ *
+ * @param {Response} cached
+ * @returns {Response}
+ */
+export function markFromCache(cached) {
+  const headers = new Headers(cached.headers);
+  headers.set(FROM_CACHE_HEADER, '1');
+  return new Response(cached.body, {
+    status: cached.status,
+    statusText: cached.statusText,
+    headers,
+  });
+}
+
+/**
  * Return the versioned CacheStorage name for the app shell.
  *
  * @param {string} version  - e.g. '1', '2', a git short-SHA, etc.
@@ -140,7 +165,7 @@ export async function handleFetch({
 
   const cache = await caches.open(name);
   const cached = await cache.match(url);
-  if (cached) return cached;
+  if (cached) return markFromCache(cached);
 
   const response = await fetchImpl(request);
   if (response && response.ok) {

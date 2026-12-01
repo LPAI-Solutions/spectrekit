@@ -369,7 +369,7 @@ for (const app of APPS) {
       const w = await startWorker(app, { caches, instance: `${app}-install` });
       await w.install();
 
-      const cached = [...caches.store.get('spectrekit-shell-v1').keys()].sort();
+      const cached = [...caches.store.get(`spectrekit-shell-v${manifestOf(app).version}`).keys()].sort();
       assert.deepEqual(cached, [...new Set(expectedUrls())].sort());
       assert.ok(cached.includes(`${ORIGIN}/apps/${app}/`), 'folder URL of the page');
       assert.ok(cached.includes(`${ORIGIN}/apps/${app}/index.html`));
@@ -409,7 +409,7 @@ for (const app of APPS) {
       const w = await startWorker(app, { caches, instance: `${app}-activate`, online: false });
       await w.activate();
       const names = await caches.keys();
-      assert.ok(names.includes('spectrekit-shell-v1'), 'current shell cache kept');
+      assert.ok(names.includes(`spectrekit-shell-v${manifestOf(app).version}`), 'current shell cache kept');
       assert.ok(names.includes('transformers-cache'), 'model cache untouched');
       assert.ok(!names.includes('spectrekit-shell-v0'), 'old shell cache removed');
       assert.equal(w.fake.claimed, true);

@@ -295,6 +295,13 @@ export function getTotals() {}
 export function reset() {}
 
 /**
+ * Header set by the service worker on answers from the shell cache.
+ * install()'s fetch wrapper records nothing for a response that has
+ * `x-spectrekit-from-cache: 1` and returns it unchanged (REQ-39).
+ */
+export const FROM_CACHE_HEADER = 'x-spectrekit-from-cache';
+
+/**
  * @typedef {Object} NetConfig
  * @property {string[]} [extraAllowedOrigins] - merged with allowlist.js
  */
@@ -344,6 +351,37 @@ network counter stays at zero after model caching. The wrapper is
 tagged so a second `configureModelEnv(env, { offline: true })` call
 re-uses the same wrapper instead of stacking a new one, and
 `env.useBrowserCache` is never modified.
+
+### 3.10 Cache hits are not network requests (REQ-39, finding F11)
+
+`kit/net` wraps `fetch` in the page, but the service worker answers shell
+files from CacheStorage after the wrapper has run, so the wrapper cannot
+tell the two apart from the URL alone. Measured in Chrome with the network
+off: the page counter showed 1 request, 26861777 bytes for
+`onnx-wasm/ort-wasm-simd-threaded.asyncify.wasm`, served from the cache.
+
+Chosen mechanism: `handleFetch` in `kit/offline/sw-core.js` returns
+`markFromCache(cached)` for a cache hit, a new `Response` with the cached
+body, status, status text and headers plus `x-spectrekit-from-cache: 1`.
+`kit/net/index.js` checks the header right after `originalFetch` resolves
+and, when it is `'1'`, returns the response without recording or measuring
+it. A cache miss is fetched from the network and returned unmarked, so it
+is counted.
+
+Why not `PerformanceResourceTiming` (`transferSize === 0` with
+`workerStart > 0`): it is only readable after the response ends and in
+batches, it depends on browser details (cache entries from the HTTP cache
+also have `transferSize 0`, Timing-Allow-Origin rules, Safari support for
+`workerStart`), and node cannot test it. The header is set by our own code
+in one place, is readable in every browser for same-origin responses, and is
+tested in node. The constant exists in both `kit/net/index.js` and
+`kit/offline/sw-core.js` (the blocks do not import each other); a test
+keeps the two equal.
+
+The worker file changed and `kit/net/index.js` is part of the cached shell,
+so the shell cache version is bumped (`"2"` in both `shell-manifest.json`
+files and `OFFLINE_VERSION` in both `main.js` files; the register URL `?v=`
+changes with it and old shell caches are deleted on activate).
 
 ---
 
@@ -406,6 +444,7 @@ The following properties hold for all valid inputs and are suitable for
 | P-9 | queue depth never exceeds 2 pending utterances after any sequence of `speak()` calls | `fc.array(fc.string(), {maxLength:20})` |
 | P-10 | after `cancel()`, `isSpeaking()` is `false` and queue length is 0, regardless of prior state | arbitrary prior call sequence |
 | P-11 | a `Detection` with `score` outside [0, 1] is rejected or clamped before emission | `fc.float({min:-1, max:2})` |
+| P-15 | for any mix of marked (cache) and unmarked (network) responses, `requestCount` equals the number of unmarked ones and `totalBytes` their byte sum | `fc.array(fc.record({fromCache: fc.boolean(), bytes: fc.nat()}))` |
 
 ---
 

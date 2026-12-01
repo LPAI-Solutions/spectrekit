@@ -61,6 +61,25 @@ function _isAllowed(origin, extraAllowedOrigins) {
 }
 
 /**
+ * Header that the service worker (kit/offline/sw-core.js, FROM_CACHE_HEADER)
+ * sets on responses it serves from the shell cache.
+ */
+export const FROM_CACHE_HEADER = 'x-spectrekit-from-cache';
+
+/**
+ * True when the response carries the offline-cache mark.
+ * @param {Response} response
+ * @returns {boolean}
+ */
+function _isFromCache(response) {
+  try {
+    return response?.headers?.get(FROM_CACHE_HEADER) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Measure the byte size of a Response body without consuming it.
  *
  * Strategy:
@@ -139,6 +158,11 @@ export function install(config = {}) {
     }
 
     const response = await originalFetch(input, init);
+
+    // An answer from the offline cache (kit/offline marks it) is not a
+    // network request: it is neither counted nor measured. The caller gets
+    // the response unchanged.
+    if (_isFromCache(response)) return response;
 
     // Measure bytes asynchronously; record once measurement completes.
     _measureBytes(response).then((bytes) => {
