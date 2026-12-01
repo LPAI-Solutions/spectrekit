@@ -151,10 +151,19 @@ included in the same run as the code. Kit modules are imported from
     label[for] or content), no positive tabindex, none inside `aria-hidden`.
   - → REQ-HM-33, REQ-HM-34, REQ-HM-35, AC-HM-35, AC-HM-36, AC-HM-37
 
-- [ ] 10. **Privacy and network counter integration test**
-  - Warm the model cache (or use a service worker stub), then reload the page.
-  - Assert `kit/net getTotals().requestCount` is 0.
-  - Assert the counter panel displays "Since load: 0 requests".
+- [x] 10. **Privacy and network counter integration test**
+  - (Adapted: a real warmed CacheStorage and a real page reload need a real
+    browser, so they are a team step in the browser check: warm the cache,
+    reload with the network off, read the panel, expect "Since load: 0
+    requests" and 0 requests in the browser's network log.)
+  - Node test (`tests/haunted-mirror-privacy.test.js`) with the real
+    `kit/net` counter and the real `counter-panel.js`, a fake `fetch` under
+    the wrapper and a fake DOM: a warm start (nothing fetched) gives
+    `getTotals().requestCount` 0 and the label "Since load: 0 requests"; the
+    shipped `index.html` already carries that label; after a cold download
+    the panel is non-zero and a fresh counter (`reset()`) shows zero again.
   - Property test P-HM-5: after N simulated model fetches, panel count equals
-    `getTotals().requestCount`.
+    `getTotals().requestCount`, and the per-origin bytes add up to the total.
+  - Static check: `index.html` and `styles.css` reference no URL outside
+    `kit/net/allowlist.js`.
   - → REQ-HM-8, REQ-HM-26, AC-HM-25, P-HM-5
