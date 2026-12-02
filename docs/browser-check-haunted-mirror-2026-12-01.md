@@ -174,3 +174,16 @@ Team work, no Kiro run, no code changed. Commit `7f3d8cf`, sound off (`--mute-au
 
 - Detail mode is much slower in the browser than the earlier model-only figure in the README (5.4 s median): about 36 s per description on this Mac. The README now gives the browser figure.
 - A real voice was not used (the house was asleep); a run with a real speaker is still open.
+
+## Landing page after Kiro runs 78–79, 2 Dec 17:05–17:15
+
+Team work, no code changed. Commit `a8d014f`, muted Chrome on the Mac, fresh profile.
+
+| Check | Result |
+|---|---|
+| Content | heading "SpectreKit", the one sentence, ghost picture, safety text, two link-buttons to the apps (relative links), offline sentence, download note, source link (still a placeholder until the repository is public) |
+| axe-core 4 | 0 violations in the dark and in the light colour scheme |
+| Phone 360×640 | safety text and both buttons on the first screen; buttons 328×76 px |
+| Reduced motion | no animation (one slow ghost animation otherwise) |
+| Keyboard | Tab reaches both buttons and the source link in reading order, each with a visible focus ring |
+| Favicon | present on the landing page; no 404 any more |
