@@ -224,3 +224,18 @@ Team work, no code changed. Commit `76b36c0`, muted Chrome on the Mac (speech ou
 | First run of this check | the fake camera file was missing on the Mac after a restart, so the app said "No camera was found on this device." and did not start the search; that is the intended message. Re-run with the file in place: results above |
 
 - Not checked in the browser: "Lights on." when an object is centred (the test picture has no object the test tone could name; covered by the Node tests through `main.js`), and the screen-reader part of AC-FV-73 with NVDA and VoiceOver: it needs a person listening.
+
+## After Kiro run 85 (centred threshold), 2 Dec 19:13–19:55
+
+Team work, no code changed. Commit `f064e12`, muted Chrome on the Mac, indoor test picture, test tone as microphone.
+
+| Check | Result |
+|---|---|
+| Lights Out | same as above: layer on, Escape ("Stopped."), second cycle ends by itself; axe-core 4: 0 violations before, while dark and after |
+| Find by Voice online | full Find cycle, axe-core 4: 0 violations |
+| Find by Voice offline | worker `sw.js?v=9` active; after an offline reload "Since load: 0 requests" and a Find runs through ("I do not know that one.") |
+| Real camera and microphone (separate profile on the Mac, sound off) | camera "FaceTime HD" and the built-in microphone open; a Find and a Lights Out cycle run through |
+
+- Not checked yet: the new threshold with a real cup in front of the camera (AC-FV-75), planned for the team's listening test.
+- Unclear, not proven: in two runs on version 9, an Enter key event sent 8 s after the offline reload to the focused Find button did nothing; a click 4 s later started the search. Online the same Enter works. Probably the page was not wired up yet 8 s after an offline reload; to be checked again.
+- **F14** (`kit/offline/sw.js`, cache-first shell): a browser that already has an older version keeps it. The worker serves `main.js` and `guidance.js` from its cache, and the worker script itself did not change, so the browser never installs version 9. Seen in the team's own test profile: after the files on the server were updated, the profile still ran version 8. First visits get the current version. Open; needs a Kiro task (for example: check the manifest from the network when online and update the cache when its version changed).

@@ -8,12 +8,12 @@
 
 | | |
 |---|---|
-| Kiro runs | 84 (12 on 29 Nov, 18 on 30 Nov, 47 on 1 Dec, 7 on 2 Dec); run 63 did not start (CLI logged out), and a team script error sent three prompts twice (logged) |
-| Credits | 313.45: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 217.00 of a Kiro Pro plan from 1 Dec 12:31 (1.56 of them wasted by the team's repeated prompts) |
+| Kiro runs | 85 (12 on 29 Nov, 18 on 30 Nov, 47 on 1 Dec, 8 on 2 Dec); run 63 did not start (CLI logged out), and a team script error sent three prompts twice (logged) |
+| Credits | 318.23: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 221.78 of a Kiro Pro plan from 1 Dec 12:31 (1.56 of them wasted by the team's repeated prompts) |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice (not built yet), Grandma's Tapes (cancelled later), one bugfix spec |
 | Tasks done | kit 15 of 15, Haunted Mirror 13 of 13, Find by Voice 15 of 15 (later tasks came from the team's browser findings F10–F12, the review and the voice measurements); each ticked only after the team ran the tests |
-| Tests | 946, all green in 10 runs in a row; 64 of them are fast-check properties |
+| Tests | 953, all green in 10 runs in a row; 66 of them are fast-check properties |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |

@@ -395,3 +395,6 @@ tasks 1–3.
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-FV-63, AC-FV-74, AC-FV-75, P-FV-10
+  - Team, 2 Dec: `npm test` 10 of 10 green (953 tests); muted browser check
+    of the new state passed (Lights Out, Find, offline with worker version 9).
+    Stays open until AC-FV-75 is checked with a real cup (planned 2 Dec 21:00).
