@@ -1,11 +1,21 @@
 # SpectreKit
 
-> Draft. Not public yet. "SpectreKit" and the app names are working titles.
-> Lines marked **[when built]** describe parts that are specified but not built yet; they are checked against the running apps before release.
-
 **Camera and voice never leave your device.**
 
-SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser. There is no account, no server and no tracking.
+SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser: no account, no server, no tracking. **After the first visit both apps work offline**, and a network counter on the page proves it: after an offline reload it shows **"Since load: 0 requests"** (checked in Chrome for both apps, `docs/browser-check-haunted-mirror-2026-12-01.md`).
+
+**Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
+
+> Lines marked **[when built]** describe parts that are not live yet; they are checked against the running apps before release.
+
+## Spec → task → test → hook: one real example
+
+The offline promise above, traced through what Kiro built:
+
+1. **Spec** — `.kiro/specs/spectrekit-core/requirements.md`, REQ-28: *"When the network counter is queried after models are cached and the app is running offline, `requestCount` SHALL be 0."*
+2. **Task** — our browser check found that answers from the app's own offline cache were still counted (finding F11). Kiro added task 14 in `.kiro/specs/spectrekit-core/tasks.md`: *"Do not count shell-cache answers in the network counter"*.
+3. **Test** — `tests/net-cache-hits.test.js` checks that a cached answer carries the header `x-spectrekit-from-cache` and is not counted. The team ran all tests 10 times in a row, green; the browser re-check then showed "Since load: 0 requests" offline.
+4. **Hook** — the `net-guard` hook (`scripts/hooks/net-guard.sh`, wired in `.kiro/agents/builder.json`) stops Kiro itself from adding a third-party URL to the kit or the apps. In run 9 we asked Kiro to write `fetch('https://unpkg.com/pkg')` into `kit/`; Kiro's JSON log shows the write `failed` with "PreToolHook blocked the tool execution: net-guard BLOCKED", and the file was never created (also runs 12 and 21, [build log](docs/kiro-build-log.md)).
 
 | Measured on a weak laptop (Intel Core i5, 4 cores, 8 GB, Chrome) | |
 |---|---|
