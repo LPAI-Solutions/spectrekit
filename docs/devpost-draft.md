@@ -27,7 +27,7 @@ SpectreKit is a skeleton with three blocks: **see**, **hear** and **speak**. We 
 - **Haunted Mirror** looks once when you press Enter and says what is in front of you and on which side: "A cup to your left and a chair in front of you." With WebGPU, a detail button gives a full sentence.
 - **Find by Voice** listens first. You say "find my cup". The app watches through the camera and tells you as soon as it sees the cup: "Cup, to your left." If it does not know a word, it says so: "I do not know that one." **[when built]** An optional guiding sound comes from the side where the cup is and beats faster as the cup moves to the centre of the picture, with a final tone and "Right in front of you." It uses plain Web Audio, no extra download.
 
-No account, no server, no tracking. A network counter on the page shows every request; after the first load it stays at zero, and the apps work offline. **[when built]**
+No account, no server, no tracking. A network counter on the page shows every request; after the first load it stays at zero, and the apps work offline (checked for both apps in Chrome).
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 

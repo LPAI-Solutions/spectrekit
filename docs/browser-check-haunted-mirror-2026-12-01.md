@@ -158,3 +158,19 @@ What the diagnosis logged in every failed run: `getUserMedia` answered within 0.
 - **F12 cause:** the detection loop depended on the window being visible. Partly a test artefact (the test window was in the background), but also a real weakness: a blind user may have the window covered or the screen dark. Fixed by Kiro run 75 (timer-driven loop). **Browser re-check pending:** the test Mac was asleep after 22:20.
 - The team's first guess (the offline worker's download competing with the model load, run 70) was wrong: in the failing runs the worker had not even started. What run 70 added still helps: during a long first cycle the user hears "Still loading." every 10 s instead of silence.
 - The user's own Chrome on the Mac was open during these runs (one process); it was not closed.
+
+## Morning re-check after Kiro runs 72–77, 2 Dec 06:39–06:55
+
+Team work, no Kiro run, no code changed. Commit `7f3d8cf`, sound off (`--mute-audio`, speech output stubbed), indoor test picture, fresh Chrome profile for every run, **without** the throttling switches from the diagnosis above. The frontmost app on the Mac was a terminal, as in the failing runs the night before.
+
+| Check | Result |
+|---|---|
+| **F12:** 5 first visits of Haunted Mirror in a row, first Describe | **5 of 5 sentences** ("A sofa in front of you and a cat to your left.") after 10.5, 13.6, 14.0, 14.9 and 10.7 s; no camera message. F12 counts as fixed (run 75). |
+| Landing page (`index.html`) | title and heading "SpectreKit", safety text, links to both apps; axe-core 4: 0 violations. Only a missing `favicon.ico` (404, cosmetic). |
+| **Find by Voice:** first Find (fake microphone plays a test tone, not speech) | spoken in order: "Loading the vision model…", "Loading the speech model…", "Say what you are looking for, in a short sentence, for example: find my cup.", **"I did not catch that. Say it in a short sentence, for example: find my cup."** (asked again once, automatically), then "I do not know that one." Button back in focus. |
+| Find by Voice: object list | `ul#object-list` with **80 entries**, reachable by Tab (first in the tab order after load); axe-core 4: 0 violations after load and after the Find cycle |
+| Find by Voice: offline | worker `sw.js?v=7` active; after an offline reload the page loads and a Find runs through the same spoken steps; **"Since load: 0 requests"** |
+| **Detail mode** (WebGPU adapter present) | Describe in basic mode first ("A sofa in front of you and a cat to your left."), then Detail: "Still describing." every 10 s, after **37 s** "Two cats laying on a pink blanket with remotes.", badge "Detail mode (WebGPU)"; a second Describe in Detail mode took **36 s**. Detail mode works end to end in the browser. |
+
+- Detail mode is much slower in the browser than the earlier model-only figure in the README (5.4 s median): about 36 s per description on this Mac. The README now gives the browser figure.
+- A real voice was not used (the house was asleep); a run with a real speaker is still open.

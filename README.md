@@ -21,7 +21,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
-**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 32 MB (measured: 32.1 MB). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for Haunted Mirror in Chrome with the network switched off: the page reloads and describes the picture; the offline reload of Find by Voice is not checked yet).
+**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 32 MB (measured: 32.1 MB). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
 
 ## Two apps on one kit
 
@@ -35,7 +35,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 ## What it can and cannot do
 
 - **Basic mode** works in every modern browser. It knows 80 everyday objects (the COCO classes: cup, chair, bottle, laptop, ...) and says on which side of the picture they are.
-- **[when built]** **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers (median 5.4 s per picture on an Intel MacBook Pro with a Core i5 and 8 GB).
+- **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers: about 36 s per description in our browser check on an Intel MacBook Pro with a Core i5 and 8 GB; while it works, the app says "Still describing." every 10 seconds.
 - **Find by Voice** only finds those 80 objects. For anything else it says "I do not know that one."
 - Directions come only from where the object is in the picture: left, in front, right. The apps do not measure distance.
 - Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.
