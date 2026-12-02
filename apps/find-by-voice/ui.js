@@ -173,6 +173,18 @@ export function applyUpdate(update = {}) {
   }
 }
 
+// ─── Heard line (task 20) ─────────────────────────────────────────────────────
+
+/**
+ * Show or clear the "I heard" line (REQ-FV-65). Set as text, so a transcript
+ * is never read as HTML. #heard-line is outside the aria-live region.
+ * @param {string} text '' clears the line
+ */
+export function setHeardLine(text) {
+  const line = el('heard-line');
+  if (line) line.textContent = typeof text === 'string' ? text : '';
+}
+
 // ─── Bindings ────────────────────────────────────────────────────────────────
 
 /**

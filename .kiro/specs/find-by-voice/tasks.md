@@ -398,3 +398,31 @@ tasks 1–3.
   - Team, 2 Dec: `npm test` 10 of 10 green (953 tests); muted browser check
     of the new state passed (Lights Out, Find, offline with worker version 9).
     Stays open until AC-FV-75 is checked with a real cup (planned 2 Dec 21:00).
+
+
+- [ ] 20. **Show what the app heard; resume the audio context (REQ-FV-65, REQ-FV-67)**
+  - Why: team listening test, 2 Dec 21:10: "I did not catch that" again and
+    again, and the heard text is never shown. Team measurement of 1 Dec: 10 of
+    20 single words came back empty.
+  - `kit/hear/index.js`: export `measureSamples(samples)`; `listenOnce` resolves
+    with `{ text, startMs, endMs, durationS, peakPct }` (design §16.1).
+  - `kit/hear/mic-recorder.js`: `start()` awaits `ctx.resume()` when
+    `ctx.state !== 'running'`, before `buffer = []`; refused, throwing or
+    2 s-late `resume()` does not stop `start()` (design §16.2).
+  - `apps/find-by-voice/heard-line.js` (new, pure): `formatHeardLine`,
+    `parseDiagSwitch`, constants.
+  - `ui.js` `setHeardLine`; `index.html` `<p id="heard-line">` directly after
+    `#result-region`; `main.js`: switch read once, line set after a listen
+    without a match, cleared by a match, a cancel word, too long and
+    `beginCycle`.
+  - `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json` "9" ->
+    "10" together; `./heard-line.js` added to `shellUrls`. Haunted Mirror, the
+    landing page and the rest of the kit are not touched. No new dependency,
+    no URL.
+  - Tests, written before the code (red first): `tests/hear-diagnostics.test.js`
+    (new), `tests/find-by-voice-heard-line.test.js` (new), property P-FV-12;
+    `tests/offline-apps.test.js` unchanged.
+  - Browser part (team step): AC-FV-83.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-FV-65, REQ-FV-67, AC-FV-76 – AC-FV-83, P-FV-12

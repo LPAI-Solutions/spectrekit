@@ -52,8 +52,11 @@
       of you, or when you press Escape or Stop.
     </p>
 
-    <!-- Result / error region -->
+    <!-- Result / error region, then what the app heard when nothing matched.
+         The heard line is outside the live region on purpose: a screen reader
+         reads it when the user goes to it, not on every update. -->
     <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+    <p id="heard-line"></p>
 
     <!-- Choose without speaking or typing: a listbox of the 80 objects.
          Filled by main.js from the spoken-names table, sorted A to Z. -->

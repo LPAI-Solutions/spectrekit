@@ -74,6 +74,7 @@ import {
   reduceLights,
   planLightsSettings,
 } from './lights-out.js';
+import { formatHeardLine, parseDiagSwitch } from './heard-line.js';
 
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 // Both paths are made by npm run vendor (scripts/vendor.mjs).
@@ -217,7 +218,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '9';
+export const OFFLINE_VERSION = '10';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -278,6 +279,10 @@ export async function createApp(deps = {}) {
   const docRef = deps.document ?? (typeof document !== 'undefined' ? document : null);
   const setTimer = deps.setTimeout ?? globalThis.setTimeout.bind(globalThis);
   const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout.bind(globalThis);
+
+  // REQ-FV-65: the page address is read once, here. With ?diag=1 the "I heard"
+  // line ends with the two numbers of the listen. Nothing is stored.
+  const diagOn = parseDiagSwitch(deps.locationSearch ?? globalThis.location?.search);
 
   const eventTarget =
     deps.cameraConfig?.eventTarget
@@ -370,6 +375,21 @@ export async function createApp(deps = {}) {
 
   function focusFind() {
     docRef?.getElementById?.('find-btn')?.focus?.();
+  }
+
+  /**
+   * Show what a listen heard when it matched nothing (REQ-FV-65). Shown only:
+   * not spoken, not stored, not logged. `text` is the trimmed transcript.
+   */
+  function showHeard(result, text) {
+    const numbers = diagOn
+      ? { durationS: result?.durationS, peakPct: result?.peakPct }
+      : null;
+    uiMod.setHeardLine?.(formatHeardLine(text, numbers));
+  }
+
+  function clearHeard() {
+    uiMod.setHeardLine?.('');
   }
 
   function unref(t) {
@@ -738,6 +758,7 @@ export async function createApp(deps = {}) {
     state.phase = phase;
     state.cycles += 1;
     state.lastError = null;
+    clearHeard(); // REQ-FV-65: Find, Lights Out and a list choice start here
     uiMod.applyUpdate({ phase });
     offline?.hold?.(); // F12: no worker download in the middle of a cycle
     return token;
@@ -834,16 +855,22 @@ export async function createApp(deps = {}) {
 
         const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
         if (isCancelWord(text)) {
+          clearHeard();
           cancelCycle();
           return;
         }
 
         const found = text ? match(text) : null;
         if (found?.tooLong) {
+          clearHeard();
           endCycle(MESSAGES.tooLong);
           return;
         }
         result = found ?? null;
+        // The line describes the latest listen: a miss shows what was heard
+        // (before the retry or the final message), a match clears it.
+        if (result) clearHeard();
+        else showHeard(heard, text);
       }
       if (!result) {
         endCycle(MESSAGES.unknown);

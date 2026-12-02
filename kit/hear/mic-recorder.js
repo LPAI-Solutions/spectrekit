@@ -22,6 +22,9 @@
 /** Target sample rate required by the ASR models. */
 const TARGET_RATE = 16000;
 
+/** Longest start() waits for ctx.resume() (REQ-FV-67). */
+const RESUME_TIMEOUT_MS = 2000;
+
 /**
  * Create a microphone recorder.
  *
@@ -30,6 +33,8 @@ const TARGET_RATE = 16000;
  *   navigator.mediaDevices.getUserMedia
  * @param {Function} [opts.AudioContext] - defaults to globalThis.AudioContext
  * @param {number}   [opts.targetSampleRate=16000]
+ * @param {number}   [opts.resumeTimeoutMs=2000] longest wait for ctx.resume()
+ * @param {Function} [opts.setTimeout] / [opts.clearTimeout] timers for that wait
  * @returns {{ start(): Promise<void>, stop(): Promise<Float32Array> }}
  */
 export function createMicRecorder(opts = {}) {
@@ -46,6 +51,9 @@ export function createMicRecorder(opts = {}) {
       : globalThis.AudioContext;
 
   const targetRate = opts.targetSampleRate ?? TARGET_RATE;
+  const resumeTimeoutMs = opts.resumeTimeoutMs ?? RESUME_TIMEOUT_MS;
+  const setTimer = opts.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms));
+  const clearTimer = opts.clearTimeout ?? ((id) => globalThis.clearTimeout(id));
 
   /** @type {MediaStream|null} */
   let stream = null;
@@ -58,6 +66,27 @@ export function createMicRecorder(opts = {}) {
 
   /** Captured 1-channel samples at ctx.sampleRate since last start(). */
   let buffer = [];
+
+  /**
+   * Await ctx.resume(), but never longer than resumeTimeoutMs and never
+   * failing: a browser keeps the promise of resume() pending while the page
+   * has had no user gesture, and a refused resume must not stop the attempt
+   * to record. The caller goes on in every case.
+   */
+  async function resumeContext() {
+    if (typeof ctx.resume !== 'function') return;
+    let timer = null;
+    const late = new Promise((resolve) => {
+      timer = setTimer(resolve, resumeTimeoutMs);
+    });
+    try {
+      await Promise.race([Promise.resolve(ctx.resume()), late]);
+    } catch {
+      // refused or thrown: record anyway, the caller sees an empty result
+    } finally {
+      clearTimer(timer);
+    }
+  }
 
   /**
    * Linear-interpolation resample of concatenated samples.
@@ -114,6 +143,13 @@ export function createMicRecorder(opts = {}) {
         source.connect(node);
         node.connect(sink);
         sink.connect(ctx.destination);
+      }
+      if (ctx.state !== 'running') {
+        // The context is made here, long after the user's click, so the
+        // browser may have created it suspended (or interrupted). A
+        // suspended context delivers no samples: wait for it before the
+        // buffer is cleared and recording begins (REQ-FV-67).
+        await resumeContext();
       }
       buffer = [];
     },

@@ -11,10 +11,13 @@
  *                   logging of the failure reason), store recorder + clock
  *   stop()        — finalise a pending listenOnce() and release the
  *                   recorder buffer
- *   listenOnce({ maxDurationMs = 5000 }) → Promise<{ text, startMs, endMs }>
+ *   listenOnce({ maxDurationMs = 5000 }) → Promise<{ text, startMs, endMs,
+ *                 durationS, peakPct }>
  *                 — one short phrase: record, stop at maxDurationMs or on
  *                   stop(), transcribe, resolve. Empty transcript resolves
- *                   with text '' (never an error).
+ *                   with text '' (never an error). durationS (seconds, one
+ *                   decimal) and peakPct (whole percent, 0 – 100) are
+ *                   measured from the recording (measureSamples).
  *
  * Injection (testability, same pattern as kit/see):
  *   config.pipeline   — transformers.js `pipeline` function; the real app
@@ -105,6 +108,36 @@ async function _transcribe(samples) {
   }
 }
 
+// ─── Measuring a recording ────────────────────────────────────────────────────
+
+/** Sample rate of what the recorder returns (interface: mono 16 kHz). */
+const SAMPLE_RATE = 16000;
+
+/**
+ * Two numbers about one recording, from the samples listenOnce() already
+ * holds (REQ-FV-65): its length in seconds with one decimal, and the peak
+ * absolute sample value as a whole percent (0 – 100). They tell "no sound
+ * arrived" from "too quiet" from "misheard". One pass, no new audio
+ * processing; the samples are not kept.
+ *
+ * A NaN sample is ignored; an infinite one counts as full scale.
+ *
+ * @param {ArrayLike<number>} samples
+ * @returns {{ durationS: number, peakPct: number }}
+ */
+export function measureSamples(samples) {
+  const n = samples?.length ?? 0;
+  let peak = 0;
+  for (let i = 0; i < n; i += 1) {
+    const a = Math.abs(samples[i]);
+    if (a > peak) peak = a; // false for NaN
+  }
+  return {
+    durationS: Math.round((n / SAMPLE_RATE) * 10) / 10,
+    peakPct: Math.min(100, Math.round(peak * 100)),
+  };
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
@@ -188,10 +221,13 @@ export async function stop() {
  * Record one short phrase and resolve with its transcript.
  *
  * Records, stops at maxDurationMs or on stop(), transcribes, resolves.
- * An empty transcript resolves with text '' (not an error).
+ * An empty transcript resolves with text '' (not an error). durationS and
+ * peakPct describe the recording as a whole (see measureSamples); both are 0
+ * for an empty recording.
  *
  * @param {{ maxDurationMs?: number }} [options]
- * @returns {Promise<{ text: string, startMs: number, endMs: number }>}
+ * @returns {Promise<{ text: string, startMs: number, endMs: number,
+ *   durationS: number, peakPct: number }>}
  */
 export function listenOnce({ maxDurationMs = 5000 } = {}) {
   if (!_transcriber) {
@@ -232,8 +268,10 @@ export function listenOnce({ maxDurationMs = 5000 } = {}) {
       console.error('kit/hear: recorder stop error —', err);
     }
     const endMs = Math.max(_now(), startMs + 1); // startMs < endMs
+    // Two numbers about the recording, taken before the samples are dropped.
+    const { durationS, peakPct } = measureSamples(samples);
     const text = await _transcribe(samples);
-    resolveOuter({ text, startMs, endMs });
+    resolveOuter({ text, startMs, endMs, durationS, peakPct });
   };
 
   _listenPending = pending;

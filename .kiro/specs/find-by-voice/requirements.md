@@ -750,6 +750,100 @@ by this requirement.
 
 ---
 
+## 16. What the App Heard, and the Microphone Window
+
+Added 2 Dec 2026 after the team listening test of 21:10: a tester heard "I did
+not catch that" again and again, and nobody could tell whether the microphone
+heard nothing, heard the wrong words, or heard the app's own voice, because the
+heard text is never shown. Team measurement of 1 Dec: 10 of 20 single words
+came back as empty text, so the team suspects that little or no audio reaches
+the recogniser in a real browser. Existing numbers are unchanged. The number
+REQ-FV-66 is not used.
+
+**REQ-FV-65** When a listen gives a transcript that matches no class (the cases
+that lead to the retry of REQ-FV-52 or to "I do not know that one."), the
+result region SHALL also show, as a second line, what was heard:
+
+1. For a non-empty transcript the line is **"I heard: "** followed by the
+   transcript, at most 80 characters; a longer transcript is cut at 80
+   characters and **"…"** is added. For an empty transcript (or one of only
+   white space) the line is **"I heard: nothing."**.
+2. Only when the page address contains the switch `?diag=1` (read once from
+   `location.search` when the app starts; nothing is stored), the line SHALL
+   also end with two measured numbers of that listen: **" (S s of sound, level
+   L %)"**. S is the length of the recorded audio in seconds with one decimal.
+   L is the peak absolute sample value of the whole recording as a whole
+   percent (0 – 100). They let a tester tell "no sound arrived" (0.0 s) from
+   "too quiet" (low level) from "misheard" (sound and level fine, wrong
+   words). `kit/hear` SHALL return the two numbers with the transcript, as
+   `durationS` and `peakPct` next to `text`, computed from the samples it
+   already has; no new audio processing. For an empty recording both are 0.
+3. The line is shown only. It SHALL NOT be spoken (the spoken messages stay
+   exactly as they are), SHALL NOT be stored anywhere (no `localStorage`, no
+   `sessionStorage`, no IndexedDB, no cache), SHALL NOT be logged to the
+   console and SHALL NOT be sent anywhere. It is cleared at the next Find, the
+   next Lights Out start and a list choice. It also shows the latest listen
+   only: a listen that matches a class (or is a cancel word) clears it.
+4. The line lives in its own element **`#heard-line`**, directly after the
+   result region and outside every `aria-live` element, so a screen reader
+   does not read the long line on every update and a user can read it on
+   purpose. The safety text and every existing id stay unchanged.
+5. The transcript is inserted as text (`textContent`), never as HTML.
+
+**REQ-FV-67** `kit/hear/mic-recorder.js` creates its `AudioContext` in
+`start()`, which runs long after the user's click, and used to call `resume()`
+only in `stop()`, after the recording. A context that the browser created
+suspended then recorded silence. `start()` SHALL await `ctx.resume()` whenever
+`ctx.state` is not `"running"`, before the buffer is cleared and recording
+begins. A `resume()` that is refused, throws, or does not settle within 2 s
+SHALL NOT stop the recording attempt (Chrome keeps the promise of a
+`resume()` pending without a user gesture; `start()` must not hang). This
+change is right whatever the cause of the empty transcripts is.
+
+**Acceptance criteria**
+
+- AC-FV-76: Without the switch, a transcript that matches no class gives "I
+  heard: <text>" in `#heard-line` and an empty one gives "I heard: nothing.",
+  both without numbers; the same on the retry and on the final "I do not know
+  that one."; a transcript that matches, or is only a cancel word, leaves the
+  line empty. Covered by `tests/find-by-voice-heard-line.test.js`.
+- AC-FV-77: With `?diag=1` the same lines end with " (S s of sound, level L
+  %)", with S and L from the listen; `?diag=10`, `?xdiag=1` and no switch give
+  no numbers. An 85-character transcript is shown as its first 80 characters
+  plus "…"; one of exactly 80 has no "…". Covered by
+  `tests/find-by-voice-heard-line.test.js`.
+- AC-FV-78: `kit/hear` `listenOnce` returns `durationS` and `peakPct` for a fake
+  recording: 32000 samples at 16 kHz with peak 0.25 give 2.0 s and 25 %; an
+  empty recording gives 0 and 0; a peak above 1 gives 100. Covered by
+  `tests/hear-diagnostics.test.js`.
+- AC-FV-79: The line is not spoken (the spoken messages of a cycle are equal
+  with and without it), nothing is written to `sessionStorage`, there is no
+  `console` call, and the line is cleared at the next Find, the next Lights Out
+  start and a list choice. The new module and the new code in `ui.js` and
+  `main.js` name no storage, no cache, no `console` and no network call.
+  Covered by `tests/find-by-voice-heard-line.test.js`.
+- AC-FV-80: In `index.html` `#heard-line` is directly after `#result-region`,
+  is not inside an `aria-live` element and has no `aria-live` itself; every id
+  that existed before is still there once; the safety text is unchanged; a
+  transcript containing "<b>" appears literally and creates no element.
+  Covered by `tests/find-by-voice-heard-line.test.js`.
+- AC-FV-81: With a fake `AudioContext` that starts "suspended" and delivers
+  samples only after `resume()`, the first listen returns those samples
+  (before the change it returned none); `resume()` is not called when the
+  context is already running; a rejected, throwing or never-settling
+  `resume()` does not stop or hang `start()`. Covered by
+  `tests/hear-diagnostics.test.js`.
+- AC-FV-82: `heard-line.js` is in `shell-manifest.json`; `OFFLINE_VERSION` and
+  `version` are equal and each one higher than before this section ("9" →
+  "10"); no URL appears in the new text and code. Covered by
+  `tests/offline-apps.test.js` and `tests/find-by-voice-heard-line.test.js`.
+- AC-FV-83 (team step, Chrome on the MacBook): with `?diag=1` and a spoken
+  sentence the line shows a duration near the length of the recording and a
+  level above 0; with the microphone covered it shows "0.0 s" or a level near
+  0. Not claimed until a person has done it.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check
@@ -770,3 +864,4 @@ without a browser.
 | P-FV-LO-1 | For every sequence of events (start, detection, centred, timeout, escape, button, error), the layer is shown only between a Lights Out start and the first ending event (centred, timeout, escape, button, error), and never after an ending event until the next start. A start while a search is still running is ignored | `fc.array(fc.constantFrom('start','detection','centred','timeout','escape','button','error'))`, run on the pure model (`lights-out.js`) and through `main.js` with the real search loop, player and bindings |
 | P-FV-LO-2 | The user's speak and guidance settings after a Lights Out search equal the settings before it, for every starting combination; during the search both are on | `fc.boolean()` × `fc.boolean()` × the ending event, through `main.js` (state, checkboxes, `sessionStorage`, `speak.setEnabled`) |
 | P-FV-LO-3 | While the layer is shown, the result region and the Find, Lights Out and Stop controls are not `aria-hidden` and not `inert`, and neither is any ancestor; the layer is `aria-hidden`, has no `tabindex` and contains nothing | `fc.array(fc.constantFrom(phases))` with the layer on or off, on the real `index.html` and `ui.js` |
+| P-FV-12 | The shown line is always `"I heard: "` + a prefix of the transcript of at most 80 characters (+ `"…"` when the transcript was cut), or `"I heard: nothing."` for an empty or white-space transcript; with the switch it is followed by `" (S s of sound, level L %)"` and without it by nothing; `0 ≤ L ≤ 100`, and S and L are the numbers `kit/hear` makes from the samples | `fc.fullUnicodeString()` (also > 80 characters and white space) × `fc.array(fc.float({ min: -3, max: 3, noNaN: true }))` as samples × `fc.boolean()` for the switch, through `kit/hear` `measureSamples` and `formatHeardLine`, and through `main.js` for a sample of the cases |

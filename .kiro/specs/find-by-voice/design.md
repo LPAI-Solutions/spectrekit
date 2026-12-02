@@ -832,3 +832,154 @@ made by what the user or the device does: a click or key on the button,
 button, a camera error. No handler is called directly.
 
 P-FV-LO-3 runs on the real `index.html` (parsed) and real `ui.js`.
+
+
+---
+
+## 16. What the App Heard, and the Microphone Window (REQ-FV-65, REQ-FV-67)
+
+Why: in the team listening test (2 Dec 21:10) nobody could tell from the page
+whether the microphone heard nothing, the wrong words, or the app's own voice.
+Two changes: the app shows the heard text (with two measured numbers on
+request), and the recorder makes sure its audio context is running.
+
+### 16.1 `kit/hear/index.js`: the two numbers
+
+`measureSamples(samples) -> { durationS, peakPct }` is a new pure export.
+
+- `durationS = round(samples.length / 16000 * 10) / 10` (one decimal). 16000
+  is the rate the recorder interface already promises ("mono 16 kHz").
+- `peakPct = min(100, round(max |sample| * 100))`. A `NaN` sample is ignored
+  (a comparison with `NaN` is false); an infinite one counts as 100.
+- An empty recording gives `{ durationS: 0, peakPct: 0 }`.
+
+`listenOnce` resolves with `{ text, startMs, endMs, durationS, peakPct }`.
+`finalize()` already holds the samples returned by `recorder.stop()`; it calls
+`measureSamples` on them before it transcribes. One pass over an array that
+exists anyway: no resampling, no filtering, no copy. The samples are still
+discarded after transcription (REQ-FV-12); only two numbers leave the module.
+A failed `recorder.stop()` gives the empty array and so 0 and 0.
+
+### 16.2 `kit/hear/mic-recorder.js`: resume in `start()`
+
+```
+start()
+  stream, ctx and the node graph as before
+  if ctx.state !== 'running'          // 'suspended' or 'interrupted'
+    await resumeContext()             // before the buffer is cleared
+  buffer = []                         // recording begins
+```
+
+`resumeContext()` calls `ctx.resume()` (skipped when the context has no
+`resume`), races it against a timer (`resumeTimeoutMs`, default 2000, option
+for tests) and swallows a rejection or a throw. Reason for the timer: in
+Chrome the promise of `resume()` stays pending while the page has had no user
+gesture. Without a limit that case would turn "records silence" into "never
+starts listening", which is worse. After the limit the recording attempt goes
+on as before. The timer is cleared in every case. The `resume()` call in
+`stop()` stays; it is harmless.
+
+Open question for the browser check (AC-FV-83): whether Chrome and Safari
+resume the context here. The page has had the Find click, which gives sticky
+user activation in Chrome; Safari wants a gesture closer in time. The numbers
+of REQ-FV-65 are how a tester finds out.
+
+### 16.3 `heard-line.js` (new, pure, no imports)
+
+```
+HEARD_PREFIX    = 'I heard: '
+HEARD_NOTHING   = 'I heard: nothing.'
+HEARD_MAX_CHARS = 80
+parseDiagSwitch(search) -> boolean       // URLSearchParams(search).get('diag') === '1'
+formatHeardLine(transcript, measured|null) -> string
+```
+
+- `transcript` blank (empty or white space only) -> `HEARD_NOTHING`.
+- Otherwise `HEARD_PREFIX + t`, where `t` is the transcript, or its first 80
+  code points followed by `…` when it has more than 80. Code points
+  (`Array.from`), so a cut never splits a surrogate pair. Exactly 80 is not cut.
+- `measured` is `null` without the switch. With it, the line ends with
+  `" (" + S.toFixed(1) + " s of sound, level " + L + " %)"`. A missing or
+  non-finite value counts as 0; `L` is rounded and clamped to 0 – 100.
+- The module has no DOM, storage, console or network code, so P-FV-12 runs on
+  it directly. It is a new file because `ui.js` is DOM code and `main.js`
+  is wiring; the shell manifest lists it (16.6).
+
+### 16.4 Page and `ui.js`
+
+```html
+<p id="result-region" aria-live="assertive" aria-atomic="true"></p>
+<p id="heard-line"></p>
+```
+
+`#heard-line` is a sibling directly after the result region, so it is not
+inside the live region and has no live attribute: the line is read when the
+user goes to it (browse mode, VoiceOver cursor), not on every update. It is
+not a Tab stop, so the Tab order is unchanged. No new style is needed. The
+safety text, the other elements and all existing ids are untouched.
+
+`ui.setHeardLine(text)` sets `textContent` on `#heard-line` (`''` clears it)
+and does nothing when the element is absent. It never uses `innerHTML`, so a
+transcript such as `<b>cup</b>` appears literally.
+
+### 16.5 `main.js`
+
+- `createApp` reads the switch once: `diagOn = parseDiagSwitch(deps.locationSearch
+  ?? globalThis.location?.search)`. The name `locationSearch` is used because
+  `deps.search` is already the search loop. Nothing is stored.
+- After every listen of the Find loop, with `text` the trimmed transcript:
+
+```
+cancel word                    clearHeard(); cancelCycle()
+text is too long (REQ-FV-45)   clearHeard(); endCycle(tooLong)
+match is a class (or ambiguous) clearHeard()
+no match / empty text          setHeardLine(formatHeardLine(text, diagOn ? {durationS, peakPct} : null))
+```
+
+  The no-match case is the one that leads to the retry (first listen) or to
+  "I do not know that one." (second listen). The second listen replaces the
+  line of the first, so the line always describes the latest listen. A listen
+  that matches clears it, so "I heard: nothing." never stands next to
+  "Looking for cup." The confirmation listen (`confirm`) is not changed.
+- `beginCycle` clears the line. Find, Lights Out and a list choice all start
+  through `beginCycle`, so the three clear points of REQ-FV-65 are one line.
+- `say()`, the messages and the speech calls are not changed. The line is not
+  passed to `kit/speak`, `console`, storage or the network.
+
+### 16.6 Shell
+
+A file is added (`heard-line.js`), so `OFFLINE_VERSION` in `main.js` and
+`version` in `shell-manifest.json` change together from `"9"` to `"10"`, and
+`./heard-line.js` is added to `shellUrls` (after `./lights-out.js`). `kit/hear`
+files are already in the shell. Haunted Mirror, the landing page and the rest
+of the kit are not touched.
+
+### 16.7 Tests
+
+- `tests/hear-diagnostics.test.js` (new): `measureSamples` examples and
+  property; `listenOnce` with a fake recorder (32000 samples at 16 kHz, peak
+  0.25 -> 2.0 / 25; empty -> 0 / 0; peak 3 -> 100; `stop()` path); the real
+  `createMicRecorder` with a fake `AudioContext` that starts suspended and
+  delivers samples only after `resume()` (red before REQ-FV-67), already
+  running (no `resume()` call), a rejected, a throwing and a never-settling
+  `resume()`.
+- `tests/find-by-voice-heard-line.test.js` (new): `heard-line.js` examples and
+  P-FV-12; the app through `createApp` with the real `ui.js` on hand-written
+  DOM fakes (as `tests/find-by-voice-main.test.js`): lines with and without
+  the switch, retry and final, clear points, spoken messages equal with and
+  without the line, no `sessionStorage` writes, literal `<b>`; static checks on
+  `index.html` and the source of the new code.
+- `tests/offline-apps.test.js` runs unchanged (manifest covers the import graph
+  of `main.js`, versions equal).
+
+### 16.8 Known limits
+
+- The numbers describe the recording as a whole. One loud click gives a high
+  peak even when speech is quiet; `level` is a peak, not loudness.
+- The numbers are measured after resampling to 16 kHz, so a peak between two
+  samples of the original can read slightly lower.
+- The line shows what the speech model returned, not what the person said. It
+  shows nothing about the app's own voice being picked up, except that a
+  transcript of the app's own prompt is easy to recognise in it.
+- Anyone who can edit the address bar can switch the numbers on; they contain
+  no personal data (a duration and a percentage).
