@@ -196,6 +196,31 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 - P-15: For any sequence of cache hits and network answers, `requestCount` equals the number of network answers and `totalBytes` equals the sum of their bytes.
 
+**REQ-41** (browser finding F14, 2 Dec 19:40) When the device is online, a visitor who already has an older version of an app SHALL get the current version at the latest on the next page load after the files on the server changed. The page SHALL never mix files of two versions in one load. Cause: the worker serves the shell cache-first, the version number lives in `main.js` and `shell-manifest.json`, which come from the old cache, and neither `apps/<app>/sw.js` nor `kit/offline/sw.js` changed, so the browser never installed a new worker. Mechanism (kept small):
+
+1. On every navigation request, the worker SHALL fetch `shell-manifest.json` (next to the worker) from the network with `cache: 'no-store'` and a time limit of 3000 ms (`MANIFEST_TIMEOUT_MS`). The limit covers the manifest request only.
+2. When the network manifest has a `version` that differs from the version of the shell cache the worker serves, the worker SHALL precache every file of the new manifest into a new cache named for the new version (bypassing the browser's HTTP cache, `cache: 'reload'`), then switch to that cache, then delete the older shell caches, and SHALL answer that navigation and the files it loads from the new cache.
+3. When the versions are equal, the worker SHALL NOT precache and SHALL NOT delete anything.
+4. When the manifest cannot be fetched in time (offline, slow network, error status, no valid manifest), or the precache of the new shell fails, the worker SHALL serve the cached version as before and SHALL NOT delete any cache; a partly filled new cache is removed.
+5. Offline behaviour stays as in REQ-28, REQ-31 and REQ-39: the manifest check is made by the worker, not by the page, so it is never recorded by `kit/net`; every answer from a shell cache keeps `x-spectrekit-from-cache: 1`. Caches that do not belong to the shell (the model cache of transformers.js) are never touched.
+6. Only `kit/offline/` changes. The apps' own logic does not change. `OFFLINE_VERSION` and the manifest `version` of both apps are raised by one together, so this change reaches the browsers that run the fixed worker.
+
+**Acceptance criteria (REQ-41)**
+
+- AC-56: With cached version "8" and a network manifest "9", a navigation is answered with the version-9 files from `spectrekit-shell-v9`, the files it loads are version 9, `spectrekit-shell-v8` is deleted, and the manifest request had `cache: 'no-store'`.
+- AC-57: With equal versions there is no precache and no deletion; the only request is the manifest check.
+- AC-58: When the manifest request fails, answers with an error status, returns something that is not a manifest, or takes longer than 3000 ms (not before), the cached version is served and nothing is deleted.
+- AC-59: When the precache of the new version fails, the cached version is served, the half-filled new cache is removed and nothing else is deleted.
+- AC-60: Offline, a reload is answered from the shell cache, every answer carries `x-spectrekit-from-cache: 1` (also after an update), and the page counter `requestCount` is 0.
+- AC-61: A cache that is not a shell cache (`transformers-cache`) is not deleted by an update.
+- AC-62: A request that is not a navigation causes no manifest request; two navigations at the same time cause one precache; a navigation to an address that is not in the shell (for example `?diag=1`) is checked too.
+- AC-63: Both apps' `OFFLINE_VERSION` equal their manifest `version`, raised by one (Find by Voice "13", Haunted Mirror "7"); `kit/offline` has no URL in code.
+- AC-64 (team step, Chrome): with a profile that runs an older version, after the files on the server changed, one reload shows the new version (the cache name and the version shown in DevTools); with the network off the reload still works and the panel shows "Since load: 0 requests". Not claimed until a person has done it.
+
+**Property**
+
+- P-16: For any sequence of server version changes, online loads, offline loads and worker restarts, every load is served entirely from one version, an online load is served from the newest server version, an offline load from the version cached last, and exactly one shell cache exists after each load.
+
 ---
 
 ## 9. Spoken-Names Table (`kit/see/spoken-names.js`)

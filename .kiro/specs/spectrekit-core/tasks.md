@@ -115,3 +115,13 @@ requirements.md. Tests are included in the same run as the code.
   - Bump the shell version to `6` (Haunted Mirror) and `7` (Find by Voice) in both `shell-manifest.json` files and both `main.js` `OFFLINE_VERSION`.
   - Tests in `tests/see-timer-loop.test.js` with fake timers: rAF present but never calling back still gives results (`AC-53`), normal case and injected `requestFrame` unchanged (`AC-54`), back-off unchanged (`AC-55`).
   - → REQ-40
+
+- [ ] 16. **A returning visitor gets the current version (browser finding F14)**
+  - Spec first (done): REQ-41, AC-56 – AC-64, P-16 in `requirements.md`; design §3.12.
+  - Tests first, red against the old `kit/offline`, in `tests/offline-update.test.js`: fake `caches` and server with cached "8" and network "9" → navigation answered from the new cache with version-9 files, old cache deleted (`AC-56`); equal → no precache (`AC-57`); manifest fails, error status, no manifest, or longer than 3 s → cached version, nothing deleted (`AC-58`); precache fails → cached version, new cache removed (`AC-59`); offline → counter 0 and header `x-spectrekit-from-cache` on every shell answer (`AC-60`); model cache untouched (`AC-61`); non-navigation, parallel and `?diag=1` navigations (`AC-62`); versions raised, no URL in code (`AC-63`); property P-16 with fast-check.
+  - In `kit/offline/sw-core.js` add `MANIFEST_TIMEOUT_MS`, `fetchNetworkManifest()` and `updateShellIfChanged()`.
+  - In `kit/offline/sw.js` check for an update on every navigation (one shared check), then switch state and delete old shell caches.
+  - Bump the shell version to `13` (Find by Voice) and `7` (Haunted Mirror) in both `shell-manifest.json` files and both `main.js` `OFFLINE_VERSION`. No change to `register.js`, to the apps' logic or to `kit/net`.
+  - Team step `AC-64` in Chrome is open.
+  - Not ticked: the tests were written but not run (no shell in the session that wrote them). Tick only after `npm test` is green, and the new file has been seen red against the old `kit/offline` first.
+  - → REQ-41

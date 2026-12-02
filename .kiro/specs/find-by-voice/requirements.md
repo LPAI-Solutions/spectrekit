@@ -1018,6 +1018,30 @@ in the README, and SHALL NOT change any behaviour to do so:
 
 ---
 
+## 19. A Returning Visitor Gets the Current Version
+
+Added 2 Dec 2026 after the team browser check of 19:40
+(`docs/browser-check-haunted-mirror-2026-12-01.md`, finding F14): a profile
+that had offline version 8 still ran version 8 after the files on the server
+were updated to version 9. Existing numbers are unchanged.
+
+**REQ-FV-68** A visitor who already has an older version of Find by Voice SHALL
+get the current version at the latest on the next page load after the files on
+the server changed, without mixing files of two versions in one load, and the
+app SHALL still work offline as in REQ-FV-46 (the page counter shows "Since
+load: 0 requests"). The mechanism is in the kit worker and is specified in
+spectrekit-core **REQ-41** (AC-56 – AC-64, design §3.12); the app's own logic
+does not change. The only change in this app is that `OFFLINE_VERSION` and the
+manifest `version` are raised together by one ("12" → "13"). Opening the app
+as `?diag=1` is a navigation and is checked like any other (AC-62).
+
+- AC-FV-97: `OFFLINE_VERSION` and `version` in `shell-manifest.json` are equal
+  and at least "13". Covered by `tests/offline-apps.test.js` and
+  `tests/offline-update.test.js`. The update behaviour itself is covered by
+  the tests of spectrekit-core REQ-41.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check

@@ -451,6 +451,84 @@ The shell files changed (`kit/see/index.js` is in both manifests), so the
 shell version is bumped together with `OFFLINE_VERSION` in both apps
 (Haunted Mirror `6`, Find by Voice `7`).
 
+### 3.12 A returning visitor gets the current version (REQ-41, finding F14)
+
+Measured by the team: after the files on the server were updated to offline
+version 9, a profile that had version 8 still ran version 8. The worker
+answers `main.js` and `shell-manifest.json` from the old cache, so the
+version number the page sees never changes, and the worker script and its
+imports did not change, so the browser never installs a new worker.
+
+Chosen mechanism: the worker asks the network for the manifest on every
+navigation. Two new functions in `kit/offline/sw-core.js`, `sw.js` keeps the
+state:
+
+```js
+export const MANIFEST_TIMEOUT_MS = 3000;
+
+/** Network manifest or null (never throws). cache: 'no-store', 3 s limit. */
+export async function fetchNetworkManifest({ fetchImpl, manifestUrl, timeoutMs, setTimer, clearTimer }) {}
+
+/**
+ * null when nothing changes. Otherwise the new shell is precached under
+ * cacheName(version) and { version, name, shellUrls } is returned. A failed
+ * precache removes the new cache and returns null.
+ */
+export async function updateShellIfChanged({ caches, fetchImpl, manifestUrl, currentVersion, toShellUrls, timeoutMs, setTimer, clearTimer }) {}
+```
+
+In `sw.js` the fetch handler, for a request with `mode === 'navigate'` and a
+known state, awaits one shared check (`_checkForUpdate`). If it returns a new
+shell, the handler sets `_version`, `_currentCacheName` and `_shellUrls`, then
+runs the existing `handleActivate` to delete the older shell caches, then
+answers through `handleFetch` as before, which now reads the new cache. The
+order is precache, switch, delete: a failure at any step before the switch
+leaves the old cache in use and intact. One shared promise means two
+navigations at once cause one precache.
+
+Why every navigation and not only shell URLs: Find by Voice is also opened as
+`?diag=1`. That address is not in the shell list, so the HTML would come from
+the network while `main.js` came from the cache. Checking every navigation
+makes the shell current before the page asks for its files, so the page and
+its files are of one version.
+
+Why `cache: 'reload'` for the precache: a static host sends `max-age`, and
+`fetch` in a worker uses the HTTP cache. Without `reload`, the "new" cache
+could be filled with the old files, which is the mix the requirement forbids.
+
+Why not the alternatives:
+
+- Stale-while-revalidate (serve the old shell, update in the background):
+  the visitor gets the new version one load later than REQ-41 allows.
+- Network-first for the whole shell: every online load downloads the shell
+  again, and a slow network delays the page. The manifest is one small file
+  with a 3 s limit.
+- Waiting for the browser's own worker update: it depends on the worker
+  script changing, which is the cause of F14.
+- `skipWaiting` plus a page reload message: needs changes in the apps, which
+  REQ-41 rules out, and reloads a page under the user's hands.
+
+No registration change is needed. `updateViaCache: 'none'` in `register.js`
+would only make the browser notice a changed worker script sooner; the check
+above does not depend on it. This release changes `kit/offline/sw.js`, so
+browsers install the fixed worker through the browser's normal update check;
+the version bump (Haunted Mirror `7`, Find by Voice `13`) renames the cache
+and the `?v=` of the register URL as before.
+
+The worker's `self.fetch` is not the page's `fetch`. `kit/net` wraps only the
+page, so the manifest check is never counted, online or offline (REQ-28).
+
+Known limits, not changed here:
+
+- The update blocks the navigation until the new shell is cached. The shell is
+  about 42 MB on a first visit (measured, F10), so an update on a slow
+  connection can take as long as a first visit. The 3 s limit covers only the
+  manifest request.
+- A page that was loaded before the switch and stays open in another tab can
+  load a later file (for example the lazily imported transformers.js) from the
+  new cache, because the old cache is deleted. Reloading that tab fixes it.
+- Both apps have their own worker and cache, so each checks its own manifest.
+
 ---
 
 ## 4. Error Handling
@@ -512,6 +590,7 @@ The following properties hold for all valid inputs and are suitable for
 | P-10 | after `cancel()`, `isSpeaking()` is `false` and queue length is 0, regardless of prior state | arbitrary prior call sequence |
 | P-11 | a `Detection` with `score` outside [0, 1] is rejected or clamped before emission | `fc.float({min:-1, max:2})` |
 | P-15 | for any mix of marked (cache) and unmarked (network) responses, `requestCount` equals the number of unmarked ones and `totalBytes` their byte sum | `fc.array(fc.record({fromCache: fc.boolean(), bytes: fc.nat()}))` |
+| P-16 | for any sequence of server version changes, online loads, offline loads and worker restarts, every load is served from one version; online loads from the newest, offline loads from the last cached version; one shell cache remains (REQ-41) | `fc.array(fc.constantFrom('deploy','online','offline','restart'))` on the real `sw.js` with a fake `caches` and server |
 
 ---
 

@@ -15,7 +15,7 @@
  * warm. This layer caches only the app shell and self-hosted WASM/vendor
  * files listed by the app in its shell manifest.
  *
- * REQ-29, REQ-30, REQ-31
+ * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41
  */
 
 /**
@@ -172,4 +172,118 @@ export async function handleFetch({
     await cache.put(url, response);
   }
   return response;
+}
+
+
+// ─── Update check on navigation (REQ-41, finding F14) ───────────────────────
+
+/** Time limit for the manifest request of the update check. */
+export const MANIFEST_TIMEOUT_MS = 3000;
+
+/** A manifest needs a version and a list of shell files. */
+function isManifest(value) {
+  return Boolean(value) && typeof value === 'object'
+    && Boolean(value.version) && Array.isArray(value.shellUrls);
+}
+
+/**
+ * Fetch shell-manifest.json from the network, never from a cache
+ * (`cache: 'no-store'`), with a time limit. Resolves with the manifest, or
+ * with null when the request fails, answers with an error status, returns
+ * something that is not a manifest, or takes longer than the limit. Never
+ * throws. The request is aborted when the limit is reached.
+ *
+ * @param {{ fetchImpl: Function, manifestUrl: string, timeoutMs?: number,
+ *           setTimer?: Function, clearTimer?: Function }} deps
+ *   setTimer(callback, ms) and clearTimer(id) are test hooks.
+ * @returns {Promise<{version: string, shellUrls: string[]}|null>}
+ */
+export async function fetchNetworkManifest({
+  fetchImpl,
+  manifestUrl,
+  timeoutMs = MANIFEST_TIMEOUT_MS,
+  setTimer = (callback, ms) => globalThis.setTimeout(callback, ms),
+  clearTimer = (id) => globalThis.clearTimeout(id),
+}) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timerId;
+  const timedOut = new Promise((resolve) => {
+    timerId = setTimer(() => {
+      controller?.abort();
+      resolve(null);
+    }, timeoutMs);
+  });
+
+  const loaded = (async () => {
+    try {
+      const response = await fetchImpl(manifestUrl, {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
+      if (!response || !response.ok) return null;
+      const manifest = await response.json();
+      return isManifest(manifest) ? manifest : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  try {
+    return await Promise.race([loaded, timedOut]);
+  } finally {
+    clearTimer(timerId);
+  }
+}
+
+/**
+ * Compare the network manifest with the version the worker serves. When the
+ * version differs, precache the new shell into a cache named for the new
+ * version. Nothing is deleted and no state is switched here: the caller does
+ * that with the returned value (precache, switch, delete, in that order).
+ *
+ * Returns null, and leaves every existing cache as it was, when the manifest
+ * cannot be had in time, has the same version, or the precache fails (a half
+ * filled new cache is removed).
+ *
+ * The shell files are fetched with `cache: 'reload'`: a static host sends
+ * max-age, and without it the "new" cache could be filled with old files.
+ *
+ * @param {{ caches: Object, fetchImpl: Function, manifestUrl: string,
+ *           currentVersion: string, toShellUrls: (manifest: Object) => string[],
+ *           timeoutMs?: number, setTimer?: Function, clearTimer?: Function }} deps
+ *   toShellUrls - resolves the manifest's entries to absolute URLs
+ * @returns {Promise<{version: string, name: string, shellUrls: string[]}|null>}
+ */
+export async function updateShellIfChanged({
+  caches,
+  fetchImpl,
+  manifestUrl,
+  currentVersion,
+  toShellUrls,
+  timeoutMs,
+  setTimer,
+  clearTimer,
+}) {
+  const manifest = await fetchNetworkManifest({
+    fetchImpl, manifestUrl, timeoutMs, setTimer, clearTimer,
+  });
+  if (!manifest) return null;
+
+  const version = String(manifest.version);
+  if (version === String(currentVersion)) return null;
+
+  const name = cacheName(version);
+  const shellUrls = toShellUrls(manifest);
+  try {
+    await handleInstall({
+      caches,
+      name,
+      shellUrls,
+      fetchImpl: (url) => fetchImpl(url, { cache: 'reload' }),
+    });
+  } catch {
+    try { await caches.delete(name); } catch { /* nothing more to undo */ }
+    return null;
+  }
+  return { version, name, shellUrls };
 }

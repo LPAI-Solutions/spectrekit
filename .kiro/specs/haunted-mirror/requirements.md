@@ -409,6 +409,21 @@ load.
   the page reloads, the worker shows "activated and is running", Describe
   works with the cached model, and the panel shows "Since load: 0 requests".
 
+**REQ-HM-47** (browser finding F14) A visitor who already has an older version
+of Haunted Mirror SHALL get the current version at the latest on the next page
+load after the files on the server changed, without mixing files of two
+versions in one load, and the app SHALL still work offline as in REQ-HM-41.
+The mechanism is in the kit worker and is specified in spectrekit-core
+**REQ-41** (AC-56 – AC-64, design §3.12); the app's own logic does not change.
+The only change in this app is that `OFFLINE_VERSION` and the manifest
+`version` are raised together by one ("6" → "7"), so this change reaches the
+browsers that run the fixed worker.
+
+- AC-HM-57: `OFFLINE_VERSION` and `version` in `shell-manifest.json` are equal
+  and at least "7". Covered by `tests/offline-apps.test.js` and
+  `tests/offline-update.test.js`. The update behaviour itself is covered by
+  the tests of spectrekit-core REQ-41.
+
 ---
 
 ## 13. First Visit

@@ -49,7 +49,17 @@
  *
  * No third-party URLs, no new dependencies.
  *
- * REQ-29, REQ-30, REQ-31
+ * Updates (REQ-41, finding F14): the shell is served cache-first, so the
+ * version number inside it can never reveal a new release. On every
+ * navigation the worker therefore asks the network for shell-manifest.json
+ * (cache: 'no-store', 3 s limit). If its version differs from the cached one,
+ * it precaches the new shell, switches to it, deletes the older shell caches
+ * and answers the navigation from the new cache. If the manifest cannot be
+ * had in time (offline, slow), the cached version is served as before. The
+ * check uses the worker's own fetch, so the page's network counter never
+ * sees it.
+ *
+ * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41
  */
 
 /* global self, caches */
@@ -59,6 +69,7 @@ import {
   handleInstall,
   handleActivate,
   handleFetch,
+  updateShellIfChanged,
 } from './sw-core.js';
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -67,10 +78,14 @@ import {
 // restarted the worker (install and activate do not run again then).
 
 let _currentCacheName = '';
+let _version = '';
 let _shellUrls = [];
 let _swOrigin = '';
 /** @type {Promise<void>|null} */
 let _restoring = null;
+/** The update check that is running, shared by all navigations (REQ-41). */
+/** @type {Promise<void>|null} */
+let _updating = null;
 
 function _manifestUrl() {
   // The manifest lives next to the service worker URL.
@@ -91,14 +106,20 @@ async function _loadManifest({ preferCache = false } = {}) {
   return manifest;
 }
 
-function _applyManifest(manifest) {
+/** Absolute shell URLs of a manifest; the manifest itself is always one. */
+function _shellUrlsOf(manifest) {
   const manifestUrl = _manifestUrl();
   const urls = manifest.shellUrls.map(
     (entry) => new URL(entry, self.location.href).href,
   );
   if (!urls.includes(manifestUrl)) urls.push(manifestUrl);
+  return urls;
+}
+
+function _applyManifest(manifest) {
   _swOrigin = new URL(self.location.href).origin;
-  _shellUrls = urls;
+  _shellUrls = _shellUrlsOf(manifest);
+  _version = String(manifest.version);
   _currentCacheName = cacheName(manifest.version);
 }
 
@@ -153,6 +174,45 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// ─── Update check (REQ-41, finding F14) ──────────────────────────────────────
+
+/**
+ * Ask the network for the manifest. When its version differs from the one
+ * served, precache the new shell, switch to it, then delete the older shell
+ * caches. Never throws: on any failure the cached version stays in use.
+ * Navigations that arrive while a check runs wait for the same one.
+ *
+ * @returns {Promise<void>}
+ */
+function _checkForUpdate() {
+  if (!_updating) {
+    _updating = (async () => {
+      try {
+        const next = await updateShellIfChanged({
+          caches,
+          fetchImpl: self.fetch.bind(self),
+          manifestUrl: _manifestUrl(),
+          currentVersion: _version,
+          toShellUrls: _shellUrlsOf,
+        });
+        if (!next) return;
+        // Precached: switch first, then delete what is older.
+        _shellUrls = next.shellUrls;
+        _version = next.version;
+        _currentCacheName = next.name;
+        try {
+          await handleActivate({ caches, currentName: next.name });
+        } catch (err) {
+          console.warn('[kit/offline/sw] update: old shell caches not deleted:', err);
+        }
+      } catch (err) {
+        console.warn('[kit/offline/sw] update check failed:', err);
+      }
+    })().finally(() => { _updating = null; });
+  }
+  return _updating;
+}
+
 // ─── Fetch ───────────────────────────────────────────────────────────────────
 
 self.addEventListener('fetch', (event) => {
@@ -165,6 +225,11 @@ self.addEventListener('fetch', (event) => {
         await _ensureState();
       } catch {
         // No manifest available: nothing is a shell URL, fall through below.
+      }
+      // A page load: make sure the shell is the current version before the
+      // page asks for its files, so one load never mixes two versions.
+      if (event.request.mode === 'navigate' && _currentCacheName) {
+        await _checkForUpdate();
       }
       const result = await handleFetch({
         caches,
