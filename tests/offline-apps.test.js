@@ -107,6 +107,26 @@ function functionBody(src, name) {
   return src.slice(start, end);
 }
 
+/** href/src values of the <script> and <link> tags of a page, as written. */
+function pageReferences(html) {
+  return [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** An inline data: URI is not a file the page loads. Only data:, not http(s). */
+const isDataUri = (ref) => /^data:/i.test(ref);
+
+/**
+ * Every reference that is not a data: URI must be relative (no other scheme)
+ * and its file must be in `listed` (a Set of absolute paths).
+ */
+function assertPageRefsListed(refs, listed, baseDir) {
+  for (const ref of refs) {
+    if (isDataUri(ref)) continue;
+    assert.ok(!/^[a-z][a-z0-9+.-]*:/i.test(ref), `${ref} is not a URL`);
+    assert.ok(listed.has(path.resolve(baseDir, ref)), `index.html reference ${ref} is in the manifest`);
+  }
+}
+
 let vendored;
 before(async () => { vendored = await vendorTargets(); });
 
@@ -154,12 +174,9 @@ for (const app of APPS) {
       assert.ok(listed.has(path.join(appDir(app), 'shell-manifest.json')), 'the manifest itself');
 
       const html = read(path.join(appDir(app), 'index.html'));
-      const refs = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-      assert.ok(refs.length >= 2, 'index.html loads a script and a stylesheet');
-      for (const ref of refs) {
-        assert.ok(!/^[a-z][a-z0-9+.-]*:/i.test(ref), `${ref} is not a URL`);
-        assert.ok(listed.has(path.resolve(appDir(app), ref)), `index.html reference ${ref} is in the manifest`);
-      }
+      const refs = pageReferences(html);
+      assert.ok(refs.filter((r) => !isDataUri(r)).length >= 2, 'index.html loads a script and a stylesheet');
+      assertPageRefsListed(refs, listed, appDir(app));
     });
 
     it('lists the self-hosted transformers.js and all four ONNX WASM files of npm run vendor', () => {
@@ -180,6 +197,34 @@ for (const app of APPS) {
     });
   });
 }
+
+// ─── Rule for the page references (data: URIs are skipped) ──────────────────
+
+describe('page references: data: URIs are skipped, other URLs are not', () => {
+  const dir = path.join(ROOT, 'apps', 'some-app');
+  const listed = new Set([path.join(dir, 'styles.css')]);
+  const icon = '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27x%27%3E%3C/svg%3E">';
+
+  it('a data: href is skipped (also in upper case)', () => {
+    const refs = pageReferences(`${icon}<link rel="icon" href="DATA:image/png;base64,AAAA">`);
+    assert.equal(refs.length, 2);
+    assert.doesNotThrow(() => assertPageRefsListed(refs, listed, dir));
+  });
+
+  it('a relative href must be in the manifest', () => {
+    const refs = pageReferences(`${icon}<link rel="stylesheet" href="styles.css">`);
+    assert.doesNotThrow(() => assertPageRefsListed(refs, listed, dir));
+    const missing = pageReferences('<link rel="stylesheet" href="other.css">');
+    assert.throws(() => assertPageRefsListed(missing, listed, dir), /other\.css/);
+  });
+
+  it('an http or https href still fails', () => {
+    for (const url of ['https://example.com/a.css', 'http://example.com/a.js']) {
+      const refs = pageReferences(`<script src="${url}"></script>`);
+      assert.throws(() => assertPageRefsListed(refs, listed, dir), /is not a URL/);
+    }
+  });
+});
 
 // ─── The app's worker and registration ───────────────────────────────────────
 
