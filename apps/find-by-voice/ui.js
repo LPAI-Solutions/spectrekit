@@ -101,6 +101,9 @@ const DISABLED_PHASES = new Set([
   'loading', 'listening', 'confirming', 'searching',
 ]);
 
+/** Phases in which the Stop button is enabled: a cycle is running. */
+const STOP_PHASES = new Set(['listening', 'confirming', 'searching']);
+
 /**
  * Apply a UIUpdate to the DOM.
  *
@@ -139,6 +142,19 @@ export function applyUpdate(update = {}) {
     // announces it as unavailable and choosing an entry does nothing.
     const list = el('object-list');
     if (list) list.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+
+    // Lights Out starts a search like Find, so it is disabled with Find.
+    // Stop is enabled only while a cycle runs.
+    const lights = el('lights-out-btn');
+    if (lights) {
+      if (disabled) lights.setAttribute('disabled', '');
+      else lights.removeAttribute('disabled');
+    }
+    const stop = el('stop-btn');
+    if (stop) {
+      if (STOP_PHASES.has(update.phase)) stop.removeAttribute('disabled');
+      else stop.setAttribute('disabled', '');
+    }
   }
 
   const region = el('result-region');
@@ -185,6 +201,89 @@ export function bindFindButton(onFind) {
     }
     onFind();
   });
+}
+
+/**
+ * Same key handling as the Find button for another native button: Enter and
+ * Space act on keydown, and the click that follows a key press is absorbed.
+ */
+function bindActionButton(id, handler) {
+  const btn = el(id);
+  if (!btn || typeof handler !== 'function') return;
+
+  let keyboardActivated = false;
+
+  btn.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault?.();
+    keyboardActivated = true;
+    handler();
+  });
+
+  // Enter never produces a click (keydown was prevented) and Space produces
+  // it right after keyup. Clear the flag once keyup is done, so a later click
+  // (a screen reader's activate gesture, a tap) is not swallowed.
+  btn.addEventListener('keyup', () => {
+    setTimeout(() => { keyboardActivated = false; }, 0);
+  });
+
+  btn.addEventListener('click', () => {
+    if (keyboardActivated) {
+      keyboardActivated = false;
+      return;
+    }
+    handler();
+  });
+}
+
+/**
+ * Register the Lights Out button (a search with the screen off).
+ * @param {() => void} onStart
+ */
+export function bindLightsOutButton(onStart) {
+  bindActionButton('lights-out-btn', onStart);
+}
+
+/**
+ * Register the Stop button (cancels the cycle, like Escape).
+ * @param {() => void} onStop
+ */
+export function bindStopButton(onStop) {
+  bindActionButton('stop-btn', onStop);
+}
+
+/**
+ * Call `onActivate` for every click on an enabled <button> of the page (one
+ * listener on the document; a screen reader's activate gesture and a key
+ * press on a button also arrive as a click).
+ * @param {() => void} onActivate
+ */
+export function bindButtonActivation(onActivate) {
+  const d = doc();
+  if (!d || typeof d.addEventListener !== 'function' || typeof onActivate !== 'function') return;
+  d.addEventListener('click', (ev) => {
+    const button = ev?.target?.closest?.('button');
+    if (!button || button.hasAttribute?.('disabled')) return;
+    onActivate();
+  });
+}
+
+// ─── Lights Out layer ────────────────────────────────────────────────────────
+
+/**
+ * Show or remove the black layer. Only data-on changes; the layer is
+ * aria-hidden="true" in the page at all times and holds no content, so the
+ * page below stays in the accessibility tree.
+ * @param {boolean} on
+ */
+export function setLightsOutLayer(on) {
+  const layer = el('lights-out-layer');
+  if (layer) layer.setAttribute('data-on', on ? 'true' : 'false');
+}
+
+/** @returns {boolean} true while the layer is shown */
+export function isLightsOutLayerShown() {
+  return el('lights-out-layer')?.getAttribute?.('data-on') === 'true';
 }
 
 /**

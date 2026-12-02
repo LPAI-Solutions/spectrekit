@@ -661,3 +661,155 @@ a British speaker who says "coach" for a bus gets sofa; and "plan" said for
 in `main.js` and `version` in `shell-manifest.json` both change from "3" to
 "4". No file is added to or removed from `shellUrls`. (Clean-up run: shell
 files changed again, `"6"`.)
+
+---
+
+## 15. Lights Out (REQ-FV-55 – REQ-FV-62)
+
+An optional way to search with the screen off. The user finds the object by
+the spoken directions and the guiding sound; the page shows nothing while it
+runs. The point it makes: the app never needed the screen. It is described in
+the UI and in this spec by what it does, never as imitating another person's
+experience.
+
+### 15.1 Page
+
+```html
+<button id="find-btn" ...>Find</button>
+<button id="lights-out-btn" type="button" aria-describedby="lights-out-hint">Lights Out</button>
+<button id="stop-btn" type="button" disabled>Stop</button>
+<p id="lights-out-hint">Lights Out: search with the screen off. ...</p>
+...
+<div id="lights-out-layer" aria-hidden="true" data-on="false"></div>
+<script type="module" src="main.js"></script>
+```
+
+- The layer is the last element of `<body>`, a sibling of header, main and the
+  counter panel. It wraps nothing and has no `tabindex`, so no element is
+  inside it and none is made `aria-hidden` or `inert`. The result region
+  (`aria-live="assertive"`), the buttons, the list, the toggles and the safety
+  text stay in the accessibility tree. The layer is `aria-hidden="true"` in
+  the static HTML at all times; script changes only `data-on`.
+- Dark and light are the same element with `data-on="true"` / `"false"`
+  (opacity and visibility in CSS), not an element created and removed. A
+  removed element could not fade out. "Removed" in REQ-FV-58 means
+  `data-on="false"` and `visibility: hidden`.
+- `pointer-events: none`: the layer is visual only and never takes a click or
+  touch away from the page.
+- CSS: `position: fixed; inset: 0; background: #000; z-index: 1000`;
+  `transition: opacity 250ms linear` (250 ms is under the 300 ms limit);
+  `@media (prefers-reduced-motion: reduce)` sets `transition: none`. A
+  `:focus-visible` outline (3px, `#005fcc`) is set for `button`.
+- Tab order: Find, Lights Out, object list, Guiding sound, Speak results,
+  counter panel. Stop is disabled and so not a Tab stop, except while a cycle
+  listens, confirms or searches. `ui.applyUpdate` disables Lights Out with the
+  same phases as Find and enables Stop with `listening`, `confirming` and
+  `searching`.
+- Stop was added because Escape does not exist on a touch screen with a
+  screen reader, and because P-FV-LO-3 names it. It calls `cancelCycle`,
+  the same function as Escape.
+
+### 15.2 `lights-out.js` (pure, no imports)
+
+```
+reduceLights(state, event) -> state     state = { shown, running }
+  start                  running ? same : { shown: true, running: true }
+  detection              same
+  centred, button        { ...state, shown: false }     // search goes on
+  timeout, escape, error { shown: false, running: false }
+planLightsSettings({ speak, guidance }) -> { overridden, effective }
+  speak && guidance  -> { overridden: false, effective: user }
+  otherwise          -> { overridden: true,  effective: { speak: true, guidance: true } }
+```
+
+`main.js` keeps one `lights` state and changes it only through
+`lightsEvent(name)`, which calls `reduceLights` and, when `shown` changed,
+`ui.setLightsOutLayer(shown)`. So P-FV-LO-1 holds by construction on the model
+and is tested again through `main.js`.
+
+### 15.3 `main.js`
+
+Flow of `startFind({ lightsOut })` (Find is `startFind({ lightsOut: false })`;
+nothing changes for it):
+
+```
+onLightsOut (phase must be 'ready')
+  beginCycle('listening')                         Escape and Stop work from here on
+  applyLightsSettings()                           override when speech or sound is off
+    overridden -> say("Speech and guiding sound are on for this search.")
+  say("Lights out. Listen for the sound and the directions. Press Escape to stop.")
+  waitForSilence()                                at most 4 s (existing helper)
+  stale? -> stop (cancelled meanwhile; teardown has restored everything)
+  lightsEvent('start')                            the layer shows
+  ... the same listen / retry / confirm / search code as Find ...
+```
+
+Events and where they come from:
+
+| Event | Source | Layer | Cycle | "Lights on." |
+|---|---|---|---|---|
+| start | after the sentence | shown | running | no |
+| detection | `onFound` (first find, side change) | unchanged | running | no |
+| centred | guiding player reports the final tone, after `say("Right in front of you.")` | removed | running | yes, after the final message |
+| button | click on any `<button>` that is not disabled (one listener on `document`, `ui.bindButtonActivation`) | removed | running | no |
+| timeout | `endCycle` (60 s, "I do not know that one.", too long, declined) | removed | ended | no |
+| escape | `cancelCycle` (Escape, "stop", Stop button) | removed | ended | no |
+| error | `failCycle` | removed | ended | no |
+
+`teardown(event)` is the one place where a cycle ends: it calls
+`lightsEvent(event)` first, then stops the search, sounds, timers,
+microphone and camera as before. The caller (`endCycle`, `failCycle`,
+`cancelCycle`) says its last message and only then calls
+`restoreLightsSettings()`. The error text is written after `teardown`, so the
+screen is back when the message appears. "Lights on." is spoken only when the
+layer was shown at the moment of the centred event, so a second centred report
+in the same search says nothing.
+
+**Settings override.** The final tone, and so the centred event, needs both
+speech and the guiding sound (`guidanceActive()`). If either is off the search
+could never bring the screen back, so Lights Out turns both on for this
+search. `applyLightsSettings()` saves `{ speak, guidance }`, sets
+`state.speakEnabled` and `state.guidanceEnabled`, and calls
+`speak.setEnabled(true)`. It does not touch the checkboxes or
+`sessionStorage` (`ui.js` writes storage only from the checkbox's own change
+event). `restoreLightsSettings()` puts the saved values back after the last
+message of the cycle has been handed to speech. When the saved speech value is
+off, `state.speakEnabled` is set to off at once (the app says nothing more
+aloud) but `speak.setEnabled(false)` waits for `waitForSilence()`, because
+`setEnabled(false)` cancels the utterance in progress and would cut that last
+message. When the user flips a checkbox
+during the search, `onSpeakToggle` / `onGuidanceToggle` also update the saved
+value, so the user's last explicit choice is what comes back.
+
+**Order of the two notes.** With an override, the note comes first and the
+sentence second; both go through `say()`, so both are spoken (queue of 2) and
+the result region ends with the Lights Out sentence. A live region that
+announces only its last text may skip the note; the note is the shorter
+sentence and is not needed to use the app.
+
+**Known limits.** (1) Without a local voice nothing is spoken (REQ-21 of the
+core spec), so a dark screen would give only the guiding sound and the live
+region; a user without a screen reader should not use Lights Out then. The
+app does not block it. (2) Without Web Audio the guiding player is `null`,
+the centred event cannot happen, and the user ends the search with Escape,
+Stop or the timeout. (3) The layer covers the visible safety text and the
+network counter; they stay in the accessibility tree and return with the
+screen.
+
+### 15.4 Shell
+
+A file is added (`lights-out.js`), so `OFFLINE_VERSION` in `main.js` and
+`version` in `shell-manifest.json` change together from `"7"` to `"8"`, and
+`./lights-out.js` is added to `shellUrls`. No other file is added.
+
+### 15.5 Tests (`tests/find-by-voice-lights-out.test.js`)
+
+Real path: `createApp` with the real `ui.js`, `search-loop.js`,
+`guidance.js`, `guidance-player.js` (fake AudioContext) and the real keyboard
+and button bindings on hand-written DOM fakes. Only camera, microphone, hear
+and speech are test doubles, as in the other Find by Voice tests. Events are
+made by what the user or the device does: a click or key on the button,
+`see:result` events with boxes, the search timer firing, Escape, a click on a
+button, a camera error. No handler is called directly.
+
+P-FV-LO-3 runs on the real `index.html` (parsed) and real `ui.js`.

@@ -1,5 +1,5 @@
 {
-  "version": "7",
+  "version": "8",
   "shellUrls": [
     "./",
     "./index.html",
@@ -14,6 +14,7 @@
     "./search-loop.js",
     "./guidance.js",
     "./guidance-player.js",
+    "./lights-out.js",
     "./shell-manifest.json",
     "../../kit/boot.js",
     "../../kit/config.js",

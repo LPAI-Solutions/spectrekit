@@ -575,6 +575,132 @@ sentences, same speaker and Mac, 13 of 20 right before this requirement):
 
 ---
 
+## 14. Lights Out
+
+Added 2 Dec 2026. An optional mode in which the screen goes black while the
+app searches, so the object is found by the spoken directions and the guiding
+sound alone. The message of the feature is: the app never needed the screen.
+Wording in the UI: **"Lights Out: search with the screen off"**. The page, the
+spec and the code comments describe what the app does (the screen is off, the
+app still works) and nothing else; they never present the mode as a way to
+imagine or imitate another person's experience. Existing numbers are unchanged.
+
+**REQ-FV-55** The page SHALL have a button **"Lights Out"** directly next to
+**"Find"**. It SHALL be a native `<button>`, reachable by Tab, with a visible
+focus ring. When the system is ready and the user activates it (click, Enter or
+Space), the system SHALL start a search exactly like Find (REQ-FV-13 to
+REQ-FV-24, including the listen, retry, confirmation and cancel rules), with
+the screen dark. While a cycle runs, Lights Out is disabled like Find.
+
+**REQ-FV-56** Dark SHALL mean a full-viewport black layer above the page
+(`#lights-out-layer`). The layer is visual only: it SHALL have
+`aria-hidden="true"`, SHALL take no focus (no `tabindex`, no interactive
+content), and SHALL contain nothing and wrap nothing. Every element underneath
+(result region, buttons, object list, toggles, safety text, counter panel)
+SHALL stay in the accessibility tree, SHALL NOT get `aria-hidden` or `inert`
+because of the layer, and SHALL keep working with a screen reader. The layer
+SHALL NOT hide the safety text from assistive technology.
+
+**REQ-FV-57** When Lights Out is activated, the system SHALL speak and show the
+sentence **"Lights out. Listen for the sound and the directions. Press Escape
+to stop."** and SHALL show the layer only after that sentence has been spoken
+(through the same wait as REQ-FV-52, at most 4 s). The Lights Out search needs
+speech and the guiding sound: the screen comes back when the guiding sound
+reports the centred object (REQ-FV-59). So when "Speak results" or "Guiding
+sound" is off, Lights Out SHALL turn both on for this search only, SHALL say
+**"Speech and guiding sound are on for this search."** before the sentence
+above, and SHALL restore the user's settings when the cycle ends (REQ-FV-58).
+The checkboxes and `sessionStorage` are not changed by this override. If the
+user changes a checkbox during the search, that choice is the setting that is
+restored.
+
+**REQ-FV-58** The layer SHALL be removed ("the screen comes back") at the
+first of these events, and SHALL NOT be shown again by any of them:
+
+1. the target is centred, that is, the guiding sound reports it and the app has
+   said "Right in front of you.";
+2. the search ends without finding it (REQ-FV-23 timeout); the same applies to
+   every other end of the cycle with a message ("I do not know that one.", too
+   long, declined);
+3. the user presses **Escape**. Escape keeps its meaning of REQ-FV-24 (cancel
+   the search) and ends Lights Out with the same single press. The voice
+   words of REQ-FV-24 do the same;
+4. the user activates any button (REQ-FV-62 adds Stop, which also cancels);
+5. an error message is shown (REQ-FV-41 to REQ-FV-44).
+
+Events 1 and 4 remove the layer only; the search goes on with the screen on.
+Events 2, 3 and 5 end the cycle. The user's settings (REQ-FV-57) are restored
+when the cycle ends, not when the layer is removed.
+
+**REQ-FV-59** When the screen comes back after a centred target (event 1 of
+REQ-FV-58), the system SHALL say and show **"Lights on."** after the existing
+final message "Right in front of you.". The other events do not add a message.
+
+**REQ-FV-60** Lights Out SHALL NOT store anything, SHALL NOT add a network
+request and SHALL NOT add a third-party URL. It works offline: the new module
+`lights-out.js` is part of the shell (`shell-manifest.json` lists it and
+`version` is raised, REQ-FV-47).
+
+**REQ-FV-61** With `prefers-reduced-motion: reduce` the layer SHALL appear and
+disappear without a fade. Otherwise the fade SHALL take at most 300 ms.
+
+**REQ-FV-62** The page SHALL have a native `<button>` **"Stop"** next to
+Lights Out. It is enabled while a cycle is listening, confirming or searching,
+disabled otherwise, and cancels the cycle exactly like Escape (REQ-FV-24).
+Reason: Escape does not exist on a touch screen with a screen reader, and
+property P-FV-LO-3 names the Stop control.
+
+**Acceptance criteria**
+
+- AC-FV-65: In `index.html` Lights Out and Stop are `<button type="button">`
+  elements right after Find, with the names "Lights Out" and "Stop"; the visible
+  text "Lights Out: search with the screen off" is the description of the
+  Lights Out button (`aria-describedby`); Tab order: Find, Lights Out, object
+  list, Guiding sound, Speak results, counter panel (Stop is a Tab stop while a
+  cycle runs). Styles give buttons a `:focus-visible` outline. Covered by
+  `tests/find-by-voice-lights-out.test.js` and
+  `tests/find-by-voice-a11y.test.js`.
+- AC-FV-66: Activating Lights Out (Enter, Space or click) on the real path of
+  `main.js` speaks "Lights out. Listen for the sound and the directions. Press
+  Escape to stop." and only after that shows the layer, then asks "Say what you
+  are looking for ..." like Find; the Find path is unchanged when Lights Out is
+  not used. Covered by `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-67: The layer is in `index.html` with `aria-hidden="true"`, without
+  `tabindex`, with no children, and is never an ancestor of another element;
+  showing and hiding it changes only `data-on`; `styles.css` makes it fixed,
+  full-viewport and black, and does not hide `#safety-text`. Covered by
+  `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-68: Each ending event of REQ-FV-58 removes the layer, driven through
+  `main.js` with the real search loop, the real guiding-sound player (fake
+  AudioContext) and the real keyboard and button bindings: centred, timeout,
+  Escape (one press ends the search and the layer), a button, an error. After
+  an ending event no other event shows it again. Covered by
+  `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-69: After a centred target the spoken order is "Right in front of
+  you.", then "Lights on."; no other ending says "Lights on.". Covered by
+  `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-70: With Speak results off, with Guiding sound off, and with both off,
+  Lights Out says "Speech and guiding sound are on for this search.", speaks the
+  sentence, and the search has speech and sound; afterwards `state`, the
+  checkboxes, `sessionStorage` and `speak.setEnabled` are back to the user's
+  values. With both on nothing is overridden and the note is not spoken. A
+  checkbox changed during the search is the value restored. Covered by
+  `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-71: `styles.css` has no `transition` longer than 300 ms for the layer
+  and sets `transition: none` for it under `prefers-reduced-motion: reduce`.
+  Covered by `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-72: `lights-out.js` is in `shell-manifest.json`; `OFFLINE_VERSION` and
+  `version` are equal and raised; no URL appears in the new text and code; no
+  app file presents the mode as imitating another person's experience (the
+  test looks for the words "simulat" and "pretend" in the app files). Covered by
+  `tests/offline-apps.test.js` and `tests/find-by-voice-lights-out.test.js`.
+- AC-FV-73 (team step, browser): with NVDA and VoiceOver, the result region is
+  read while the layer is shown, Tab reaches Stop, Escape and Stop bring the
+  screen back, and the black layer does not hide the safety text from the
+  screen reader; the fade looks right and is absent with reduced motion.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check
@@ -591,3 +717,6 @@ without a browser.
 | P-FV-7 | The guiding-sound pan value sign matches the side: pan < 0 for 'left', ≈ 0 for 'center', > 0 for 'right' | `fc.constantFrom('left','center','right')` × `fc.float({min:0, max:1})` as cx |
 | P-FV-8 | The guiding-sound beat interval decreases (or stays equal) as the box gets more central and larger | `fc.tuple(fc.float({min:0,max:1}), fc.float({min:0,max:1}))` for cx and coverage, monotonicity check |
 | P-FV-9 | When nothing is in view (no detection), the guiding-sound function returns null/no-parameters | constant |
+| P-FV-LO-1 | For every sequence of events (start, detection, centred, timeout, escape, button, error), the layer is shown only between a Lights Out start and the first ending event (centred, timeout, escape, button, error), and never after an ending event until the next start. A start while a search is still running is ignored | `fc.array(fc.constantFrom('start','detection','centred','timeout','escape','button','error'))`, run on the pure model (`lights-out.js`) and through `main.js` with the real search loop, player and bindings |
+| P-FV-LO-2 | The user's speak and guidance settings after a Lights Out search equal the settings before it, for every starting combination; during the search both are on | `fc.boolean()` × `fc.boolean()` × the ending event, through `main.js` (state, checkboxes, `sessionStorage`, `speak.setEnabled`) |
+| P-FV-LO-3 | While the layer is shown, the result region and the Find, Lights Out and Stop controls are not `aria-hidden` and not `inert`, and neither is any ancestor; the layer is `aria-hidden`, has no `tabindex` and contains nothing | `fc.array(fc.constantFrom(phases))` with the layer on or off, on the real `index.html` and `ui.js` |

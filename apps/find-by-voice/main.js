@@ -37,8 +37,14 @@
  * Testability: createApp(deps) takes every collaborator as an injectable
  * dependency; the bootstrap at the bottom runs createApp() in a browser.
  *
+ * Lights Out (design §15): an optional search with the screen off. The
+ * layer, the events that remove it and the settings it overrides are
+ * described in lights-out.js and the spec; here only the wiring lives
+ * (startFind, lightsEvent, teardown, the centred report).
+ *
  * → REQ-FV-4, REQ-FV-5, REQ-FV-13, REQ-FV-17, REQ-FV-24, REQ-FV-27,
- *   REQ-FV-28, REQ-FV-30, REQ-FV-34, REQ-FV-35, REQ-FV-38, REQ-FV-41 – 44
+ *   REQ-FV-28, REQ-FV-30, REQ-FV-34, REQ-FV-35, REQ-FV-38, REQ-FV-41 – 44,
+ *   REQ-FV-55 – 62
  */
 
 import { boot } from '../../kit/boot.js';
@@ -63,6 +69,11 @@ import { buildDirectionMessage as defaultBuildDirection } from './direction.js';
 import { search as defaultSearch } from './search-loop.js';
 import { paramsFor as defaultParamsFor } from './guidance.js';
 import { GuidancePlayer } from './guidance-player.js';
+import {
+  initialLightsState,
+  reduceLights,
+  planLightsSettings,
+} from './lights-out.js';
 
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 // Both paths are made by npm run vendor (scripts/vendor.mjs).
@@ -102,6 +113,9 @@ export const MESSAGES = Object.freeze({
     'The camera picture could not be read. Please press Find to try again.',
   listenFailed: 'Listening failed. Please press Find to try again.',
   centred: 'Right in front of you.',
+  lightsOut: 'Lights out. Listen for the sound and the directions. Press Escape to stop.',
+  lightsSettings: 'Speech and guiding sound are on for this search.',
+  lightsOn: 'Lights on.',
 });
 
 /** Shown once in the result region when the device has no local voice. */
@@ -203,7 +217,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '7';
+export const OFFLINE_VERSION = '8';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -294,6 +308,10 @@ export async function createApp(deps = {}) {
   let guidancePlayer = deps.guidancePlayer ?? null; // otherwise created on first use
   let guidanceCleanup = null;
 
+  // Lights Out: the layer state (lights-out.js) and, while the search
+  // overrides the user's settings, the settings to put back.
+  let lights = initialLightsState();
+  let lightsSaved = null; // { speak, guidance } or null
   // F12: deferred offline registration (arm/hold/release/trigger); optional.
   const offline = deps.offline ?? null;
 
@@ -333,6 +351,9 @@ export async function createApp(deps = {}) {
   focusFind();
 
   uiMod.bindFindButton(onFind);
+  uiMod.bindLightsOutButton?.(onLightsOut);
+  uiMod.bindStopButton?.(() => { cancelCycle(); });
+  uiMod.bindButtonActivation?.(onAnyButton);
   uiMod.populateObjectList?.(buildObjectChoices(toSpoken));
   uiMod.bindObjectList?.(onChoose);
   uiMod.bindSpeakToggle(onSpeakToggle);
@@ -481,8 +502,13 @@ export async function createApp(deps = {}) {
     }
   }
 
-  /** Stop everything a cycle started. */
-  function teardown() {
+  /**
+   * Stop everything a cycle started. `event` is why it ends, for Lights Out:
+   * the screen comes back first. The user's settings are restored by the
+   * caller after its last message (restoreLightsSettings).
+   */
+  function teardown(event) {
+    lightsEvent(event);
     searchHandle?.cancel?.();
     searchHandle = null;
     guidanceCleanup?.();
@@ -499,11 +525,12 @@ export async function createApp(deps = {}) {
    * focused (F9). "Nothing found" and every other outcome go through here.
    */
   function endCycle(message) {
-    teardown();
+    teardown('timeout');
     state.phase = 'ready';
     state.targetClass = null;
     state.targetSpokenName = null;
     say(message, { phase: 'ready' });
+    restoreLightsSettings();
     focusFind();
     offline?.trigger?.(); // F12: a cycle has finished; the worker may download
   }
@@ -517,12 +544,13 @@ export async function createApp(deps = {}) {
     if (state.lastError) return;
     state.lastError = code;
     cycle += 1;
-    teardown();
+    teardown('error');
     state.phase = 'ready';
     state.targetClass = null;
     state.targetSpokenName = null;
     uiMod.applyUpdate({ error: message, phase: 'error' });
     if (state.speakEnabled) speakMod.speak(message);
+    restoreLightsSettings();
     focusFind();
     offline?.release?.(); // F12: no finished cycle; the idle timer may run again
   }
@@ -545,12 +573,13 @@ export async function createApp(deps = {}) {
     if (state.phase === 'ready' || state.phase === 'loading') return false;
     cycle += 1;
     confirmResolve?.('cancel');
-    teardown();
+    teardown('escape');
     speakMod.cancel?.();
     state.phase = 'ready';
     state.targetClass = null;
     state.targetSpokenName = null;
     say(MESSAGES.stopped, { phase: 'ready' });
+    restoreLightsSettings();
     focusFind();
     offline?.release?.(); // a stop is not a result; the idle timer may run again
     return true;
@@ -571,13 +600,78 @@ export async function createApp(deps = {}) {
 
   function onSpeakToggle(enabled) {
     state.speakEnabled = Boolean(enabled);
+    // During a Lights Out override the user's last choice is what comes back.
+    if (lightsSaved) lightsSaved.speak = state.speakEnabled;
     speakMod.setEnabled?.(state.speakEnabled);
     if (!guidanceActive()) guidancePlayer?.stop();
   }
 
   function onGuidanceToggle(enabled) {
     state.guidanceEnabled = Boolean(enabled);
+    if (lightsSaved) lightsSaved.guidance = state.guidanceEnabled;
     if (!guidanceActive()) guidancePlayer?.stop();
+  }
+
+  // ── Lights Out (design §15) ────────────────────────────────────────────────
+
+  /** Apply an event to the layer state; touch the page only when it changes. */
+  function lightsEvent(event) {
+    const next = reduceLights(lights, event);
+    const changed = next.shown !== lights.shown;
+    lights = next;
+    if (changed) uiMod.setLightsOutLayer?.(lights.shown);
+  }
+
+  /**
+   * Lights Out needs speech and the guiding sound (the screen comes back when
+   * the sound reports the centred object). When either is off, turn both on
+   * for this search; the checkboxes and sessionStorage are not touched.
+   * @returns {boolean} true when the settings were overridden
+   */
+  function applyLightsSettings() {
+    const user = { speak: state.speakEnabled, guidance: state.guidanceEnabled };
+    const plan = planLightsSettings(user);
+    if (!plan.overridden) return false;
+    lightsSaved = user;
+    state.speakEnabled = plan.effective.speak;
+    state.guidanceEnabled = plan.effective.guidance;
+    speakMod.setEnabled?.(state.speakEnabled);
+    return true;
+  }
+
+  /**
+   * Put the user's settings back (no-op when nothing was overridden). Called
+   * after the last message of the cycle has been handed to speech: turning
+   * speech off cancels the utterance in progress (kit/speak setEnabled), so
+   * that last step waits until the message has been spoken.
+   */
+  function restoreLightsSettings() {
+    if (!lightsSaved) return;
+    const saved = lightsSaved;
+    lightsSaved = null;
+    state.speakEnabled = saved.speak;
+    state.guidanceEnabled = saved.guidance;
+    if (!guidanceActive()) guidancePlayer?.stop();
+    if (saved.speak) {
+      speakMod.setEnabled?.(true);
+      return;
+    }
+    // state.speakEnabled is already false, so the app says nothing more aloud.
+    void waitForSilence().then(() => {
+      if (!state.speakEnabled) speakMod.setEnabled?.(false);
+    });
+  }
+
+  /** The user activated a button: the screen comes back, the search goes on. */
+  function onAnyButton() {
+    if (lights.shown) lightsEvent('button');
+  }
+
+  /** The target is centred: screen back, then "Lights on." */
+  function onCentredReport() {
+    if (!lights.shown) return;
+    lightsEvent('centred');
+    say(MESSAGES.lightsOn);
   }
 
   // ── Guiding sound (task 8) ─────────────────────────────────────────────────
@@ -619,7 +713,10 @@ export async function createApp(deps = {}) {
         lastSeenAt = nowMs();
         const facing = cameraMod.facingMode?.() ?? null;
         const params = paramsFor(best.box, facing);
-        if (player.update(params)) say(MESSAGES.centred);
+        if (player.update(params)) {
+          say(MESSAGES.centred);
+          onCentredReport();
+        }
       } else if (lastSeenAt !== null && nowMs() - lastSeenAt >= GUIDANCE_GRACE_MS) {
         lastSeenAt = null;
         player.stop();
@@ -675,6 +772,29 @@ export async function createApp(deps = {}) {
   }
 
   async function onFind() {
+    return startFind(false);
+  }
+
+  /** Lights Out: the same search as Find, with the screen dark (REQ-FV-55). */
+  async function onLightsOut() {
+    return startFind(true);
+  }
+
+  /**
+   * Lights Out, before anything else of the cycle: override the settings if
+   * needed, say the sentence, wait until it has been spoken, then show the
+   * layer. A cancel in between (Escape, Stop) bumps the cycle, so the layer
+   * is never shown after it.
+   */
+  async function enterLightsOut(token) {
+    if (applyLightsSettings()) say(MESSAGES.lightsSettings);
+    say(MESSAGES.lightsOut);
+    await waitForSilence();
+    if (token !== cycle) return;
+    lightsEvent('start');
+  }
+
+  async function startFind(lightsOut) {
     if (state.phase !== 'ready') return;
 
     const token = beginCycle('listening');
@@ -685,6 +805,11 @@ export async function createApp(deps = {}) {
     const afterStale = () => { if (state.phase === 'ready') releaseCamera(); };
 
     try {
+      if (lightsOut) {
+        await enterLightsOut(token);
+        if (stale()) return afterStale();
+      }
+
       const stopWatching = watchModelLoading();
       try {
         await ensureCamera();
@@ -842,6 +967,7 @@ export async function createApp(deps = {}) {
   return {
     state,
     onFind,
+    onLightsOut,
     onChoose,
     onSpeakToggle,
     handleError,

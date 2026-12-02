@@ -178,13 +178,15 @@ describe('index.html accessibility (static)', () => {
   it('every interactive element has a non-empty accessible name (AC-FV-37)', () => {
     assert.deepEqual(
       interactive.map((n) => n.attrs.id),
-      ['find-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
+      ['find-btn', 'lights-out-btn', 'stop-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
     );
     for (const n of interactive) {
       assert.ok(accessibleName(n, root).length > 0, `${n.attrs.id} has an accessible name`);
     }
     const byId = (id) => nodes.find((n) => n.attrs.id === id);
     assert.equal(accessibleName(byId('find-btn'), root), 'Find');
+    assert.equal(accessibleName(byId('lights-out-btn'), root), 'Lights Out');
+    assert.equal(accessibleName(byId('stop-btn'), root), 'Stop');
     assert.equal(accessibleName(byId('object-list'), root), 'Or choose what to look for');
     assert.equal(accessibleName(byId('speak-toggle'), root), 'Speak results');
     assert.equal(accessibleName(byId('counter-panel'), root), 'Network counter');
@@ -244,8 +246,16 @@ describe('index.html accessibility (static)', () => {
 // ─── Tab sequence per phase ──────────────────────────────────────────────────
 
 describe('Tab sequence (AC-FV-38)', () => {
-  const FULL = ['find-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
-  const WITHOUT_FIND = ['object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
+  const REST = ['object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
+  // Find and Lights Out are Tab stops when no cycle runs; Stop only while one does.
+  const FULL = ['find-btn', 'lights-out-btn', ...REST];
+  const RUNNING = ['stop-btn', ...REST];
+  const LOADING = REST;
+  const expectedOrder = (phase) => {
+    if (phase === 'ready' || phase === 'error') return FULL;
+    if (phase === 'loading') return LOADING;
+    return RUNNING;
+  };
 
   function setup() {
     const d = makeDocument();
@@ -253,7 +263,7 @@ describe('Tab sequence (AC-FV-38)', () => {
     return d;
   }
 
-  it('initial page: Find, object list, Guiding sound, Speak results, counter panel', () => {
+  it('initial page: Find, Lights Out, object list, Guiding sound, Speak results, counter panel', () => {
     assert.deepEqual(tabOrder(setup().root), FULL);
   });
 
@@ -281,16 +291,16 @@ describe('Tab sequence (AC-FV-38)', () => {
     }
   });
 
-  it('loading, listening, confirming, searching: Find is skipped, the other stops stay reachable', () => {
+  it('loading, listening, confirming, searching: Find and Lights Out are skipped; Stop is a Tab stop while a cycle runs', () => {
     for (const phase of ['loading', 'listening', 'confirming', 'searching']) {
       const d = setup();
       ui.applyUpdate({ phase });
-      assert.deepEqual(tabOrder(d.root), WITHOUT_FIND, phase);
+      assert.deepEqual(tabOrder(d.root), expectedOrder(phase), phase);
       ui._reset();
     }
   });
 
-  it('property: Speak results and the counter panel are always reachable; Find only after ready or error, never while aria-busy', () => {
+  it('property: Speak results and the counter panel are always reachable; Find and Lights Out only after ready or error, Stop only while a cycle runs, never while aria-busy', () => {
     fc.assert(fc.property(
       fc.array(
         fc.constantFrom('loading', 'ready', 'listening', 'confirming', 'searching', 'error'),
@@ -308,6 +318,12 @@ describe('Tab sequence (AC-FV-38)', () => {
         assert.ok(order.includes('object-list'));
         assert.ok(order.includes('counter-panel'));
         assert.equal(order.includes('find-btn'), last === 'ready' || last === 'error');
+        assert.equal(order.includes('lights-out-btn'), last === 'ready' || last === 'error');
+        assert.equal(
+          order.includes('stop-btn'),
+          last === 'listening' || last === 'confirming' || last === 'searching',
+        );
+        assert.deepEqual(order, expectedOrder(last));
         if (order.includes('find-btn')) assert.equal(find.getAttribute('aria-busy'), 'false');
         assert.equal(order[order.length - 1], 'counter-panel');
         ui._reset();

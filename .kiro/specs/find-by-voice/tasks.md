@@ -329,3 +329,39 @@ tasks 1–3.
     "hello" and "about"; properties over the 80 spoken names and
     `COMMON_WORDS`.
   - → REQ-FV-54, AC-FV-63
+
+- [ ] 16. **Lights Out: page, styles, `ui.js`, pure model (REQ-FV-55, REQ-FV-56, REQ-FV-61, REQ-FV-62)**
+  - `index.html`: Lights Out and Stop buttons after Find, `#lights-out-hint`
+    ("Lights Out: search with the screen off. ..."), `#lights-out-layer`
+    (`aria-hidden="true"`, `data-on="false"`, last element of `<body>`).
+  - `styles.css`: layer (fixed, full viewport, black, fade of 250 ms,
+    `transition: none` under `prefers-reduced-motion: reduce`,
+    `pointer-events: none`); `button:focus-visible` outline.
+  - `ui.js`: `setLightsOutLayer`, `bindLightsOutButton`, `bindStopButton`,
+    `bindButtonActivation`; `applyUpdate` disables Lights Out like Find and
+    enables Stop with listening, confirming, searching. All null-safe.
+  - `lights-out.js` (new, pure): `reduceLights`, `planLightsSettings`,
+    `LIGHTS_EVENTS`, `ENDING_EVENTS`.
+  - Tests: `tests/find-by-voice-lights-out.test.js` (static page, CSS, ui,
+    P-FV-LO-1 on the model, P-FV-LO-3 on the real page);
+    `tests/find-by-voice-a11y.test.js` (names, Tab order per phase updated).
+  - Browser part (team step): AC-FV-73.
+  - → REQ-FV-55, REQ-FV-56, REQ-FV-61, REQ-FV-62, AC-FV-65, AC-FV-67,
+    AC-FV-71, P-FV-LO-1, P-FV-LO-3
+
+- [ ] 17. **Lights Out in `main.js` (REQ-FV-55 – REQ-FV-60, REQ-FV-62)**
+  - `main.js`: `MESSAGES.lightsOut`, `lightsSettings`, `lightsOn`;
+    `startFind({ lightsOut })`; `lightsEvent`; `teardown(event)`; settings
+    override and restore; "Lights on." after the centred message; bindings.
+    `OFFLINE_VERSION` and manifest `version` "7" -> "8", `./lights-out.js`
+    added to `shellUrls`. Haunted Mirror is not touched.
+  - Tests (real path, same file as task 16): the sentence before the layer;
+    each ending event; one Escape press; settings for all four starting
+    combinations and for a checkbox changed during the search; "Lights on."
+    only after centred; P-FV-LO-1 and P-FV-LO-2 through `main.js`; Find
+    unchanged; no URL, no "simulat"/"pretend" in the app files;
+    `tests/offline-apps.test.js` (manifest covers the new module, versions
+    equal) runs unchanged.
+  - Browser part (team step): AC-FV-73.
+  - → REQ-FV-55 – REQ-FV-60, REQ-FV-62, AC-FV-66, AC-FV-68, AC-FV-69,
+    AC-FV-70, AC-FV-72, P-FV-LO-1, P-FV-LO-2
