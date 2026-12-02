@@ -27,7 +27,9 @@
 
 **Sound:** the app's own output from the device, not re-voiced: "Lights out. Listen for the sound and the directions. Press Escape to stop.", the guiding sound (it beats faster as the cup gets central and larger in the picture), "Cup, to your left.", then the final tone, "Right in front of you." and "Lights on.". Record the sound directly from the device's audio, not through a room microphone.
 
-**Text on screen (small, bottom):** "Headphones recommended: the guiding sound comes from the side of the object." At the end, large for 2 s: "The screen was off the whole time."
+**Text on screen (small, bottom):** "Headphones recommended: the guiding sound comes from the side of the object."
+
+**Audio set-up for the recording:** wired headphones, or the laptop's built-in microphone as the input. Not Bluetooth headphones as the microphone: while the microphone is in use they switch to mono, and the guiding sound then cannot come from the side (seen in the team's listening test, 2 Dec). At the end, large for 2 s: "The screen was off the whole time."
 
 **Who holds the cup:** a sighted team member with eyes covered, and the video says so in text on screen: "A sighted team member, eyes covered. Not yet tested by blind or low-vision people." No face in the picture; hands and table only.
 
