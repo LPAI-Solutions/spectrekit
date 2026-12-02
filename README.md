@@ -52,6 +52,8 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - Lights Out (optional, Find by Voice): the **Lights Out** button next to Find starts the same search with the screen black. The app says "Lights out. Listen for the sound and the directions. Press Escape to stop." first. The screen comes back, and the app says "Lights on.", when the object is right in front of you; it also comes back when the search times out, when you press Escape or Stop, when you activate any button, or when an error message is shown. The black layer is visual only: the page below stays available to a screen reader. Lights Out needs speech and the guiding sound, so it turns both on for that search if they are off and puts your settings back afterwards. Nothing is stored or sent.
 - Speech output uses only the voices installed on your device. If there is none, the apps show the result as text and say so; they never send text to an online voice.
 - Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
+- After the first Find, the microphone stays on until you close the page, so the app can hear "stop" during a search. The browser shows that it is on. Audio is processed on your device and not sent anywhere (checked: offline, the page counter shows 0 requests).
+- Bluetooth headphones switch to mono while the microphone is on, so the guiding sound cannot come from the side. Use wired headphones, or choose the built-in microphone as the input. Closing the microphone during the search is a known limit we have not changed yet.
 
 ## Safety
 

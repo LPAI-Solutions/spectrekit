@@ -474,3 +474,41 @@ tasks 1–3.
     or "Still looking." starts to be spoken still records it (REQ-FV-64 covers
     the start of a listen).
   - → REQ-FV-64, REQ-FV-50, REQ-FV-52, REQ-FV-57, AC-FV-84 – AC-FV-91, P-FV-11
+
+- [ ] 22. **Tell users about Bluetooth headsets and the open microphone (REQ-FV-66)**
+  - Why: team listening test and code review, 2 Dec. After the first Find,
+    `kit/hear/mic-recorder.js` keeps the microphone stream open until the page
+    is closed. While a microphone is in use, Bluetooth headsets switch to a mono
+    headset mode, so the guiding sound cannot come from the side. Browser checks
+    showed "Since load: 0 requests" offline, so audio does not leave the device.
+    Text only; no behaviour changes.
+  - Order of work: requirements (section 18, REQ-FV-66, AC-FV-92 – AC-FV-96; the
+    sentence "The number REQ-FV-66 is not used." in section 16 now points to
+    section 18), this task, tests, then page and README.
+  - `index.html`: `<p id="headset-note">` directly after the Guiding sound
+    `<label>` and before `#guidance-note`, text exactly "Bluetooth headphones
+    play in mono while the microphone is on. For the guiding sound from the
+    side, use wired headphones or the built-in microphone." Plain text, no
+    `aria-live`, no role, not inside an `aria-live` element.
+  - `README.md`, section "What it can and cannot do": the two bullets of
+    REQ-FV-66 point 2, word for word.
+  - `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json`
+    "11" -> "12" together (`index.html` is in the shell). That constant is the only
+    change in `main.js`. `mic.js`, `kit/hear/`, Haunted Mirror, the rest of the
+    kit and the landing page are not touched. No new dependency, no URL.
+  - Tests (`tests/find-by-voice-headset-note.test.js`, new): the note exists once,
+    is a `<p>`, has the exact text, is the next element after the Guiding sound
+    label and before `#guidance-note`; no `aria-live`, role, `aria-hidden`,
+    `hidden` or `tabindex`, and no such ancestor; the interactive elements are
+    unchanged; the README contains both bullets in the right section; the
+    versions are equal and at least "12"; `mic.js`, `kit/hear/` and `main.js` do
+    not mention Bluetooth or the note; Haunted Mirror and the landing page do
+    not have `headset-note`; the new text has no URL. Unchanged and must stay
+    green: `tests/find-by-voice-a11y.test.js`, `tests/find-by-voice-dom.test.js`,
+    `tests/offline-apps.test.js`.
+  - Browser part (team step): AC-FV-96, with a Bluetooth headset and with NVDA
+    and VoiceOver.
+  - Not changed, known limit: the microphone is not closed during the search.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-FV-66, AC-FV-92 – AC-FV-96

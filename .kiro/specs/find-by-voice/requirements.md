@@ -764,7 +764,7 @@ heard nothing, heard the wrong words, or heard the app's own voice, because the
 heard text is never shown. Team measurement of 1 Dec: 10 of 20 single words
 came back as empty text, so the team suspects that little or no audio reaches
 the recogniser in a real browser. Existing numbers are unchanged. The number
-REQ-FV-66 is not used.
+REQ-FV-66 is used in section 18.
 
 **REQ-FV-65** When a listen gives a transcript that matches no class (the cases
 that lead to the retry of REQ-FV-52 or to "I do not know that one."), the
@@ -945,6 +945,76 @@ duration.
   are you looking for?..." the "I heard" line (REQ-FV-65, `?diag=1`) shows what
   the person said and not the app's own prompt; the same after the retry, the
   confirmation and in Lights Out. Not claimed until a person has done it.
+
+---
+
+## 18. Bluetooth Headsets and the Open Microphone: Say It Honestly
+
+Added 2 Dec 2026 after the team listening test and a code review. Facts, as
+found: after the first Find, `kit/hear/mic-recorder.js` keeps the microphone
+stream open until the page is closed (it is not closed after a listen or at the
+end of a search). While a microphone is in use, Bluetooth headsets switch to a
+mono headset mode, so the guiding sound (REQ-FV-63 and design §7) cannot come
+from the side. The browser checks showed that Find works offline with "Since
+load: 0 requests", so audio does not leave the device. This section changes
+text only. Closing the microphone during the search is a known limit that is
+not changed here. Existing numbers are unchanged; REQ-FV-64, REQ-FV-65 and
+REQ-FV-67 stay as they are.
+
+**REQ-FV-66** The system SHALL tell the user about both facts, on the page and
+in the README, and SHALL NOT change any behaviour to do so:
+
+1. `index.html` SHALL have a short note with `id="headset-note"` directly after
+   the "Guiding sound" checkbox and its label (the next element after the
+   `<label id="guidance-row">`, before `#guidance-note`), with exactly this text:
+   **"Bluetooth headphones play in mono while the microphone is on. For the
+   guiding sound from the side, use wired headphones or the built-in
+   microphone."** It is a `<p>` of plain text, part of the normal reading
+   order. It SHALL NOT be an `aria-live` element, SHALL NOT be inside one, SHALL
+   NOT have a live-region role (`status`, `alert`, `log`), `aria-hidden`,
+   `hidden` or a `tabindex`. It adds no Tab stop and changes no existing id.
+2. The README, in the section "What it can and cannot do", SHALL have two new
+   bullets with exactly this text:
+   - "After the first Find, the microphone stays on until you close the page, so
+     the app can hear "stop" during a search. The browser shows that it is on.
+     Audio is processed on your device and not sent anywhere (checked: offline,
+     the page counter shows 0 requests)."
+   - "Bluetooth headphones switch to mono while the microphone is on, so the
+     guiding sound cannot come from the side. Use wired headphones, or choose
+     the built-in microphone as the input. Closing the microphone during the
+     search is a known limit we have not changed yet."
+3. `apps/find-by-voice/mic.js`, `kit/hear/` and the logic of `main.js` SHALL NOT
+   change. The only change in `main.js` is the constant `OFFLINE_VERSION`,
+   which is raised with the manifest `version` ("11" → "12", together), because
+   `index.html` is in the shell (REQ-FV-47). Haunted Mirror, the rest of the
+   kit and the landing page are not touched. No new URL, no storage, no
+   network call, no new dependency.
+
+**Acceptance criteria**
+
+- AC-FV-92: In `index.html` there is exactly one `#headset-note`, a `<p>`, whose
+  text is exactly the sentence of REQ-FV-66 point 1, and it is the next element
+  sibling of the `<label>` that contains `#guidance-toggle`; `#guidance-note`
+  follows it. Covered by `tests/find-by-voice-headset-note.test.js`.
+- AC-FV-93: `#headset-note` has no `aria-live`, no live-region `role`, no
+  `aria-hidden`, no `hidden`, no `tabindex`, and no ancestor with `aria-live`,
+  `aria-hidden` or `hidden`; the set of interactive elements and the Tab order
+  of every phase are as before; ids stay unique; the static accessibility
+  checks of `tests/find-by-voice-a11y.test.js` and the DOM checks of
+  `tests/find-by-voice-dom.test.js` stay green without changes. Covered by
+  `tests/find-by-voice-headset-note.test.js` and those two files.
+- AC-FV-94: `README.md` contains both bullets of REQ-FV-66 point 2, word for
+  word, as list items of the section "What it can and cannot do". Covered by
+  `tests/find-by-voice-headset-note.test.js`.
+- AC-FV-95: `OFFLINE_VERSION` and the manifest `version` are equal and
+  at least "12"; neither `mic.js`, `kit/hear/` nor `main.js` mentions the note
+  or Bluetooth; no file of Haunted Mirror or of the landing page mentions
+  `headset-note`; the new text has no URL. Covered by
+  `tests/find-by-voice-headset-note.test.js` and `tests/offline-apps.test.js`.
+- AC-FV-96 (team step, browser and headset): NVDA and VoiceOver read the note in
+  order after "Guiding sound", and with a Bluetooth headset the team hears that
+  the sound is mono while the microphone is on. Not claimed until a person has
+  done it.
 
 ---
 
