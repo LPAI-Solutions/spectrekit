@@ -15,6 +15,28 @@
 | 7 | 2:05–2:30 | Kiro on screen: `.kiro/specs` folders, a task list with ticks, the build log scrolling, a hook blocking a third-party URL in Kiro's JSON log. Numbers appear one by one. | Narrator: "We built it with Kiro, spec first. 85 logged Kiro runs. 953 tests, green ten times in a row. Every Kiro mistake and every fix is in the build log." **[check: update numbers before recording]** |
 | 8 | 2:30–2:40 | Honest numbers card: "Objects: 8 of 10 right, 1.3 s per picture on an Intel Core i5 laptop. Speech: 13 of 20 short sentences understood (one speaker)." Then safety text in large type. | Narrator: "It is not perfect, and we say so." Safety text read out: "Not a mobility aid. Do not use it to identify medication or cross streets." |
 
+## Lights Out scene (for the video, about 0:20, after scene 5)
+
+> Team draft, not Kiro. Same rules as above: indoor only, no faces, no street. Record only after the threshold has been checked with a real cup (build log run 85, task 18).
+
+**Picture: split screen, two halves side by side, same length, cut together in sync.**
+
+| Left half | Right half |
+|---|---|
+| The laptop screen, filmed or screen-recorded: Find by Voice, then fully black after **Lights Out**. Stays black until "Lights on." | A hand and a cup on a table, filmed from the side at table height. The cup starts about 60 cm from the laptop camera, off to one side; the hand moves it slowly towards the middle and closer, to about 40 cm. |
+
+**Sound:** the app's own output from the device, not re-voiced: "Lights out. Listen for the sound and the directions. Press Escape to stop.", the guiding sound (it beats faster as the cup gets central and larger in the picture), "Cup, to your left.", then the final tone, "Right in front of you." and "Lights on.". Record the sound directly from the device's audio, not through a room microphone.
+
+**Text on screen (small, bottom):** "Headphones recommended: the guiding sound comes from the side of the object." At the end, large for 2 s: "The screen was off the whole time."
+
+**Who holds the cup:** a sighted team member with eyes covered, and the video says so in text on screen: "A sighted team member, eyes covered. Not yet tested by blind or low-vision people." No face in the picture; hands and table only.
+
+**Narration (optional, one sentence):** "Lights Out turns the screen black. You find the cup by the sound and the directions alone."
+
+**Do not:** speed up the clip without saying so on screen ("2× speed"); cut out a failed try without saying so; show the cup closer than the threshold would need and claim it as typical.
+
+**Check before recording:** the numbers in the scene come from the build log (run 85) and the browser check; if the real-cup check changes the threshold, use what the build log says on the day.
+
 ## Shots to record (checklist)
 
 - [ ] A real couch with a remote control and a cup, warm lamp light, camera at chest height. Do not film the test picture used in the browser checks (two cats on a couch): it is a third-party photo from the COCO data set.
@@ -23,6 +45,7 @@
 - [ ] Offline reload with the Wi-Fi icon visible.
 - [ ] Screen reader on the object list (VoiceOver), sound from the device.
 - [ ] Kiro screens: specs, tasks, build log, the hook block in the JSON log.
+- [ ] Lights Out split screen: black laptop screen next to hand and cup, sound from the device (see the Lights Out scene).
 
 ## Do not show
 
