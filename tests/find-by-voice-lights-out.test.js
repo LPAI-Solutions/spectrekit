@@ -285,6 +285,31 @@ async function makeRig({ speakOn = true, guidanceOn = true } = {}) {
 
 afterEach(() => ui._reset());
 
+/**
+ * Make the speech stub report "still speaking" until gate.release() (the kit
+ * method whenIdle(), REQ-FV-64). One promise for every caller, so a release
+ * lets all waiters go.
+ */
+function holdSpeech(r) {
+  let release;
+  const promise = new Promise((resolve) => { release = resolve; });
+  r.speak.whenIdle = () => promise;
+  r.speak.pendingChars = () => 80;
+  return { release: () => release() };
+}
+
+/** Fire the 300 ms pauses after the end of speech until none is left. */
+async function firePauses(r) {
+  for (let i = 0; i < 4; i += 1) {
+    await settle();
+    for (const t of r.timers.filter((x) => x.ms === 300 && !x.cleared && !x.fired)) {
+      t.fired = true;
+      t.fn();
+    }
+  }
+  await settle();
+}
+
 // ─── Pure model (lights-out.js) ─────────────────────────────────────────────
 
 describe('lights-out.js: the model', () => {
@@ -612,27 +637,24 @@ describe('starting Lights Out (REQ-FV-55, REQ-FV-57, AC-FV-66)', () => {
 
   it('while the sentence is still being spoken the layer is not shown yet', async () => {
     const r = await makeRig();
-    r.speak.speaking = true;
+    const gate = holdSpeech(r);
     r.lightsBtn.click();
     await settle();
     assert.equal(r.dark(), false, 'still speaking');
     assert.equal(r.app.state.phase, 'listening');
-    r.speak.speaking = false;
-    for (const t of r.timers.filter((x) => x.ms === 100 && !x.cleared && !x.fired)) { t.fired = true; t.fn(); }
-    r.hear.push('find my cup');
-    await settle();
-    assert.equal(r.dark(), true);
+    gate.release();
+    await firePauses(r);
+    assert.equal(r.dark(), true, 'shown after the end of speech and the pause');
   });
 
   it('Escape while the sentence is being spoken: the layer is never shown, settings are back', async () => {
     const r = await makeRig({ speakOn: false });
-    r.speak.speaking = true;
+    const gate = holdSpeech(r);
     r.lightsBtn.click();
     await settle();
     r.doc.key('Escape');
-    r.speak.speaking = false;
-    for (const t of r.timers.filter((x) => x.ms === 100 && !x.cleared && !x.fired)) { t.fired = true; t.fn(); }
-    await settle();
+    gate.release();
+    await firePauses(r);
     assert.deepEqual(r.layerValues, [], 'the layer was never shown');
     assert.equal(r.app.state.phase, 'ready');
     assert.equal(r.app.state.speakEnabled, false);

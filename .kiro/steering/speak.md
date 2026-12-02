@@ -22,7 +22,10 @@ fileMatchPattern: "kit/speak/**"
 - Prefer local OS voices (localService) because they are fast and work
   offline.
 - Expose: `init()`, `speak(text)`, `cancel()`, `isSpeaking()`, `setEnabled()`,
-  `queueLength()`, `getVoiceName()`.
+  `queueLength()`, `getVoiceName()`, `whenIdle()` (resolves when nothing is
+  playing or queued), `pendingChars()`.
+- Keep a reference to the utterance in flight until its end or error event:
+  Chrome can garbage-collect it and then never fire `onend`.
 - Respect the 'Speak results' toggle that apps expose: when off, stay silent
   so screen readers (which already speak) are not doubled.
 - Keep utterance queue short (max 2 pending). Cancel before queue fills to

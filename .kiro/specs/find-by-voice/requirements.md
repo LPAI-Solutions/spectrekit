@@ -86,8 +86,8 @@ buffers are released immediately after transcription by `kit/hear`.
 **REQ-FV-13** When the Find button is activated and the microphone is ready, the
 system SHALL request a single short transcription from `kit/hear` (a one-shot
 listen call, not a continuous recording loop). The app SHALL speak a prompt
-"Say what you are looking for" before recording begins (text extended by
-REQ-FV-50), inviting a short
+before recording begins (text set by REQ-FV-50, replaced on 2 Dec 2026; the
+microphone opens only after the prompt has ended, REQ-FV-64), inviting a short
 phrase because single words are harder for speech recognition than short
 sentences (Moonshine tiny measured at 29.5% word error rate on a laptop
 microphone with a non-native English speaker, 2026-11-30).
@@ -130,7 +130,7 @@ better than single words.
 
 **Acceptance criteria**
 
-- AC-FV-12: The app speaks "Say what you are looking for" before recording
+- AC-FV-12: The app speaks the prompt (text: REQ-FV-50) before recording
   starts.
 - AC-FV-13: Given the transcript "find my cup", the matcher returns `'cup'`.
 - AC-FV-14: Given the transcript "mug", the matcher returns `'cup'` via the
@@ -490,16 +490,21 @@ keep their numbers; where their message texts differ, this section decides.
 Existing numbers are unchanged.
 
 **REQ-FV-50** The spoken start prompt, and the same text in the result region,
-SHALL be "Say what you are looking for, in a short sentence, for example: find
-my cup."
+SHALL be "What are you looking for? Say it in a short sentence, like: find my,
+and then the thing." (Replaced on 2 Dec 2026 by REQ-FV-64, point 5: the earlier
+text "Say what you are looking for, in a short sentence, for example: find my
+cup." was longer, and its example was itself a valid command, so a recording of
+the app's own voice made the app look for a cup.)
 
 **REQ-FV-51** The too-long message (REQ-FV-45) SHALL be "Please say it in a
 short sentence, for example: find my cup." It SHALL NOT ask for a single word.
 
 **REQ-FV-52** When the heard text is empty, or `matchClass` returns `null`,
 the app SHALL, without a key press, say and show "I did not catch that. Say it
-in a short sentence, for example: find my cup." and listen again, under the
-same rules as the first listen: it waits until speaking has finished, and the
+again, like: find my, and then the thing." (text replaced on 2 Dec 2026 by
+REQ-FV-64, point 5) and listen again, under the
+same rules as the first listen: it waits until speaking has really finished
+(REQ-FV-64), and the
 cancel words work. A Find cycle SHALL listen at most twice. Only when the
 second listen also gives empty text or `null` SHALL the app say "I do not know
 that one." and end the cycle with Find enabled and focused. An ambiguous
@@ -604,7 +609,8 @@ SHALL NOT hide the safety text from assistive technology.
 **REQ-FV-57** When Lights Out is activated, the system SHALL speak and show the
 sentence **"Lights out. Listen for the sound and the directions. Press Escape
 to stop."** and SHALL show the layer only after that sentence has been spoken
-(through the same wait as REQ-FV-52, at most 4 s). The Lights Out search needs
+(through the wait of REQ-FV-64: until the speech has really ended, plus 300
+ms; no fixed limit of 4 s). The Lights Out search needs
 speech and the guiding sound: the screen comes back when the guiding sound
 reports the centred object (REQ-FV-59). So when "Speak results" or "Guiding
 sound" is off, Lights Out SHALL turn both on for this search only, SHALL say
@@ -662,8 +668,8 @@ property P-FV-LO-3 names the Stop control.
   `tests/find-by-voice-a11y.test.js`.
 - AC-FV-66: Activating Lights Out (Enter, Space or click) on the real path of
   `main.js` speaks "Lights out. Listen for the sound and the directions. Press
-  Escape to stop." and only after that shows the layer, then asks "Say what you
-  are looking for ..." like Find; the Find path is unchanged when Lights Out is
+  Escape to stop." and only after that shows the layer, then asks "What are you
+  looking for? ..." like Find; the Find path is unchanged when Lights Out is
   not used. Covered by `tests/find-by-voice-lights-out.test.js`.
 - AC-FV-67: The layer is in `index.html` with `aria-hidden="true"`, without
   `tabindex`, with no children, and is never an ancestor of another element;
@@ -844,6 +850,104 @@ change is right whatever the cause of the empty transcripts is.
 
 ---
 
+## 17. The App Must Not Hear Its Own Voice
+
+Added 2 Dec 2026 after the first team listening test with a real loudspeaker
+(21:10). The person asked for a bottle or a book and the app "talked, but not
+what it should". Cause: before listening, `main.js` waited for its own voice
+for at most `SILENCE_MAX_MS = 4000` ms. That limit dates from run 62, when the
+prompt was "Say what you are looking for". Since REQ-FV-50 the prompt takes
+about 5 s with a normal voice and longer with a slow one. After 4 s the
+microphone opened and recorded the end of the prompt ("... find my cup") from
+the loudspeaker, so the app looked for a cup or ended with the wrong message.
+With Lights Out it is worse: "Speech and guiding sound are on for this
+search.", "Lights out. Listen for the sound and the directions. Press Escape
+to stop." and the prompt are queued before the first listen. All earlier
+browser checks used a stubbed, silent `speechSynthesis` whose utterances end
+at once, so this was never seen. Existing numbers are unchanged; REQ-FV-65
+(the "I heard" line) and REQ-FV-67 (the audio context resume) stay as they are.
+
+**REQ-FV-64** The microphone SHALL open only after the app's own speech has
+really finished:
+
+1. The last queued utterance has fired its `end` (or `error`) event, and
+   `speechSynthesis.speaking` is false, followed by a pause of 300 ms. The
+   wait replaces the limit of "at most 4 s" in REQ-FV-52 and REQ-FV-57 and in
+   the design.
+2. Emergency limit, only for a browser that never fires the end event: it is
+   computed from the text that is being spoken or queued, as 1500 ms plus 120
+   ms per character (about 8 characters per second, so a slow voice is not cut
+   off). It is never a fixed 4 s. When the limit is reached the app listens
+   anyway (as before this change) and logs one console warning. After the
+   limit there is no further pause.
+3. This applies to every place that listens after the app has spoken: the
+   first listen and the automatic retry (REQ-FV-52), the yes/no confirmation
+   after "Did you mean ...?" (REQ-FV-17), the voice-cancel listens during the
+   search after each spoken direction (REQ-FV-24), and the Lights Out start
+   (REQ-FV-57: the layer is shown after the speech has ended). When "Speak
+   results" is off, or the device has no local voice, nothing is spoken and
+   nothing is waited for. Haunted Mirror does not listen and is not changed.
+4. `kit/speak` SHALL offer `whenIdle()`, which resolves when the queue is empty
+   and the current utterance has ended, so that the app does not poll, and
+   `pendingChars()`, the number of characters still playing or queued, from
+   which the app computes the limit of point 2. `kit/speak` SHALL keep a
+   reference to the current utterance object until its end or error event
+   (Chrome can garbage-collect an utterance and then never fire `onend`). The
+   existing `kit/speak` API and tests are unchanged.
+5. The prompt is shorter and contains no example that is itself a valid
+   command, so that even a recorded echo matches no object. The prompt
+   (REQ-FV-50) is "What are you looking for? Say it in a short sentence, like:
+   find my, and then the thing." and the retry (REQ-FV-52) is "I did not catch
+   that. Say it again, like: find my, and then the thing." Heard back as
+   transcripts, neither matches a class with the real matcher. The too-long
+   message (REQ-FV-51) ends the cycle without listening, so it keeps its
+   example.
+
+Known limit, not changed here: a listen that is already running when the app
+starts to speak (a direction or "Still looking." during a voice-cancel listen)
+still records that speech. REQ-FV-64 covers the start of a listen, not its
+duration.
+
+**Acceptance criteria**
+
+- AC-FV-84: With a fake `speechSynthesis` whose utterances take 6000 ms on a
+  fake clock, the first `listenOnce` of Find is not called before the end of
+  the prompt plus 300 ms (not after 4000 ms, as before); the same for the
+  automatic retry. Covered by `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-85: The same for the yes/no listen after "Did you mean ...?" and for the
+  voice-cancel listen after "Looking for cup." and after a spoken direction.
+  Covered by `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-86: With Lights Out and "Speak results" off (three queued messages, 5 s
+  each), the layer is shown only after the sentence has ended plus 300 ms and
+  the first listen follows the prompt by 300 ms (at 15 600 ms). Covered by
+  `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-87: With an utterance that never fires its end event, the app listens at
+  `1500 + 120 × characters` ms, not before, and logs one warning. Covered by
+  `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-88: `kit/speak` `whenIdle()` resolves at once when idle, only after the
+  last queued utterance (end or error event) and after
+  `speechSynthesis.speaking` is false, and after `cancel()`; a late event of a
+  cancelled utterance does not make it idle while a new one plays;
+  `pendingChars()` counts the playing and queued text. The kit source holds the
+  current utterance in a variable until its end event. Covered by
+  `tests/speak-idle.test.js` and `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-89: `MESSAGES.prompt` and `MESSAGES.retry` are exactly the texts of
+  REQ-FV-64 point 5; fed to `matchClass` as transcripts (whole, and every tail
+  from any word to the end), they give no class. Covered by
+  `tests/find-by-voice-speech-wait.test.js`.
+- AC-FV-90: `main.js` has no fixed silence limit and does not poll
+  `isSpeaking`; every listen goes through the one wait; `speech-wait.js` is in
+  `shell-manifest.json`; `OFFLINE_VERSION` and `version` are equal and raised
+  ("10" → "11"); the new module has no URL; Haunted Mirror does not use the new
+  code. Covered by `tests/find-by-voice-speech-wait.test.js` and
+  `tests/offline-apps.test.js`.
+- AC-FV-91 (team step, Chrome on the MacBook with the loudspeaker): after "What
+  are you looking for?..." the "I heard" line (REQ-FV-65, `?diag=1`) shows what
+  the person said and not the app's own prompt; the same after the retry, the
+  confirmation and in Lights Out. Not claimed until a person has done it.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check
@@ -865,3 +969,4 @@ without a browser.
 | P-FV-LO-2 | The user's speak and guidance settings after a Lights Out search equal the settings before it, for every starting combination; during the search both are on | `fc.boolean()` × `fc.boolean()` × the ending event, through `main.js` (state, checkboxes, `sessionStorage`, `speak.setEnabled`) |
 | P-FV-LO-3 | While the layer is shown, the result region and the Find, Lights Out and Stop controls are not `aria-hidden` and not `inert`, and neither is any ancestor; the layer is `aria-hidden`, has no `tabindex` and contains nothing | `fc.array(fc.constantFrom(phases))` with the layer on or off, on the real `index.html` and `ui.js` |
 | P-FV-12 | The shown line is always `"I heard: "` + a prefix of the transcript of at most 80 characters (+ `"…"` when the transcript was cut), or `"I heard: nothing."` for an empty or white-space transcript; with the switch it is followed by `" (S s of sound, level L %)"` and without it by nothing; `0 ≤ L ≤ 100`, and S and L are the numbers `kit/hear` makes from the samples | `fc.fullUnicodeString()` (also > 80 characters and white space) × `fc.array(fc.float({ min: -3, max: 3, noNaN: true }))` as samples × `fc.boolean()` for the switch, through `kit/hear` `measureSamples` and `formatHeardLine`, and through `main.js` for a sample of the cases |
+| P-FV-11 | For any list of 1 to 3 queued utterance texts and any durations whose sum ends before the emergency limit (`1500 + 120 × characters`) minus the pause, the first listen starts at or after the end of the last utterance + 300 ms, and no emergency warning is logged | `fc.array(fc.string(…), { minLength: 1, maxLength: 3 })` × `fc.array(fc.double({ min: 0, max: 1 }))` scaled to the budget, through the real `kit/speak`, a fake `speechSynthesis` and a fake clock, with `createSpeechWaiter` |

@@ -12,8 +12,8 @@
  * State machine (design §3.4 / §5):
  *   ready → listening → (confirming | searching) → ready
  *
- * - listening: speak "Say what you are looking for", wait until the voice
- *   has finished, then kit/hear listenOnce(); matchClass() decides.
+ * - listening: speak the prompt, wait until the voice has really finished
+ *   (speech-wait.js, REQ-FV-64), then kit/hear listenOnce(); matchClass() decides.
  * - confirming: "Did you mean <name>?", answered by voice (yes/no) or key
  *   (Y/N).
  * - searching: search-loop.js. The first find is announced, side changes
@@ -44,7 +44,7 @@
  *
  * → REQ-FV-4, REQ-FV-5, REQ-FV-13, REQ-FV-17, REQ-FV-24, REQ-FV-27,
  *   REQ-FV-28, REQ-FV-30, REQ-FV-34, REQ-FV-35, REQ-FV-38, REQ-FV-41 – 44,
- *   REQ-FV-55 – 62
+ *   REQ-FV-55 – 62, REQ-FV-64
  */
 
 import { boot } from '../../kit/boot.js';
@@ -75,6 +75,7 @@ import {
   planLightsSettings,
 } from './lights-out.js';
 import { formatHeardLine, parseDiagSwitch } from './heard-line.js';
+import { createSpeechWaiter } from './speech-wait.js';
 
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 // Both paths are made by npm run vendor (scripts/vendor.mjs).
@@ -87,8 +88,6 @@ const LISTEN_MAX_MS = 5000;
 const CONFIRM_LISTEN_MS = 3000;
 const CANCEL_LISTEN_MS = 2500;
 const CANCEL_LISTEN_PAUSE_MS = 250;
-const SILENCE_POLL_MS = 100;
-const SILENCE_MAX_MS = 4000;
 /** Listens per Find cycle: the prompt and one automatic retry (REQ-FV-52). */
 const MAX_LISTENS = 2;
 const CLASS_SET = new Set(COCO_CLASSES);
@@ -98,8 +97,10 @@ const GUIDANCE_GRACE_MS = 1000;
 // ─── Messages ───────────────────────────────────────────────────────────────
 
 export const MESSAGES = Object.freeze({
-  prompt: 'Say what you are looking for, in a short sentence, for example: find my cup.',
-  retry: 'I did not catch that. Say it in a short sentence, for example: find my cup.',
+  // REQ-FV-50 / REQ-FV-52: no example that is itself a valid command, so even
+  // a recording of the app's own voice matches no object (REQ-FV-64).
+  prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.',
+  retry: 'I did not catch that. Say it again, like: find my, and then the thing.',
   unknown: 'I do not know that one.',
   tooLong: 'Please say it in a short sentence, for example: find my cup.',
   declined: 'Okay. Press Find to try again.',
@@ -218,7 +219,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '10';
+export const OFFLINE_VERSION = '11';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -280,6 +281,13 @@ export async function createApp(deps = {}) {
   const setTimer = deps.setTimeout ?? globalThis.setTimeout.bind(globalThis);
   const clearTimer = deps.clearTimeout ?? globalThis.clearTimeout.bind(globalThis);
 
+  // REQ-FV-64: the microphone opens only after the app's own speech has ended.
+  const speechWaiter = createSpeechWaiter({
+    getSpeak: () => speakMod,
+    setTimer,
+    clearTimer,
+    warn: deps.warn,
+  });
   // REQ-FV-65: the page address is read once, here. With ?diag=1 the "I heard"
   // line ends with the two numbers of the listen. Nothing is stored.
   const diagOn = parseDiagSwitch(deps.locationSearch ?? globalThis.location?.search);
@@ -370,7 +378,18 @@ export async function createApp(deps = {}) {
   /** Write to the aria-live region and speak (when Speak results is on). */
   function say(text, extra = {}) {
     uiMod.applyUpdate({ result: text, ...extra });
-    if (state.speakEnabled) speakMod.speak(text);
+    speakNow(text);
+  }
+
+  /**
+   * Hand text to kit/speak when Speak results is on, and note that the next
+   * listen has to wait for it (REQ-FV-64). Without a local voice nothing is
+   * played, so there is nothing to wait for.
+   */
+  function speakNow(text) {
+    if (!state.speakEnabled) return;
+    speakMod.speak(text);
+    if (speakMod.getVoiceName?.() !== null) speechWaiter.markSpoken();
   }
 
   function focusFind() {
@@ -457,21 +476,13 @@ export async function createApp(deps = {}) {
     return new Promise((resolve) => unref(setTimer(resolve, ms)));
   }
 
-  /** Wait until kit/speak has finished, so the microphone does not record it. */
-  function waitForSilence() {
-    if (typeof speakMod.isSpeaking !== 'function') return Promise.resolve();
-    return new Promise((resolve) => {
-      let waited = 0;
-      const tick = () => {
-        if (!speakMod.isSpeaking() || waited >= SILENCE_MAX_MS) {
-          resolve();
-          return;
-        }
-        waited += SILENCE_POLL_MS;
-        unref(setTimer(tick, SILENCE_POLL_MS));
-      };
-      tick();
-    });
+  /**
+   * Wait until the app's own voice has really finished, so the microphone
+   * does not record it (REQ-FV-64): the end event, then a pause. Used before
+   * every listen that follows speech.
+   */
+  function waitForOwnVoice() {
+    return speechWaiter.waitForOwnVoice();
   }
 
   // ── Lazy device init ───────────────────────────────────────────────────────
@@ -569,7 +580,7 @@ export async function createApp(deps = {}) {
     state.targetClass = null;
     state.targetSpokenName = null;
     uiMod.applyUpdate({ error: message, phase: 'error' });
-    if (state.speakEnabled) speakMod.speak(message);
+    speakNow(message);
     restoreLightsSettings();
     focusFind();
     offline?.release?.(); // F12: no finished cycle; the idle timer may run again
@@ -677,7 +688,8 @@ export async function createApp(deps = {}) {
       return;
     }
     // state.speakEnabled is already false, so the app says nothing more aloud.
-    void waitForSilence().then(() => {
+    // Turning speech off cuts the utterance in progress, so wait for its end.
+    void speechWaiter.untilSpeechEnds().then(() => {
       if (!state.speakEnabled) speakMod.setEnabled?.(false);
     });
   }
@@ -810,7 +822,7 @@ export async function createApp(deps = {}) {
   async function enterLightsOut(token) {
     if (applyLightsSettings()) say(MESSAGES.lightsSettings);
     say(MESSAGES.lightsOut);
-    await waitForSilence();
+    await waitForOwnVoice();
     if (token !== cycle) return;
     lightsEvent('start');
   }
@@ -847,7 +859,7 @@ export async function createApp(deps = {}) {
       let result = null;
       for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
         say(attempt === 0 ? MESSAGES.prompt : MESSAGES.retry);
-        await waitForSilence();
+        await waitForOwnVoice();
         if (stale()) return afterStale();
 
         const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
@@ -909,7 +921,7 @@ export async function createApp(deps = {}) {
       };
       confirmResolve = finish;
       (async () => {
-        await waitForSilence();
+        await waitForOwnVoice();
         if (done || token !== cycle) return;
         const heard = await hearMod.listenOnce({ maxDurationMs: CONFIRM_LISTEN_MS });
         if (done || token !== cycle) return;
@@ -947,7 +959,7 @@ export async function createApp(deps = {}) {
         state.lastReportedAt = Date.now();
         // The size note is shown, not spoken.
         uiMod.applyUpdate({ result: msg.note ? `${msg.text} ${msg.note}` : msg.text });
-        if (state.speakEnabled) speakMod.speak(msg.text);
+        speakNow(msg.text);
         offline?.trigger?.(); // F12: first find; the worker may download now
       },
       onTimeout(message) {
@@ -974,7 +986,7 @@ export async function createApp(deps = {}) {
     while (token === cycle && state.phase === 'searching') {
       await sleep(CANCEL_LISTEN_PAUSE_MS);
       if (token !== cycle) return;
-      await waitForSilence();
+      await waitForOwnVoice();
       if (token !== cycle) return;
       let heard;
       try {

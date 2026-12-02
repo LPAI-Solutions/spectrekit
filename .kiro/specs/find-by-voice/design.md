@@ -581,17 +581,21 @@ nor typing.
 
 | Key | Text |
 |---|---|
-| `prompt` | Say what you are looking for, in a short sentence, for example: find my cup. |
-| `retry` | I did not catch that. Say it in a short sentence, for example: find my cup. |
+| `prompt` | What are you looking for? Say it in a short sentence, like: find my, and then the thing. |
+| `retry` | I did not catch that. Say it again, like: find my, and then the thing. |
 | `tooLong` | Please say it in a short sentence, for example: find my cup. |
 | `unknown` | I do not know that one. (unchanged) |
+
+(`prompt` and `retry` were changed on 2 Dec 2026, see §17: their old example
+"find my cup" was a valid command and was heard back from the loudspeaker.
+`tooLong` ends the cycle without a listen and keeps its example.)
 
 ### 14.2 Listen loop
 
 ```
 onFind
-  attempt 0: say(prompt)   ┐ wait until speaking has finished (waitForSilence)
-  attempt 1: say(retry)    ┘ listenOnce(5 s)
+  attempt 0: say(prompt)   ┐ wait until the voice has really finished
+  attempt 1: say(retry)    ┘ (waitForOwnVoice, §17) then listenOnce(5 s)
      cancel word          -> cancelCycle ("Stopped.")
      text empty           -> match is not called; next attempt
      match(text) == null  -> next attempt
@@ -757,7 +761,7 @@ onLightsOut (phase must be 'ready')
   applyLightsSettings()                           override when speech or sound is off
     overridden -> say("Speech and guiding sound are on for this search.")
   say("Lights out. Listen for the sound and the directions. Press Escape to stop.")
-  waitForSilence()                                at most 4 s (existing helper)
+  waitForOwnVoice()                               until the speech has really ended (§17)
   stale? -> stop (cancelled meanwhile; teardown has restored everything)
   lightsEvent('start')                            the layer shows
   ... the same listen / retry / confirm / search code as Find ...
@@ -794,7 +798,8 @@ search. `applyLightsSettings()` saves `{ speak, guidance }`, sets
 event). `restoreLightsSettings()` puts the saved values back after the last
 message of the cycle has been handed to speech. When the saved speech value is
 off, `state.speakEnabled` is set to off at once (the app says nothing more
-aloud) but `speak.setEnabled(false)` waits for `waitForSilence()`, because
+aloud) but `speak.setEnabled(false)` waits until the speech has ended
+(`untilSpeechEnds()`, §17), because
 `setEnabled(false)` cancels the utterance in progress and would cut that last
 message. When the user flips a checkbox
 during the search, `onSpeakToggle` / `onGuidanceToggle` also update the saved
@@ -983,3 +988,109 @@ of the kit are not touched.
   transcript of the app's own prompt is easy to recognise in it.
 - Anyone who can edit the address bar can switch the numbers on; they contain
   no personal data (a duration and a percentage).
+
+
+---
+
+## 17. Not Hearing Its Own Voice (REQ-FV-64)
+
+Why: in the team listening test (2 Dec 21:10) the microphone opened after at
+most `SILENCE_MAX_MS = 4000` ms, while the prompt (about 5 s with a normal
+voice) was still playing, and recorded "... find my cup" from the
+loudspeaker. The old helper `waitForSilence()` polled `speak.isSpeaking()`
+every 100 ms and gave up after 4 s. All earlier tests used a silent speech stub
+whose utterances ended at once.
+
+### 17.1 `kit/speak`
+
+Two additions; the existing API and its tests are unchanged.
+
+- `whenIdle() -> Promise<void>`: resolves when nothing is playing or queued:
+  `_speaking` is false, the queue is empty, no current utterance is held, and
+  the browser's own `speechSynthesis.speaking` is false. If the end event
+  comes while `speaking` is still true, the kit looks again every 50 ms
+  instead of resolving early. `cancel()`, `setEnabled(false)`, `init()` and
+  `_reset()` resolve every waiting promise. It has no time limit of its own.
+- `pendingChars() -> number`: characters of the playing utterance and of the
+  queued ones, for the app's limit.
+- `_current` holds the utterance handed to `speechSynthesis.speak()` until its
+  `end` or `error` event, so Chrome cannot garbage-collect it before `onend`
+  fires. A late event of a cancelled utterance (Chrome reports it after the
+  next utterance has started) does not clear `_current` of the new one, so it
+  cannot make the kit look idle too early. The drain of the queue itself is
+  unchanged.
+
+### 17.2 `speech-wait.js` (new, no DOM, no imports)
+
+```
+createSpeechWaiter({ getSpeak, setTimer, clearTimer, warn })
+  markSpoken()          the app handed text to kit/speak: the next listen waits
+  untilSpeechEnds()     'idle' when whenIdle() resolves, 'limit' when the
+                        emergency timer fires first
+  waitForOwnVoice()     while markSpoken since the last wait:
+                          clear the mark, untilSpeechEnds();
+                          'limit' -> one warning, return (no pause)
+                          'idle'  -> wait 300 ms, look again
+emergencyLimitMs(chars) = 1500 + 120 * chars        (about 8 characters/s)
+```
+
+- The limit is sized when the wait starts, from `pendingChars()` (the text
+  playing and queued at that moment), through the app's injectable timers, so
+  the tests drive it with a fake clock. It is never a fixed number.
+- The pause of 300 ms covers the room echo after the end event. It is
+  applied once the kit reports idle; after an emergency limit there is none.
+- A message handed over during the wait or during the pause sets the mark
+  again, so the wait goes on until that message has ended too.
+- With no `whenIdle` (a test double, or a kit build without it) the wait
+  returns at once. With "Speak results" off or no local voice nothing is
+  marked, so nothing is waited for.
+- `warn` defaults to `console.warn`. It is called once per wait that hits the
+  limit.
+
+### 17.3 `main.js`
+
+- `speakNow(text)` is the one place that hands text to `kit/speak` (`say`,
+  the direction message, an error message); it calls `markSpoken()` unless
+  speech is off or there is no local voice.
+- `waitForOwnVoice()` replaces `waitForSilence()` at four places: the Lights
+  Out start (before the layer is shown), the Find loop (prompt and retry),
+  `confirm()` and `watchVoiceCancel()`. `restoreLightsSettings()` uses
+  `untilSpeechEnds()` (it only needs the end of the last message).
+- `SILENCE_POLL_MS` and `SILENCE_MAX_MS` are gone.
+- `createApp` takes an optional `deps.warn` for the tests.
+
+### 17.4 Messages
+
+`MESSAGES.prompt` and `MESSAGES.retry` (table in §14.1) have no example that
+is itself a command. The real matcher gives no class for the two whole texts
+(both have 11 words after the filler words are dropped, more than `MAX_WORDS =
+6`, so the result is `{ tooLong: true }`, which has no `cls`) and none for any
+tail of them, which is what a microphone that opens late records (the tests
+repeat this against the real matcher). Known limit: a short window from the
+start or middle of the retry text that holds the word "catch" ("I did not
+catch that. Say it", up to 6 words) would match `cat` (0.60, edit distance 2
+by hand calculation). A tail never holds it: a tail that starts at "catch" has
+9 words and is too long. That was also true of the earlier retry text.
+
+### 17.5 Shell
+
+A file is added (`speech-wait.js`), so `OFFLINE_VERSION` in `main.js` and
+`version` in `shell-manifest.json` change together from `"10"` to `"11"`, and
+`./speech-wait.js` is added to `shellUrls` (after `./heard-line.js`). Haunted
+Mirror, the landing page and the rest of the kit are not touched.
+
+### 17.6 Tests
+
+- `tests/speak-idle.test.js` (new): `whenIdle()` and `pendingChars()` with a
+  speechSynthesis stub whose end event the test fires.
+- `tests/find-by-voice-speech-wait.test.js` (new): the real `main.js`, `ui.js`
+  and `kit/speak` on a fake speechSynthesis whose utterances take time on a
+  fake clock; first listen, retry, confirmation, voice cancel, Lights Out and
+  the emergency limit; `createSpeechWaiter` and `emergencyLimitMs`; P-FV-11;
+  the two new texts against the real matcher.
+- `tests/find-by-voice-main.test.js` and `tests/find-by-voice-lights-out.test.js`:
+  the texts and the three tests that polled `isSpeaking` now use `whenIdle`.
+- Test durations are kept inside the emergency limit for the text they carry
+  (a 17-character message cannot take 6 s: that is a voice below 3 characters
+  per second, which the limit does not claim to cover). The prompt and the
+  retry take the full 6 s.

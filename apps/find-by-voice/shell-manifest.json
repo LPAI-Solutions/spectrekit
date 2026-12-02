@@ -1,5 +1,5 @@
 {
-  "version": "10",
+  "version": "11",
   "shellUrls": [
     "./",
     "./index.html",
@@ -16,6 +16,7 @@
     "./guidance-player.js",
     "./lights-out.js",
     "./heard-line.js",
+    "./speech-wait.js",
     "./shell-manifest.json",
     "../../kit/boot.js",
     "../../kit/config.js",

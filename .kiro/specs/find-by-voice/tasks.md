@@ -426,3 +426,51 @@ tasks 1–3.
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-FV-65, REQ-FV-67, AC-FV-76 – AC-FV-83, P-FV-12
+
+- [ ] 21. **The microphone opens only after the app's own speech has ended (REQ-FV-64)**
+  - Why: team listening test, 2 Dec 21:10, real loudspeaker: the person asked
+    for a bottle or a book and the app "talked, but not what it should".
+    `waitForSilence()` waited at most `SILENCE_MAX_MS = 4000` ms (a limit from
+    run 62, when the prompt was five words). The prompt of REQ-FV-50 takes
+    about 5 s or more, so the microphone recorded "... find my cup" from the
+    loudspeaker. With Lights Out three messages are queued before the first
+    listen. Earlier browser checks used a silent stub whose utterances end at
+    once.
+  - Order of work: requirements (REQ-FV-64, section 17, AC-FV-84 – AC-FV-91,
+    P-FV-11; REQ-FV-13/50/52/57 and AC-FV-12/66 updated), design (§14.1, §14.2,
+    §15.3, new §17), this task, tests, code.
+  - `kit/speak/index.js`: `whenIdle()`, `pendingChars()`; `_current` keeps the
+    utterance until its end or error event. Existing API and tests unchanged.
+  - `apps/find-by-voice/speech-wait.js` (new): `createSpeechWaiter`,
+    `emergencyLimitMs` (1500 ms + 120 ms per character), `SPEECH_PAUSE_MS`
+    (300). `main.js`: `waitForOwnVoice()` before the Lights Out layer, both
+    Find listens, the confirmation listen and every voice-cancel listen;
+    `speakNow()`; `SILENCE_*` removed; `MESSAGES.prompt` = "What are you looking
+    for? Say it in a short sentence, like: find my, and then the thing.",
+    `MESSAGES.retry` = "I did not catch that. Say it again, like: find my, and
+    then the thing."; `OFFLINE_VERSION` and the manifest `version` "10" -> "11"
+    together; `./speech-wait.js` added to `shellUrls`. Haunted Mirror, the
+    landing page and the rest of the kit are not touched. No new dependency, no
+    URL.
+  - Tests: `tests/speak-idle.test.js` (new), `tests/find-by-voice-speech-wait.test.js`
+    (new; includes P-FV-11 and the two texts against the real matcher). Changed:
+    `tests/find-by-voice-main.test.js` (texts; the "second listen waits" test
+    uses `whenIdle`), `tests/find-by-voice-lights-out.test.js` (two tests that
+    polled `isSpeaking` use `whenIdle`).
+  - Red run: NOT DONE. The run that wrote this task had no way to execute
+    commands (file tools only), so the tests were not run red against the old
+    code, and they were not run green against the new code either. Expected
+    red against the code of task 20: `speak-idle` (no `whenIdle`,
+    `pendingChars`), `speech-wait` (no `speech-wait.js`: the file fails to
+    import; with the module stubbed, the first listen comes at 4000 ms instead
+    of 6300 ms). Team step: run `git stash` of the code files only (or check out
+    task 20 for `apps/` and `kit/`), run `node --test tests/speak-idle.test.js
+    tests/find-by-voice-speech-wait.test.js`, write the red result here, then
+    run `npm test` ten times.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - Browser part (team step): AC-FV-91, with the loudspeaker and `?diag=1`.
+  - Not changed, known limit: a listen that is already running when a direction
+    or "Still looking." starts to be spoken still records it (REQ-FV-64 covers
+    the start of a listen).
+  - → REQ-FV-64, REQ-FV-50, REQ-FV-52, REQ-FV-57, AC-FV-84 – AC-FV-91, P-FV-11

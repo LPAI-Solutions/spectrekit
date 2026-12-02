@@ -767,8 +767,8 @@ describe('deferred offline registration (F12)', () => {
 
 // ─── Tasks 11–14: the spoken path for blind users (REQ-FV-50 – REQ-FV-53) ───
 
-const PROMPT = 'Say what you are looking for, in a short sentence, for example: find my cup.';
-const RETRY = 'I did not catch that. Say it in a short sentence, for example: find my cup.';
+const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.';
+const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing.';
 const TOO_LONG = 'Please say it in a short sentence, for example: find my cup.';
 
 describe('prompt and messages (REQ-FV-50, REQ-FV-51)', () => {
@@ -878,11 +878,15 @@ describe('automatic second listen (REQ-FV-52)', () => {
   });
 
   it('the second listen also waits until the app has finished speaking', async () => {
-    let speaking = false;
+    // The kit reports the end of speech through whenIdle() (REQ-FV-64). The
+    // real kit and a 6 s voice are in tests/find-by-voice-speech-wait.test.js;
+    // here whenIdle() is a promise the test settles by hand.
     const said = [];
+    let release = null;
     const speak = {
-      speak(t) { said.push(t); speaking = true; },
-      isSpeaking: () => speaking,
+      speak(t) { said.push(t); },
+      whenIdle: () => new Promise((resolve) => { release = resolve; }),
+      pendingChars: () => 10,
       setEnabled() {},
       cancel() {},
     };
@@ -892,13 +896,15 @@ describe('automatic second listen (REQ-FV-52)', () => {
     await settle();
     assert.equal(r.hear.calls, 0, 'not while the prompt is spoken');
 
-    speaking = false; r.fireTimers(); await settle();
+    release(); await settle();
+    r.fireTimers(); await settle(); // the 300 ms pause after the end of speech
     assert.equal(r.hear.calls, 1);
     assert.equal(said.at(-1), RETRY);
 
     await settle();
     assert.equal(r.hear.calls, 1, 'not while the retry message is spoken');
-    speaking = false; r.fireTimers(); await settle();
+    release(); await settle();
+    r.fireTimers(); await settle();
     assert.equal(r.hear.calls, 2);
   });
 });

@@ -32,13 +32,28 @@
  *   isSpeaking()         — true while an utterance is in progress
  *   queueLength()        — number of utterances waiting (not counting current)
  *   getVoiceName()       — name of the selected local voice, or null
+ *   whenIdle()           — promise that resolves when nothing is playing or
+ *                          queued: the current utterance has fired its end
+ *                          (or error) event, the queue is empty and the
+ *                          browser's own `speaking` flag is false
+ *   pendingChars()       — characters of the text still playing or queued
+ *                          (an app uses it to size a time limit around
+ *                          whenIdle(), which has none of its own)
  *
- * REQ-20, REQ-21, REQ-22, REQ-23, REQ-24 / AC-26 – AC-30
+ * The utterance in flight is kept in a module variable until its end or
+ * error event. Chrome may garbage-collect an utterance that nothing refers
+ * to and then never fires its `onend`.
+ *
+ * REQ-20, REQ-21, REQ-22, REQ-23, REQ-24 / AC-26 – AC-30; whenIdle and
+ * pendingChars: find-by-voice REQ-FV-64
  */
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const MAX_QUEUE = 2;
+
+/** When the end event came but `speechSynthesis.speaking` is still true: look again after this. */
+const IDLE_RECHECK_MS = 50;
 
 // ─── Module state ──────────────────────────────────────────────────────────────
 
@@ -59,6 +74,54 @@ let _speaking = false;
  * @type {string[]}
  */
 const _queue = [];
+
+/**
+ * The utterance that was handed to speechSynthesis and has not fired its end
+ * or error event yet. Holding it here keeps it from being garbage-collected.
+ * @type {object|null}
+ */
+let _current = null;
+
+/** Text of `_current`, for pendingChars(). */
+let _currentText = '';
+
+/** Resolvers of whenIdle() promises that are waiting. */
+const _idleWaiters = [];
+
+/** @type {ReturnType<typeof setTimeout>|null} pending re-check of `speaking` */
+let _idleCheck = null;
+
+// ─── Idle notification ────────────────────────────────────────────────────────
+
+/** Resolve every whenIdle() promise, whatever the state (reset, init). */
+function _releaseIdleWaiters() {
+  if (_idleCheck !== null) {
+    clearTimeout(_idleCheck);
+    _idleCheck = null;
+  }
+  for (const resolve of _idleWaiters.splice(0)) resolve();
+}
+
+/**
+ * Resolve the whenIdle() promises when nothing is playing or queued. When the
+ * browser still reports `speaking` (its end event can come first), look again
+ * shortly instead of resolving early.
+ */
+function _notifyIdle() {
+  if (_idleWaiters.length === 0) return;
+  if (_speaking || _queue.length > 0 || _current !== null) return;
+  if (_cfg?.speechSynthesis?.speaking === true) {
+    if (_idleCheck === null) {
+      _idleCheck = setTimeout(() => {
+        _idleCheck = null;
+        _notifyIdle();
+      }, IDLE_RECHECK_MS);
+      _idleCheck?.unref?.();
+    }
+    return;
+  }
+  _releaseIdleWaiters();
+}
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -121,6 +184,7 @@ function _waitForVoices(ss, getVoices, timeoutMs = 2000) {
 function _drainQueue() {
   if (_queue.length === 0) {
     _speaking = false;
+    _notifyIdle();
     return;
   }
   const next = _queue.shift();
@@ -140,8 +204,18 @@ function _startUtterance(text) {
   const UttCtor = _cfg.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
   const utt = new UttCtor(text);
   utt.voice = _localVoice;
-  utt.onend = () => _drainQueue();
-  utt.onerror = () => _drainQueue();
+  // Keep a reference until the end event (see the header note on Chrome).
+  _current = utt;
+  _currentText = text;
+  const finished = () => {
+    if (_current === utt) {
+      _current = null;
+      _currentText = '';
+    }
+    _drainQueue();
+  };
+  utt.onend = finished;
+  utt.onerror = finished;
   ss.speak(utt);
 }
 
@@ -166,6 +240,9 @@ export async function init(config = {}) {
   _enabled = true;
   _speaking = false;
   _queue.length = 0;
+  _current = null;
+  _currentText = '';
+  _releaseIdleWaiters();
 
   const ss = config.speechSynthesis ?? globalThis.speechSynthesis;
   const getVoices = config.getVoices ??
@@ -216,11 +293,14 @@ export function speak(text) {
 export function cancel() {
   _queue.length = 0;
   _speaking = false;
+  _current = null;
+  _currentText = '';
 
   const ss = _cfg?.speechSynthesis;
   if (ss && typeof ss.cancel === 'function') {
     ss.cancel();
   }
+  _notifyIdle();
 }
 
 /**
@@ -255,6 +335,33 @@ export function queueLength() {
 }
 
 /**
+ * Resolves when the speech output is idle: the current utterance has fired its
+ * end (or error) event, nothing is queued, and `speechSynthesis.speaking` is
+ * false. Resolves at once when nothing is playing. cancel() and setEnabled(false)
+ * make it resolve too. It has no time limit; a caller that must not wait for a
+ * browser that never fires the end event sets its own (see pendingChars()).
+ *
+ * @returns {Promise<void>}
+ */
+export function whenIdle() {
+  return new Promise((resolve) => {
+    _idleWaiters.push(resolve);
+    _notifyIdle();
+  });
+}
+
+/**
+ * Characters of text that is still playing or queued (0 when idle).
+ *
+ * @returns {number}
+ */
+export function pendingChars() {
+  let chars = _current !== null ? _currentText.length : 0;
+  for (const text of _queue) chars += text.length;
+  return chars;
+}
+
+/**
  * Name of the selected local voice.
  *
  * @returns {string|null} voice name, or null when there is no local voice
@@ -273,4 +380,7 @@ export function _reset() {
   _enabled = true;
   _speaking = false;
   _queue.length = 0;
+  _current = null;
+  _currentText = '';
+  _releaseIdleWaiters();
 }
