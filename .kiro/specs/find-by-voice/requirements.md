@@ -701,6 +701,55 @@ property P-FV-LO-3 names the Stop control.
 
 ---
 
+## 15. Guiding Sound: When the Target Counts as Centred
+
+Added 2 Dec 2026 after a team check in a real browser: with a cup held in front
+of a MacBook camera, Lights Out never reached "Right in front of you." or
+"Lights on.". The first thresholds were `distanceFromCentre < 0.1` (box centre
+within ±5 % of the picture width) and a box area of at least 0.25 of the
+picture. Team calculation (not a measurement of every device): a laptop camera
+(720p, about 60° wide) sees a picture about 1.15·d wide and 0.65·d high at
+distance d, so a cup (box about 9 × 11 cm, about 100 cm²) covers
+100 / (0.75·d²) of the picture: about 0.08 at 40 cm, 0.05 at 50 cm, 0.04 at
+60 cm. 0.25 is reached only at about 23 cm, so the cup had to almost touch the
+camera and be exactly centred. This section changes the two numbers of the
+"centred" flag of `paramsFor` (design §7). Existing numbers are unchanged;
+REQ-FV-57 to REQ-FV-59 and the spoken "close" / "far" size cue of REQ-FV-26
+(box area ≥ 0.25 and < 0.05) are not changed by it.
+
+**REQ-FV-63** The guiding sound SHALL count the target as centred when the
+horizontal distance of the box centre from the picture centre, in the measure
+`distanceFromCentre = |cx − 0.5| · 2` (0 at the centre, 1 at an edge), is
+less than 0.2 (the box centre lies within ±10 % of the picture width around
+the centre), and the box covers at least 0.06 of the picture (box area as a
+fraction of picture area; on a laptop camera a cup at about 47 cm or closer,
+by the calculation above). Only then does the player play the final tone
+and does the app say "Right in front of you." (and, in Lights Out, "Lights
+on."). "Larger in the picture" is not a distance measurement: the app does not
+measure or report distance. The beat rate (position weight, the size at which
+the beat is fastest, interval range 150 – 1000 ms; design §7) is not changed
+by this requirement.
+
+**Acceptance criteria**
+
+- AC-FV-74: `paramsFor(box, facingMode).centred` is true exactly when
+  `distanceFromCentre < 0.2` and area ≥ 0.06, for both cameras. Examples on
+  both sides of each boundary: box centre 0.59 (centred) and 0.61 (not),
+  0.41 (centred) and 0.39 (not), area 0.0601 (centred) and 0.0599 (not), and
+  area exactly 0.06 (centred); a cup-sized box (area about 0.08) near the
+  centre is centred, which the old thresholds did not allow. A box with
+  distance and area that passed the old thresholds is still centred. The beat
+  interval of every box is the same as before the change. Covered by
+  `tests/find-by-voice-guidance.test.js`; the existing P-FV-7, P-FV-8, P-FV-9
+  and Lights Out tests stay as they are.
+- AC-FV-75 (team step, Chrome on the MacBook): a cup held about 40 – 45 cm in
+  front of the camera and roughly in the middle of the picture reaches the
+  final tone, "Right in front of you." and, in Lights Out, "Lights on."; a cup
+  at the side of the picture, or far away, does not. Not claimed until a person
+  has done it.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check
@@ -717,6 +766,7 @@ without a browser.
 | P-FV-7 | The guiding-sound pan value sign matches the side: pan < 0 for 'left', ≈ 0 for 'center', > 0 for 'right' | `fc.constantFrom('left','center','right')` × `fc.float({min:0, max:1})` as cx |
 | P-FV-8 | The guiding-sound beat interval decreases (or stays equal) as the box gets more central and larger | `fc.tuple(fc.float({min:0,max:1}), fc.float({min:0,max:1}))` for cx and coverage, monotonicity check |
 | P-FV-9 | When nothing is in view (no detection), the guiding-sound function returns null/no-parameters | constant |
+| P-FV-10 | For every box inside the frame and either camera, `paramsFor(box).centred` is true exactly when `distanceFromCentre < 0.2` and area ≥ 0.06 (REQ-FV-63) | `fc.record` of `x`, `y`, `w`, `h` in [0, 1] with `x + w ≤ 1` and `y + h ≤ 1`, mixed with `fc.constantFrom` values on and next to both boundaries (centre 0.4 and 0.6, area 0.06), × `fc.constantFrom('user', 'environment', null)` |
 | P-FV-LO-1 | For every sequence of events (start, detection, centred, timeout, escape, button, error), the layer is shown only between a Lights Out start and the first ending event (centred, timeout, escape, button, error), and never after an ending event until the next start. A start while a search is still running is ignored | `fc.array(fc.constantFrom('start','detection','centred','timeout','escape','button','error'))`, run on the pure model (`lights-out.js`) and through `main.js` with the real search loop, player and bindings |
 | P-FV-LO-2 | The user's speak and guidance settings after a Lights Out search equal the settings before it, for every starting combination; during the search both are on | `fc.boolean()` × `fc.boolean()` × the ending event, through `main.js` (state, checkboxes, `sessionStorage`, `speak.setEnabled`) |
 | P-FV-LO-3 | While the layer is shown, the result region and the Find, Lights Out and Stop controls are not `aria-hidden` and not `inert`, and neither is any ancestor; the layer is `aria-hidden`, has no `tabindex` and contains nothing | `fc.array(fc.constantFrom(phases))` with the layer on or off, on the real `index.html` and `ui.js` |

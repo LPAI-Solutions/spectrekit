@@ -115,6 +115,84 @@ describe('paramsFor', () => {
   });
 });
 
+// ─── paramsFor: when the target counts as centred (REQ-FV-63, P-FV-10) ──────
+
+describe('paramsFor: centred thresholds (REQ-FV-63, AC-FV-74)', () => {
+  const centred = (box, facing = 'environment') => paramsFor(box, facing).centred;
+
+  it('box centre: 0.59 and 0.41 are centred, 0.61 and 0.39 are not (area 0.08)', () => {
+    assert.equal(centred(boxAt(0.59, 0.2, 0.4)), true);
+    assert.equal(centred(boxAt(0.41, 0.2, 0.4)), true);
+    assert.equal(centred(boxAt(0.61, 0.2, 0.4)), false);
+    assert.equal(centred(boxAt(0.39, 0.2, 0.4)), false);
+  });
+
+  it('box area: 0.0601 is centred, 0.0599 is not, exactly 0.06 is centred (centre 0.5)', () => {
+    assert.equal(centred(boxAt(0.5, 0.2, 0.3005)), true);
+    assert.equal(centred(boxAt(0.5, 0.2, 0.2995)), false);
+    assert.equal(0.25 * 0.24, 0.06, 'the box area is exactly 0.06');
+    assert.equal(centred(boxAt(0.5, 0.25, 0.24)), true);
+  });
+
+  it('a cup-sized box (area about 0.08) near the centre is centred; the old thresholds said no', () => {
+    const cup = boxAt(0.52, 0.22, 0.4);
+    assert.ok(Math.abs(cup.w * cup.h - 0.088) < 1e-9);
+    assert.equal(centred(cup), true);
+    assert.equal(centred(cup, 'user'), true, 'the front camera does not change it');
+  });
+
+  it('a box that was centred under the old thresholds is still centred', () => {
+    assert.equal(centred({ x: 0.3, y: 0.2, w: 0.4, h: 0.7 }), true);
+    assert.equal(centred(boxAt(0.5, 0.5, 1)), true);
+  });
+
+  it('a small box (area 0.04, a cup at 60 cm) and an off-centre large box are not centred', () => {
+    assert.equal(centred(boxAt(0.5, 0.2, 0.2)), false);
+    assert.equal(centred({ x: 0, y: 0.1, w: 0.3, h: 0.8 }), false);
+  });
+
+  it('the beat interval is the same as before the change (old formula: size scale 0.25)', () => {
+    const old = (box) => {
+      const cx = box.x + box.w / 2;
+      const d = Math.abs(cx - 0.5) * 2;
+      const size = Math.min(1, box.w * box.h / 0.25);
+      const closeness = 0.6 * (1 - d) + 0.4 * size;
+      return Math.min(1000, Math.max(150, 1000 - 850 * closeness));
+    };
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    fc.assert(fc.property(unit, unit, unit, unit, (u, v, w, h) => {
+      const box = { x: u * (1 - w), y: v * (1 - h), w, h };
+      assert.ok(Math.abs(paramsFor(box, null).beatIntervalMs - old(box)) < 1e-9);
+    }), { numRuns: 300 });
+    // Between the old and the new area threshold the beat is not yet at its fastest.
+    const mid = paramsFor(boxAt(0.5, 0.2, 0.4), null); // area 0.08, centre 0.5
+    assert.ok(mid.beatIntervalMs > 150 && mid.centred === true);
+  });
+
+  it('property P-FV-10: centred exactly when distanceFromCentre < 0.2 and area >= 0.06', () => {
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    // Random values, and values on and next to both boundaries.
+    const centre = fc.oneof(unit, fc.constantFrom(0.4, 0.6, 0.5, 0.3999, 0.4001, 0.5999, 0.6001, 0.41, 0.59));
+    const width = fc.oneof(unit, fc.constantFrom(0.25, 0.2, 0.3, 0.1, 1, 0));
+    const height = fc.oneof(unit, fc.constantFrom(0.24, 0.3, 0.2, 0.6, 1, 0));
+    fc.assert(fc.property(
+      centre, width, height, unit, fc.constantFrom('user', 'environment', null),
+      (cx, w, h, v, facing) => {
+        const x = Math.min(Math.max(cx - w / 2, 0), 1 - w); // inside the frame
+        const box = { x, y: v * (1 - h), w, h };
+        const boxCx = box.x + box.w / 2;
+        const distanceFromCentre = Math.abs(boxCx - 0.5) * 2;
+        const area = box.w * box.h;
+        assert.equal(
+          paramsFor(box, facing).centred,
+          distanceFromCentre < 0.2 && area >= 0.06,
+          JSON.stringify({ box, distanceFromCentre, area }),
+        );
+      },
+    ), { numRuns: 1000 });
+  });
+});
+
 // ─── GuidancePlayer ─────────────────────────────────────────────────────────
 
 function makeAudio() {

@@ -370,3 +370,28 @@ tasks 1–3.
     the cycle, the fade and reduced motion, axe 0, offline with worker
     version 8. Still open: the NVDA and VoiceOver part, which needs a person
     listening.
+
+- [ ] 18. **Centred threshold of the guiding sound (REQ-FV-63)**
+  - Why: in a real browser (2 Dec) a cup held in front of a MacBook camera never
+    reached "Right in front of you." / "Lights on.". Team calculation: a cup
+    covers about 0.08 of a laptop camera's picture at 40 cm and 0.04 at 60 cm;
+    the old 0.25 needs about 23 cm. This task supersedes the numbers
+    `< 0.1` and `≥ 0.25` in task 8.
+  - `guidance.js`: `CENTRED_DISTANCE = 0.2`, `CENTRED_AREA = 0.06`; the beat
+    size scale moves to its own constant `BEAT_FULL_AREA = 0.25`, so beat
+    intervals stay as they were. `POSITION_WEIGHT`, the beat clamps and
+    `direction.js` (`CLOSE_AREA`, the "close" / "far" cue) are not changed.
+    Docblock: new numbers and the cup calculation in one sentence.
+  - `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json`
+    "8" -> "9" together (`guidance.js` is in the shell). Haunted Mirror, the
+    kit and the landing page are not touched.
+  - Tests (`tests/find-by-voice-guidance.test.js`): examples on both sides of
+    each boundary, a cup-sized box centred, a box that passed the old
+    thresholds still centred, beat intervals equal to the old formula,
+    property P-FV-10 (fast-check over boxes inside the frame, including the
+    boundaries). P-FV-7, P-FV-8, P-FV-9 and the Lights Out tests stay as they
+    are.
+  - Browser part (team step): AC-FV-75.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-FV-63, AC-FV-74, AC-FV-75, P-FV-10

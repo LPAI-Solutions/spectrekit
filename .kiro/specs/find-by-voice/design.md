@@ -386,9 +386,22 @@ Web Audio only; no model, no download, no new dependency.
   `distanceFromCentre = |cx - 0.5| * 2`. Interval shrinks (faster beat) as
   the box centre nears the picture centre and as the box covers more of the
   picture. Range clamped to [150 ms, 1000 ms].
-- **Final tone**: when `distanceFromCentre < 0.1` and box area fraction ≥
-  0.25, a single clear tone (e.g. 880 Hz, 300 ms) then the sentence
-  "Right in front of you."
+- **Final tone**: when `distanceFromCentre < 0.2` (box centre within ±10 %
+  of the picture width around the centre) and box area fraction ≥ 0.06, a
+  single clear tone (e.g. 880 Hz, 300 ms) then the sentence "Right in front of
+  you." Reason for the numbers (team calculation, 2 Dec 2026; REQ-FV-63): a
+  cup (about 100 cm²) covers about 0.08 of a laptop camera's picture at
+  40 cm and 0.04 at 60 cm, so the first thresholds (0.1 and 0.25, which needs
+  about 23 cm) were never reached with the cup held at a normal distance, and
+  0.06 is reached at about 47 cm. "Larger in the picture" is not a distance
+  measurement. The constants are `CENTRED_DISTANCE = 0.2` and
+  `CENTRED_AREA = 0.06` in `guidance.js`.
+- **Beat size scale**: the beat rate reaches its size maximum at a box area of
+  0.25 (`BEAT_FULL_AREA`, its own constant). Before this change that number
+  was shared with the centred threshold; the two are now separate so that the
+  beat intervals stay exactly as they were. `POSITION_WEIGHT` and the
+  150 – 1000 ms clamps are unchanged. The spoken "close" / "far" cue
+  (`direction.js`, `CLOSE_AREA = 0.25`) is a different thing and is unchanged.
 - **Gating**: no sound at all while the thing is not in view; the sound
   respects the "Speak results" toggle and its own "Guiding sound" toggle;
   both must be on.
@@ -397,8 +410,13 @@ Web Audio only; no model, no download, no new dependency.
 
 The mapping from box to `{pan, beatIntervalMs, centred}` is a pure
 function `guidance.js: paramsFor(box, facingMode)` with fast-check
-properties P-FV-7, P-FV-8, P-FV-9. "Closer" may only come from box size;
-the UI note says this is not a distance measurement.
+properties P-FV-7, P-FV-8, P-FV-9 and P-FV-10 (centred is true exactly when
+`distanceFromCentre < 0.2` and area ≥ 0.06). "Closer" may only come from box
+size; the UI note says this is not a distance measurement.
+
+Shell: `guidance.js` is in the offline shell, so `OFFLINE_VERSION` in
+`main.js` and `version` in `shell-manifest.json` change together from `"8"`
+to `"9"` (the worker URL gets `?v=9` from that version). No file is added.
 
 No other task depends on this task; it can be dropped without affecting
 REQ-FV-1 – REQ-FV-44 or tasks 1–7.
@@ -472,6 +490,7 @@ the prompt appears).
 | P-FV-7 | Pan sign matches side | `paramsFor` pan = mirrored (cx−0.5)×2 |
 | P-FV-8 | Beat interval decreases as box gets central and larger | monotonic clamped function of distanceFromCentre and area |
 | P-FV-9 | No params when nothing in view | `paramsFor(null, _)` returns null |
+| P-FV-10 | `centred` exactly when `distanceFromCentre < 0.2` and area ≥ 0.06 | `CENTRED_DISTANCE` and `CENTRED_AREA` in `guidance.js`, one comparison |
 
 ---
 

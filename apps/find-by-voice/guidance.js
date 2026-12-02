@@ -11,18 +11,26 @@
  *   beatIntervalMs  clamped to [150, 1000]; shorter when the box centre is
  *                   nearer the picture centre and when the box covers more
  *                   of the picture
- *   centred         box centre within 0.1 of the picture centre (scaled to
- *                   [0, 1]) and box area fraction >= 0.25
+ *   centred         box centre within 0.2 of the picture centre (scaled to
+ *                   [0, 1]; that is ±10 % of the picture width) and box area
+ *                   fraction >= 0.06
+ *
+ * Why these numbers (team calculation, 2 Dec 2026): a cup (about 100 cm²)
+ * covers about 0.08 of a laptop camera's picture at 40 cm and 0.04 at 60 cm,
+ * so the first limits (0.1 and 0.25, which needs about 23 cm) were never
+ * reached, while 0.06 is reached at about 47 cm.
  *
  * "Larger in the picture" is not a distance measurement.
  *
- * → P-FV-7, P-FV-8, P-FV-9
+ * → P-FV-7, P-FV-8, P-FV-9, P-FV-10, REQ-FV-63
  */
 
 const MIN_BEAT_MS = 150;
 const MAX_BEAT_MS = 1000;
-const CENTRED_DISTANCE = 0.1;
-const CENTRED_AREA = 0.25;
+const CENTRED_DISTANCE = 0.2;
+const CENTRED_AREA = 0.06;
+/** Box area at which the size part of the beat rate is at its fastest. */
+const BEAT_FULL_AREA = 0.25;
 /** Weight of the horizontal position against the box size in the beat rate. */
 const POSITION_WEIGHT = 0.6;
 
@@ -53,7 +61,7 @@ export function paramsFor(box, facingMode) {
   const pan = (front ? -rawPan : rawPan) + 0; // + 0 turns -0 into 0
 
   const distanceFromCentre = Math.abs(cx - 0.5) * 2;
-  const sizeFactor = Math.min(1, area / CENTRED_AREA);
+  const sizeFactor = Math.min(1, area / BEAT_FULL_AREA);
   const closeness =
     POSITION_WEIGHT * (1 - distanceFromCentre) + (1 - POSITION_WEIGHT) * sizeFactor;
   const beatIntervalMs = clamp(
