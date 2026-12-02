@@ -426,6 +426,7 @@ tasks 1–3.
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-FV-65, REQ-FV-67, AC-FV-76 – AC-FV-83, P-FV-12
+  - Team, 2 Dec 22:10: `npm test` 10 of 10 green (1062 tests). Stays open until the browser check with a real voice (planned 3 Dec).
 
 - [ ] 21. **The microphone opens only after the app's own speech has ended (REQ-FV-64)**
   - Why: team listening test, 2 Dec 21:10, real loudspeaker: the person asked
@@ -474,6 +475,7 @@ tasks 1–3.
     or "Still looking." starts to be spoken still records it (REQ-FV-64 covers
     the start of a listen).
   - → REQ-FV-64, REQ-FV-50, REQ-FV-52, REQ-FV-57, AC-FV-84 – AC-FV-91, P-FV-11
+  - Team, 2 Dec 22:10: `npm test` 10 of 10 green (1062 tests). Stays open until the browser check with a real voice (planned 3 Dec).
 
 - [ ] 22. **Tell users about Bluetooth headsets and the open microphone (REQ-FV-66)**
   - Why: team listening test and code review, 2 Dec. After the first Find,
@@ -512,3 +514,4 @@ tasks 1–3.
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-FV-66, AC-FV-92 – AC-FV-96
+  - Team, 2 Dec 22:10: `npm test` 10 of 10 green (1062 tests). Stays open until the browser check with a real voice (planned 3 Dec).
