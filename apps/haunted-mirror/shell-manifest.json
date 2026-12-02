@@ -1,5 +1,5 @@
 {
-  "version": "7",
+  "version": "8",
   "shellUrls": [
     "./",
     "./index.html",
@@ -11,6 +11,7 @@
     "./shell-manifest.json",
     "../../kit/boot.js",
     "../../kit/config.js",
+    "../../kit/look/look.js",
     "../../kit/net/index.js",
     "../../kit/net/allowlist.js",
     "../../kit/net/model-env.js",

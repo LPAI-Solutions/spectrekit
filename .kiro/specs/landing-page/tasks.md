@@ -52,3 +52,23 @@
     for everything except the offline reload of the landing page itself
     (finding F13 in `docs/browser-check-haunted-mirror-2026-12-01.md`).
     Stays open until F13 is fixed.
+
+## Version 3: one look module for the apps
+
+- [ ] 9. **`kit/look/look.js`, the shared look module (REQ-LP-20, REQ-LP-21)**
+  - Order of work: requirements (REQ-LP-20, REQ-LP-21, AC-LP-20 – AC-LP-22),
+    design ("Version 3"), this task, tests, code.
+  - `kit/look/look.js` (new): `LOOK_KEY`, `DEFAULT_LOOK`, `lookFromStorage(storage)`
+    (pure), `applyLook(root = globalThis)`. Read only; never throws; no import.
+  - `index.html` is not changed. The Pages workflow is not changed (`cp -R kit`
+    already copies the folder).
+  - Tests: `tests/look.test.js` (new, shared with the two app tasks): the function
+    with default, `"b"`, junk, null storage, throwing storage; a property over any
+    string; `applyLook` with a throwing getter, no document, a throwing
+    `setAttribute`; no write call on the storage; source checks; key and rule equal
+    to the inline script of `index.html`; value parity of both apps with `index.html`.
+    `tests/pages-workflow.test.js` runs unchanged.
+  - Done when the code and the tests exist.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-LP-20, REQ-LP-21, AC-LP-20, AC-LP-21, AC-LP-22

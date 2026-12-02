@@ -253,3 +253,29 @@ included in the same run as the code. Kit modules are imported from
     is a team step in the browser check.
   - → REQ-HM-18, REQ-HM-22, REQ-HM-45, REQ-HM-46, AC-HM-18, AC-HM-23,
     AC-HM-53 – AC-HM-56; core REQ-10, AC-13
+
+- [ ] 14. **The look of the landing page (REQ-HM-48, REQ-HM-49)**
+  - Why: the app showed the browser's default look next to a landing page with a
+    night look. Visual only.
+  - Order of work: requirements (section 15, AC-HM-58 – AC-HM-65; landing-page
+    REQ-LP-20, REQ-LP-21), design (§15), this task, tests, code.
+  - `apps/haunted-mirror/styles.css`: custom properties of look a on `body` and of
+    look b on `body[data-look="b"]` (values of `index.html`); card style for
+    buttons, mode badge, counter panel; `--title-font` for the heading; focus
+    rings of 3 px in `--focus`; `button` at least 3rem high, 1.25rem text;
+    disabled by dashed border, not opacity; `forced-colors: active` block; no
+    animation or transition. `#preview` stays `background: #000`.
+  - `apps/haunted-mirror/main.js`: `import { applyLook }` and one `applyLook();`
+    first in the browser bootstrap; `OFFLINE_VERSION` "7" -> "8". Nothing else.
+  - `apps/haunted-mirror/shell-manifest.json`: `../../kit/look/look.js` added,
+    `version` "7" -> "8". `index.html` and every other file are not touched.
+  - Needs task 9 of the landing-page spec (the module).
+  - Tests: `tests/look.test.js` (shared). Unchanged and must stay green:
+    `haunted-mirror-dom`, `-a11y`, `-safety`, `-privacy`, `offline-apps`,
+    `offline-update`, `pages-workflow`.
+  - Browser part (team step): AC-HM-65. axe-core in both looks at 1280×720 and
+    360×640, screenshots of all four, a stored "b" after reload, forced colours,
+    reduced motion.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-HM-48, REQ-HM-49, AC-HM-58 – AC-HM-65

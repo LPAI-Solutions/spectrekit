@@ -521,3 +521,93 @@ is wrapped so that a throwing or rejecting `register` is logged and ignored
 **Shell version.** `main.js` and the manifest changed, and the worker serves
 the shell from its cache first, so `OFFLINE_VERSION` and `version` in
 `shell-manifest.json` are now both `"3"` (a test keeps them equal).
+
+
+---
+
+## 15. The Look of the Landing Page (REQ-HM-48, REQ-HM-49)
+
+Requirements: REQ-HM-48, REQ-HM-49. Shared module: landing-page design,
+"Version 3". Files changed: `styles.css`, `shell-manifest.json`, two lines and
+one constant in `main.js`. `index.html` and every other file are not touched.
+
+### 15.1 Custom properties
+
+`body` carries look "a", `body[data-look="b"]` overrides it, as on the landing
+page. The values are the ones of `index.html` (landing-page design, "Looks");
+only the properties the app uses are copied:
+
+| Property | Look a | Look b |
+|---|---|---|
+| `--bg` | `#120c1f` | `#2b1950` |
+| `--ink` | `#f4efff` | `#ffffff` |
+| `--muted` | `#d9cff0` | `#f1e8ff` |
+| `--accent` | `#ff9a3c` | `#ffb347` |
+| `--focus` | `#ffd98a` | `#ffe29a` |
+| `--card` | `#1f1533` | `#3b2470` |
+| `--edge` | `#7d66b0` | `#8d6ad6` |
+| `--title-font` | serif stack | rounded stack |
+| `--title-glow`, `--title-spacing` | as landing page | as landing page |
+| `--card-radius` | 16px | 22px |
+
+Without `data-look` (before `applyLook`, no JavaScript, or storage unavailable)
+the page is in look "a": it is the rule on plain `body`.
+
+### 15.2 Rules
+
+| Element | Look |
+|---|---|
+| `:root` | `color-scheme: dark`; system font stack as before |
+| `body` | `--bg` background, `--ink` text, 1.125rem, column of 42rem as before |
+| `h1` | `--title-font`, `--title-spacing`, `--title-glow`, same size as the landing page |
+| `#safety-text` | bold (as before), `--ink`, 0.25rem `--accent` bar on the left |
+| `#camera-explainer`, `#detail-progress` | `--muted` |
+| `#mode-badge` | card style (`--card`, 2 px `--edge`, `--card-radius`), `--ink`, `width: fit-content` |
+| `button` | card style, `--ink`, `min-height: 3rem`, 1.25rem bold, margin right and below; `:hover` border `--accent`; `:disabled` dashed border and `--muted`, no opacity |
+| `input[type="checkbox"]`, `label` | 1.5rem box (WCAG 2.2 target size), `accent-color: --accent`, label `--ink` |
+| `#counter-panel` | card style, `--ink`, 0.9rem as before |
+| `#preview` | `background: #000` as before, `--edge` border and `--card-radius` |
+| `:focus-visible` | `outline: 3px solid var(--focus)`, offset 2px, on `button`, checkbox and `#counter-panel` |
+
+No rule sets `display` on a button or on a paragraph, so the `hidden` attribute of
+`#detail-btn` and `#detail-progress` keeps working. No rule sets `opacity`, so
+disabled and busy buttons keep 7:1 text. There is no `animation`, `transition` or
+`@keyframes`.
+
+### 15.3 Contrast, by hand
+
+`--ink` on `--bg` / `--card`: look a about 16.7 / 15.4, look b 15.5 / 12.6.
+`--muted` on `--bg` / `--card`: look a 12.9 / 11.3, look b 13.0 / 10.5. Smallest
+value 10.5:1, so the 7:1 floor has room. Focus ring against `--bg` and `--card`
+is at least 3:1 (landing-page tests check the same values). The tests recompute
+all of this from the values.
+
+### 15.4 Forced colours
+
+`@media (forced-colors: active)` sets `body` to `Canvas` / `CanvasText`, the
+muted texts to `CanvasText`, buttons to `ButtonFace` / `ButtonText` with a
+`ButtonText` border, disabled buttons to `GrayText`, cards to `Canvas` with a
+`ButtonText` border, and every focus ring to `Highlight`. Borders stay: they are
+the only thing that shows a card's edge when the background colour is replaced.
+The preview keeps its black background rule.
+
+### 15.5 Applying the look and the shell
+
+`main.js` gets `import { applyLook } from '../../kit/look/look.js';` next to the
+other kit imports and `applyLook();` as the first statement inside
+`if (typeof window !== 'undefined') { … }`, before `createDeferredRegistration`.
+Node tests import `main.js` without a `window`, so the call never runs there.
+`../../kit/look/look.js` joins `shellUrls` (after `../../kit/config.js`), and
+`OFFLINE_VERSION` and `version` go from "7" to "8".
+
+Alternatives considered: (a) an inline module script in `index.html` would run
+earlier but changes the page, which REQ-HM-48 point 9 keeps as it is; (b) a
+shared `look.css` would need a second stylesheet link in each page. Both are
+possible later if the first-frame flash of REQ-HM-49 turns out to matter.
+
+### 15.6 Tests
+
+`tests/look.test.js` (new, shared with Find by Voice and the landing page): the
+look function and `applyLook`; the CSS rules above for this app, with the contrast
+computed from the values; parity with `index.html`; `main.js` and manifest
+wiring. The existing DOM, a11y, safety and offline tests run unchanged.

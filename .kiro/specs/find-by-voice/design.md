@@ -1094,3 +1094,77 @@ Mirror, the landing page and the rest of the kit are not touched.
   (a 17-character message cannot take 6 s: that is a voice below 3 characters
   per second, which the limit does not claim to cover). The prompt and the
   retry take the full 6 s.
+
+
+---
+
+## 20. The Look of the Landing Page (REQ-FV-69, REQ-FV-70)
+
+Requirements: REQ-FV-69, REQ-FV-70. Shared module: landing-page design,
+"Version 3". Files changed: `styles.css`, `shell-manifest.json`, two lines and
+one constant in `main.js`. `index.html`, `ui.js`, `mic.js`, `guidance*.js`,
+`lights-out.js`, `heard-line.js`, `speech-wait.js` and `kit/hear`, `kit/speak`,
+`kit/see`, `kit/offline` are not touched.
+
+### 20.1 Custom properties
+
+Same table as Haunted Mirror §15.1 (the values of the landing page, subset for
+apps), on `body` (look a) and `body[data-look="b"]` (look b). Without `data-look`
+the page is in look "a".
+
+### 20.2 Rules
+
+| Element | Look |
+|---|---|
+| `:root` | `color-scheme: dark`; system font stack and `line-height` as before |
+| `body` | `--bg` background, `--ink` text, 1.125rem, column of 42rem as before |
+| `h1` | `--title-font`, `--title-spacing`, `--title-glow` |
+| `#safety-text` | bold (as before), `--ink`, 0.25rem `--accent` bar on the left |
+| `#permission-explainer`, `#usage-hint`, `#lights-out-hint`, `#object-list-hint`, `#guidance-note`, `#headset-note`, `#heard-line` | `--muted` |
+| `#mode-badge`, `#counter-panel` | card style (`--card`, 2 px `--edge`, `--card-radius`), `--ink` |
+| `button` | card style, `--ink`, `min-height: 3rem`, 1.25rem bold, margin right and below; `:hover` border `--accent`; `:disabled` dashed border and `--muted`, no opacity (Stop is disabled most of the time) |
+| `input[type="checkbox"]`, `label` | 1.5rem box, `accent-color: --accent`, label `--ink` |
+| `#object-list` | card style, `--ink`, scroll as before; `[aria-disabled="true"]` dashed border and `--muted` instead of `opacity: 0.6`; options `0.4rem 0.75rem` as before; `[aria-selected="true"]` is `--bg` on `--accent`, bold |
+| `#preview` | `background: #000` as before, `--edge` border and `--card-radius` |
+| `#lights-out-layer` and its `prefers-reduced-motion: reduce` rule | exactly as they are (REQ-FV-56): `#000`, fixed, 250 ms fade |
+| `:focus-visible` | `outline: 3px solid var(--focus)`, offset 2px, on `button` (own rule, as the existing test expects), `input[type="checkbox"]`, `#counter-panel`; `#object-list:focus` keeps its selector and gets the same outline |
+
+`#object-list:focus` stays `:focus` (not `:focus-visible`) as in the current file,
+so a click on the list also shows the ring. The `button:focus-visible` rule is a
+rule of its own with `outline: 3px solid`, which is what
+`tests/find-by-voice-lights-out.test.js` checks; the colour changes from the fixed
+`#005fcc` to `var(--focus)`.
+
+No rule sets `display` on a button or paragraph, no rule sets `opacity` except
+the layer's own, and nothing is animated.
+
+### 20.3 Contrast, by hand
+
+Pairs: `--ink` and `--muted` on `--bg` and `--card` (smallest 10.5:1, as in
+Haunted Mirror §15.3) and `--bg` on `--accent` for the chosen list entry: look a
+9.0:1, look b 8.7:1. All are at least 7:1. The tests recompute them.
+
+### 20.4 Forced colours
+
+As Haunted Mirror §15.4, plus: `#object-list` is `Canvas` with a `ButtonText`
+border, the chosen entry is `Highlight` / `HighlightText`, and the three focus
+rings and `#object-list:focus` use `Highlight`. The Lights Out layer and the
+preview keep their rules: under forced colours the browser may replace their
+black background, which is how the layer behaves today and is not changed here.
+
+### 20.5 Applying the look and the shell
+
+`main.js` imports `applyLook` and calls it first in the browser bootstrap, before
+`createDeferredRegistration`, exactly as in Haunted Mirror §15.5. The FV privacy
+test rejects the string `localStorage` in any app `.js` file, so the call is
+`applyLook()` with no argument: the module reads the storage, `main.js` does not
+mention it. `../../kit/look/look.js` joins `shellUrls`; `OFFLINE_VERSION` and
+`version` go from "13" to "14".
+
+### 20.6 Tests
+
+`tests/look.test.js` (new, shared): the CSS rules above for this app, contrast from
+the values, parity with `index.html`, `main.js` and manifest wiring, and a check
+that the layer rules and the page are untouched. Unchanged and must stay green:
+`find-by-voice-dom`, `-a11y`, `-lights-out`, `-headset-note`, `-heard-line`,
+`-privacy`, `offline-apps`, `offline-update`.

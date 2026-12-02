@@ -515,3 +515,34 @@ tasks 1–3.
     wrote the code, because that run could not execute the tests.
   - → REQ-FV-66, AC-FV-92 – AC-FV-96
   - Team, 2 Dec 22:10: `npm test` 10 of 10 green (1062 tests). Stays open until the browser check with a real voice (planned 3 Dec).
+
+- [ ] 23. **The look of the landing page (REQ-FV-69, REQ-FV-70)**
+  - Why: the app showed the browser's default look (white page, system buttons,
+    a fixed blue focus ring) next to a landing page with a night look. Visual only.
+  - Order of work: requirements (section 20, AC-FV-98 – AC-FV-105; landing-page
+    REQ-LP-20, REQ-LP-21), design (§20), this task, tests, code.
+  - `apps/find-by-voice/styles.css`: custom properties of look a on `body` and of
+    look b on `body[data-look="b"]` (values of `index.html`); card style for
+    buttons, mode badge, object list, counter panel; `--title-font` for the
+    heading; focus rings of 3 px in `--focus` (the `button:focus-visible` rule keeps
+    its own selector); `button` at least 3rem high, 1.25rem text; disabled by
+    dashed border, not opacity (Stop, the disabled list); chosen entry `--bg` on
+    `--accent`; `forced-colors: active` block; no new animation or transition.
+    `#preview` stays `background: #000`. `#lights-out-layer` rules and its
+    reduced-motion rule are not changed.
+  - `apps/find-by-voice/main.js`: `import { applyLook }` and one `applyLook();`
+    first in the browser bootstrap; `OFFLINE_VERSION` "13" -> "14". Nothing else.
+    The file must not contain the string `localStorage` (AC-FV-32).
+  - `apps/find-by-voice/shell-manifest.json`: `../../kit/look/look.js` added,
+    `version` "13" -> "14". `index.html`, `ui.js`, `mic.js`, guidance, `kit/hear`,
+    `kit/speak`, `kit/see`, `kit/offline` are not touched.
+  - Needs task 9 of the landing-page spec (the module).
+  - Tests: `tests/look.test.js` (shared). Unchanged and must stay green:
+    `find-by-voice-dom`, `-a11y`, `-lights-out`, `-headset-note`, `-heard-line`,
+    `-privacy`, `-speech-wait`, `offline-apps`, `offline-update`, `pages-workflow`.
+  - Browser part (team step): AC-FV-105. axe-core in both looks at 1280×720 and
+    360×640, screenshots of all four and of a Lights Out search, a stored "b" after
+    reload, forced colours, reduced motion.
+  - Open until `npm test` has been run and is green; not ticked by the run that
+    wrote the code, because that run could not execute the tests.
+  - → REQ-FV-69, REQ-FV-70, AC-FV-98 – AC-FV-105

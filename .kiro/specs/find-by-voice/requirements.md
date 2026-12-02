@@ -1042,6 +1042,135 @@ as `?diag=1` is a navigation and is checked like any other (AC-62).
 
 ---
 
+## 20. The Look of the Landing Page
+
+Added 2 Dec 2026. Visual only. Today the app uses the browser's default look
+(white page, system buttons, a blue focus ring). The landing page (`index.html`,
+spec landing-page) has a night look in two variants, "a" (Trick, spooky, default)
+and "b" (Treat, friendly), chosen by the visitor on the landing page and stored
+in `localStorage` under `spectrekit-look`. The app SHALL look like part of the
+same kit. Existing numbers are unchanged. The shared module is landing-page
+**REQ-LP-20**; the value rule is **REQ-LP-21**.
+
+**REQ-FV-69 (look)** `styles.css` SHALL give the page the look of the landing
+page, and nothing else changes in the page:
+
+1. Custom properties on `body` for look "a" and a block `body[data-look="b"]` for
+   look "b", with the same values as `index.html` for `--bg`, `--ink`, `--muted`,
+   `--accent`, `--focus`, `--card`, `--edge`, `--title-font`, `--title-glow`,
+   `--title-spacing` and `--card-radius`. No scene property, no scene picture, no
+   image, no web font, no URL. The favicon stays the only picture.
+2. Night only: `color-scheme: dark`, no `prefers-color-scheme` rule, no light
+   variant. Page background `--bg`, text `--ink`, explanatory text, hints and
+   notes (including `#heard-line` and `#headset-note`) `--muted`. The heading
+   uses `--title-font`, `--title-spacing` and `--title-glow`. Buttons, the mode
+   badge, the object list and the counter panel use the card style of the landing
+   page: `--card` background, 2 px `--edge` border, `--card-radius`. The chosen
+   entry of the object list is `--bg` text on an `--accent` background.
+3. Colours are written only as custom properties, system colours or `rgb()`. The
+   hex colour `#000` stays in exactly two rules: `#preview` (black-backed) and
+   `#lights-out-layer` (REQ-FV-56, unchanged).
+4. Every text colour SHALL be `--ink` or `--muted` (and `--bg` on `--accent` for the
+   chosen list entry). Each of them SHALL have at least 7:1 contrast against its
+   background (`--bg` and `--card` for `--ink` and `--muted`, `--accent` for
+   `--bg`), in both looks, computed from the custom property values. Disabled
+   controls and the disabled object list SHALL NOT be dimmed with `opacity`; they
+   use a dashed border and `--muted`, so the text keeps 7:1.
+5. A visible focus ring of at least 3 px, solid, in `--focus`, SHALL be set on every
+   button (`button:focus-visible`, `outline: 3px solid var(--focus)`), on the
+   checkboxes, on the object list and on the counter panel. No rule removes an
+   outline.
+6. Find, Lights Out, Stop (every `button`) SHALL be at least 3rem high with text of
+   at least 1.25rem.
+7. Under `forced-colors: active` the page SHALL use system colours (`Canvas`,
+   `CanvasText`, `ButtonText`, `ButtonFace`, `GrayText`, `Highlight`,
+   `HighlightText`), SHALL keep every border, and SHALL set the focus rings to
+   `Highlight`. No hex colour inside that block.
+8. No new animation and no transition. The only transition in `styles.css` is the
+   250 ms fade of the Lights Out layer (REQ-FV-56), with its
+   `prefers-reduced-motion: reduce` rule, both exactly as they are. No new
+   `@keyframes`.
+9. `index.html` is not changed: ids, DOM order, `aria-*` attributes, the live
+   regions, the Lights Out layer, the `tabindex="0"` of the object list and of
+   the counter panel and the Tab order of every phase stay exactly as they are.
+   The safety text stays the first element after the heading, and bold. The "I
+   heard" line (REQ-FV-65) and the headset note (REQ-FV-66) keep their place
+   and their text. No rule hides any of them.
+
+**REQ-FV-70 (stored look, applied once)** The app SHALL read the stored look once
+at load and set it on `<body>`:
+
+1. `main.js` imports `applyLook` from `../../kit/look/look.js` and calls it once,
+   as the first statement of the browser bootstrap (the block that runs only when
+   `window` exists). The call has no argument, is not awaited and cannot throw.
+   Missing, junk or blocked storage gives look "a" (REQ-LP-20). The app does not
+   show the switch and never writes the key. Apart from this import, this call and
+   the constant of point 3, `main.js` and every other app and kit file stay as they
+   are.
+2. `../../kit/look/look.js` is in `shell-manifest.json` (`shellUrls`), because it
+   is part of the static import graph of `main.js` (REQ-FV-46, AC-FV-49).
+3. `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json` are
+   raised together by one ("13" → "14"), so that the update check of
+   spectrekit-core REQ-41 brings the new look to returning visitors (REQ-FV-68).
+
+Known limit: the call sits in `main.js`, which runs after its imports are loaded.
+A visitor with a stored look "b" can see look "a" for a moment on a page load
+before `data-look="b"` is set. An inline script in the page would avoid that, but
+it would add a second `<script>` to `index.html`, which the page's DOM tests and
+this change rule out. Under `forced-colors: active` the Lights Out layer and the
+preview keep their existing rules; how the layer looks under forced colours is
+not changed here.
+
+**Acceptance criteria**
+
+- AC-FV-98: `styles.css` declares the properties of REQ-FV-69 point 1 on `body`
+  and on `body[data-look="b"]`, every value equals the one in `index.html` for the
+  same look, and no scene property is present. No `url(`, no `@import`, no
+  `@font-face`, no `http(s)`. Covered by `tests/look.test.js`.
+- AC-FV-99: For both looks, `--ink` and `--muted` have at least 7:1 against `--bg`
+  and `--card`, and `--bg` has at least 7:1 against `--accent`; every `color:`
+  declaration outside the forced-colors block is `var(--ink)`, `var(--muted)` or
+  `var(--bg)` (the last one only together with `background: var(--accent)`); no
+  `opacity` is set on a disabled control or on the object list. Covered by
+  `tests/look.test.js`.
+- AC-FV-100: `styles.css` has `:focus-visible` (or `:focus`) rules with `outline:
+  3px solid var(--focus)` (or larger) for `button`, `input[type="checkbox"]`,
+  `#object-list` and `#counter-panel`; no rule has `outline: none` or `outline: 0`.
+  Covered by `tests/look.test.js`.
+- AC-FV-101: The rule for `button` has `min-height` of at least 3rem and
+  `font-size` of at least 1.25rem; no rule for `#find-btn`, `#lights-out-btn` or
+  `#stop-btn` lowers either value; `#preview` keeps `background: #000`. Covered
+  by `tests/look.test.js`.
+- AC-FV-102: A `@media (forced-colors: active)` block exists, uses system colours,
+  has no hex colour, sets `Highlight` for the focus rings and does not turn
+  borders off. `color-scheme: dark` is set and `prefers-color-scheme` is not
+  used. Covered by `tests/look.test.js`.
+- AC-FV-103: `styles.css` has no `animation` and no `@keyframes`; the only
+  `transition` declarations are the two of the Lights Out layer, unchanged; the
+  only hex colour is `#000` and only in the rules of `#preview` and
+  `#lights-out-layer`. Covered by `tests/look.test.js` and
+  `tests/find-by-voice-lights-out.test.js` (unchanged).
+- AC-FV-104: `main.js` imports `applyLook`, and calls it once, first in the browser
+  bootstrap and before `createDeferredRegistration`; the bootstrap still has no
+  `await`, and no app file contains the string `localStorage` (the check of
+  AC-FV-32 stays true: only the kit module reads it); `look.js`
+  is in the manifest; `OFFLINE_VERSION` equals the manifest `version` and is at
+  least "14"; `index.html` has no `data-look`, no look switch and exactly one
+  `<script>`. The existing tests `tests/find-by-voice-dom.test.js`,
+  `tests/find-by-voice-a11y.test.js`, `tests/find-by-voice-lights-out.test.js`,
+  `tests/find-by-voice-headset-note.test.js`, `tests/find-by-voice-privacy.test.js`
+  and `tests/offline-apps.test.js` pass without any change. Covered by
+  `tests/look.test.js` and those files.
+- AC-FV-105 (team step, Chrome): axe-core reports 0 violations in look "a" and in
+  look "b" (set the key on the landing page, then open the app) at 1280×720 and at
+  360×640; screenshots of both looks and both sizes are kept, including a search
+  with Lights Out; a stored "b" shows look "b" after a reload (and how long the
+  first frame shows look "a", REQ-FV-70); forced colours and
+  `prefers-reduced-motion: reduce` are looked at once. Not claimed until a person
+  has done it.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 These are pure-function properties testable with `node --test` and fast-check

@@ -519,6 +519,117 @@ limits (REQ-HM-37, REQ-HM-44) are unchanged.
 
 ---
 
+## 15. The Look of the Landing Page
+
+Added 2 Dec 2026. Visual only. Today the app uses the browser's default look
+(white page, system buttons). The landing page (`index.html`, spec
+landing-page) has a night look in two variants, "a" (Trick, spooky, default) and
+"b" (Treat, friendly), chosen by the visitor on the landing page and stored in
+`localStorage` under `spectrekit-look`. The app SHALL look like part of the same
+kit. Existing numbers are unchanged. The shared module is landing-page
+**REQ-LP-20**; the value rule is **REQ-LP-21**.
+
+**REQ-HM-48 (look)** `styles.css` SHALL give the page the look of the landing
+page, and nothing else changes in the page:
+
+1. Custom properties on `body` for look "a" and a block `body[data-look="b"]` for
+   look "b", with the same values as `index.html` for `--bg`, `--ink`, `--muted`,
+   `--accent`, `--focus`, `--card`, `--edge`, `--title-font`, `--title-glow`,
+   `--title-spacing` and `--card-radius`. No scene property, no scene picture, no
+   image, no web font, no URL. The favicon stays the only picture.
+2. Night only: `color-scheme: dark`, no `prefers-color-scheme` rule, no light
+   variant. Page background `--bg`, text `--ink`, explanatory text and notes
+   `--muted`. The heading uses `--title-font`, `--title-spacing` and
+   `--title-glow`. Buttons, the mode badge and the counter panel use the card
+   style of the landing page: `--card` background, 2 px `--edge` border,
+   `--card-radius`.
+3. Colours are written only as custom properties, system colours or `rgb()`. The
+   one hex colour is `#000` for `#preview`, which stays black-backed.
+4. Every text colour SHALL be `--ink` or `--muted`, and each of them SHALL have at
+   least 7:1 contrast against `--bg` and against `--card`, in both looks, computed
+   from the custom property values. Disabled controls SHALL NOT be dimmed with
+   `opacity`; they use a dashed border and `--muted`, so the text keeps 7:1.
+5. A visible focus ring of at least 3 px, solid, in `--focus`, SHALL be set with
+   `:focus-visible` on every button, on the checkbox and on the counter panel. No
+   rule removes an outline.
+6. Describe and Detail (every `button`) SHALL be at least 3rem high with text of at
+   least 1.25rem.
+7. Under `forced-colors: active` the page SHALL use system colours (`Canvas`,
+   `CanvasText`, `ButtonText`, `ButtonFace`, `GrayText`, `Highlight`), SHALL keep
+   every border, and SHALL set the focus ring to `Highlight`. No hex colour inside
+   that block.
+8. No new animation and no transition: no `animation`, no `transition`, no
+   `@keyframes` in `styles.css`. Under `prefers-reduced-motion: reduce` nothing
+   moves, as before.
+9. `index.html` is not changed: ids, DOM order, `aria-*` attributes, live regions,
+   `tabindex="0"` of the counter panel and the Tab order stay exactly as they
+   are. The safety text stays the first element after the heading, and bold. No
+   rule hides it.
+
+**REQ-HM-49 (stored look, applied once)** The app SHALL read the stored look once
+at load and set it on `<body>`:
+
+1. `main.js` imports `applyLook` from `../../kit/look/look.js` and calls it once,
+   as the first statement of the browser bootstrap (the block that runs only when
+   `window` exists). The call has no argument, is not awaited and cannot throw.
+   Missing, junk or blocked storage gives look "a" (REQ-LP-20). The app does not
+   show the switch and never writes the key. Apart from this import, this call and
+   the constant of point 3, `main.js` and every other app and kit file stay as they
+   are.
+2. `../../kit/look/look.js` is in `shell-manifest.json` (`shellUrls`), because it
+   is part of the static import graph of `main.js` (REQ-HM-41, AC-HM-46).
+3. `OFFLINE_VERSION` in `main.js` and `version` in `shell-manifest.json` are
+   raised together by one ("7" → "8"), so that the update check of spectrekit-core
+   REQ-41 brings the new look to returning visitors (REQ-HM-47).
+
+Known limit: the call sits in `main.js`, which runs after its imports are loaded.
+A visitor with a stored look "b" can see look "a" for a moment on a page load
+before `data-look="b"` is set. An inline script in the page would avoid that, but
+it would change `index.html`, which this change keeps as it is. A mirror of the
+landing page is not claimed until it has been seen in a browser.
+
+**Acceptance criteria**
+
+- AC-HM-58: `styles.css` declares the properties of REQ-HM-48 point 1 on `body`
+  and on `body[data-look="b"]`, every value equals the one in `index.html` for the
+  same look, and no scene property is present. No `url(`, no `@import`, no
+  `@font-face`, no `http(s)`. Covered by `tests/look.test.js`.
+- AC-HM-59: For both looks, `--ink` and `--muted` have at least 7:1 against `--bg`
+  and `--card`; every `color:` declaration outside the forced-colors block is
+  `var(--ink)` or `var(--muted)`; no `opacity` is set on a disabled control.
+  Covered by `tests/look.test.js`.
+- AC-HM-60: `styles.css` has `:focus-visible` rules with `outline: 3px solid
+  var(--focus)` (or larger) for `button`, `input[type="checkbox"]` and
+  `#counter-panel`; no rule has `outline: none` or `outline: 0`. Covered by
+  `tests/look.test.js`.
+- AC-HM-61: The rule for `button` has `min-height` of at least 3rem and
+  `font-size` of at least 1.25rem; no rule for `#describe-btn` or `#detail-btn`
+  lowers either value; `#preview` keeps `background: #000`. Covered by
+  `tests/look.test.js`.
+- AC-HM-62: A `@media (forced-colors: active)` block exists, uses system colours,
+  has no hex colour, sets `Highlight` for the focus rings and does not turn
+  borders off. `color-scheme: dark` is set and `prefers-color-scheme` is not
+  used. Covered by `tests/look.test.js`.
+- AC-HM-63: `styles.css` has no `animation`, `transition` or `@keyframes`; the
+  only hex colour is `#000` and only in the `#preview` rule. Covered by
+  `tests/look.test.js`.
+- AC-HM-64: `main.js` imports `applyLook`, and calls it once, first in the browser
+  bootstrap and before `createDeferredRegistration`; the bootstrap still has no
+  `await`; `look.js` is in the manifest; `OFFLINE_VERSION` equals the manifest
+  `version` and is at least "8"; `index.html` has no `data-look`, no look switch
+  and no new `<script>`. The existing tests `tests/haunted-mirror-dom.test.js`,
+  `tests/haunted-mirror-a11y.test.js`, `tests/haunted-mirror-safety.test.js` and
+  `tests/offline-apps.test.js` pass without any change. Covered by
+  `tests/look.test.js` and those files.
+- AC-HM-65 (team step, Chrome): axe-core reports 0 violations in look "a" and in
+  look "b" (set the key on the landing page, then open the app) at 1280×720 and at
+  360×640; screenshots of both looks and both sizes are kept; a stored "b" shows
+  look "b" after a reload (and how long the first frame shows look "a", REQ-HM-49);
+  forced colours and `prefers-reduced-motion: reduce` are looked at once. Not
+  claimed until a person has done it.
+
+---
+
 ## Correctness Properties (for fast-check)
 
 | # | Property | fast-check strategy |

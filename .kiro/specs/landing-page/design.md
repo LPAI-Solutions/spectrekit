@@ -217,3 +217,79 @@ most three colours in the SVG", "no `<script>`", "no `url(`", the light
 palette tests, `.button` (now `.card`, same size rules), and the animation
 keyframes check (now `--float`, not `transform:`). Everything else stays. New
 tests are listed in tasks.md.
+
+
+---
+
+# Version 3: one look module for the apps
+
+Requirements: REQ-LP-20, REQ-LP-21. The apps' side is in the designs of
+haunted-mirror §15 and find-by-voice §20. `index.html` is not changed.
+
+## Why a module and not a copy of the inline script
+
+The landing page runs its look code inline, before the first paint, and also
+handles the switch. The apps only need the read half. A copy in each app would
+be three places that decide what counts as look "b". One module with one pure
+function keeps the rule ("exactly `b`, everything else `a`") in one place, and a
+test compares it with the inline script of the landing page, so the two cannot
+drift apart unnoticed. The landing page keeps its own script on purpose: it must
+run inline, needs no module fetch to avoid a flash, and a change to it would
+reopen the landing page tests for no gain.
+
+`kit/look/` follows the kit rules: no app-specific import, no bundler, no
+dependency. It is not a building block with `init/start/stop` (structure.md): it
+is one pure function and one call, and has no state to start or stop.
+
+## `kit/look/look.js`
+
+```js
+export const LOOK_KEY = 'spectrekit-look';
+export const DEFAULT_LOOK = 'a';
+
+export function lookFromStorage(storage) {
+  try { return storage.getItem(LOOK_KEY) === 'b' ? 'b' : 'a'; }
+  catch { return 'a'; }
+}
+
+export function applyLook(root = globalThis) {
+  let look = 'a';
+  try { look = lookFromStorage(root.localStorage); } catch { look = 'a'; }
+  try { root.document.body.setAttribute('data-look', look); } catch { /* no page */ }
+  return look;
+}
+```
+
+- `lookFromStorage(null)` throws a `TypeError` inside the `try`, so it returns
+  `"a"`; the same holds for `undefined` and for a `getItem` that throws.
+- `root.localStorage` is read inside `applyLook` in its own `try`, because in
+  some browsers (storage blocked, a sandboxed frame) the property access itself
+  throws a `SecurityError`.
+- The module only reads. There is no `setItem`, so an app cannot overwrite the
+  visitor's choice, and a test checks the source.
+- `applyLook` returns the look so a test (or a later caller) can use it; the
+  apps ignore the return value.
+
+## Values
+
+The apps copy a subset of the custom properties of the table in Version 2 (the
+colours, `--title-font`, `--title-glow`, `--title-spacing`, `--card-radius`) as
+plain text into their own `styles.css`, because a shared CSS file would need a
+second `<link>` or an `@import` in each page (REQ-HM-48, REQ-FV-69 keep the page
+files unchanged). `tests/look.test.js` reads the landing page's two looks and
+compares each custom property that an app declares, so a changed colour on the
+landing page fails the app tests until the apps follow.
+
+## Update path
+
+Every app that adds `look.js` to its manifest raises `OFFLINE_VERSION` and the
+manifest `version` by one (REQ-41, spectrekit-core design §3.12). `kit/look/look.js`
+is copied to `_site` by the existing `cp -R kit` step of the Pages workflow; the
+workflow is not changed.
+
+## Known limits
+
+- An app calls `applyLook` from `main.js`, after its imports have loaded, so a
+  visitor with a stored look "b" can see look "a" for a moment. Not measured.
+- The look is read once per page load. Changing the look on the landing page
+  while an app tab is open takes effect on the app's next load.

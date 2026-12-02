@@ -59,6 +59,7 @@ import {
   createDeferredRegistration,
   OFFLINE_SW_URL,
 } from '../../kit/offline/register.js';
+import { applyLook } from '../../kit/look/look.js';
 
 import * as camera from './camera.js';
 import * as mic from './mic.js';
@@ -219,7 +220,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '13';
+export const OFFLINE_VERSION = '14';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -1019,6 +1020,8 @@ export async function createApp(deps = {}) {
 // Node (tests) has no window, so importing this module never boots.
 
 if (typeof window !== 'undefined') {
+  // The stored look of the landing page, read once (REQ-FV-70).
+  applyLook();
   // F12: the worker is registered after the first finished cycle, or after
   // an idle delay; never during the first model load or the first frame.
   const offline = createDeferredRegistration({

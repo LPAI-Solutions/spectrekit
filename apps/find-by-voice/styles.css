@@ -1,23 +1,130 @@
-/* apps/find-by-voice/styles.css — layout only, no logic. */
+/* apps/find-by-voice/styles.css — the look of the landing page. Visual only, no logic.
+ *
+ * Night look in two variants. Look "a" (spooky) is the default and is set on
+ * body; look "b" (friendly) overrides it when kit/look/look.js sets
+ * data-look="b" on body (REQ-FV-69, REQ-FV-70). The values are the ones of
+ * index.html (tests/look.test.js compares them). No scene picture, no new
+ * animation or transition. Text is --ink or --muted (and --bg on --accent for
+ * the chosen list entry), at least 7:1 on its background. The focus ring is
+ * 3 px in --focus. The Lights Out layer rules are unchanged (REQ-FV-56).
+ */
 
 :root {
-  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
 }
 
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Look a: spooky (default). */
 body {
+  --bg: #120c1f;
+  --ink: #f4efff;
+  --muted: #d9cff0;
+  --accent: #ff9a3c;
+  --focus: #ffd98a;
+  --card: #1f1533;
+  --edge: #7d66b0;
+  --title-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --title-glow: 0 0 18px rgb(255 154 60 / 0.3);
+  --title-spacing: 0.02em;
+  --card-radius: 16px;
+
   max-width: 42rem;
   margin: 0 auto;
   padding: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 1.125rem;
+}
+
+/* Look b: friendly. */
+body[data-look="b"] {
+  --bg: #2b1950;
+  --ink: #ffffff;
+  --muted: #f1e8ff;
+  --accent: #ffb347;
+  --focus: #ffe29a;
+  --card: #3b2470;
+  --edge: #8d6ad6;
+  --title-font: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --title-glow: 0 3px 0 rgb(0 0 0 / 0.25);
+  --title-spacing: 0;
+  --card-radius: 22px;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-family: var(--title-font);
+  font-size: clamp(2rem, 9vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: var(--title-spacing);
+  text-shadow: var(--title-glow);
 }
 
 #safety-text {
   font-weight: bold;
+  margin: 0 0 1rem;
+  padding-left: 0.75rem;
+  border-left: 0.25rem solid var(--accent);
+  color: var(--ink);
+}
+
+#permission-explainer,
+#usage-hint,
+#lights-out-hint,
+#object-list-hint,
+#guidance-note,
+#headset-note,
+#heard-line {
+  color: var(--muted);
 }
 
 #preview {
   width: 100%;
   background: #000;
+  border: 2px solid var(--edge);
+  border-radius: var(--card-radius);
+}
+
+#mode-badge {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--ink);
+}
+
+button {
+  min-height: 3rem;
+  margin: 0 0.5rem 0.5rem 0;
+  padding: 0.5rem 1.5rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+/* Disabled: a dashed border and muted text, never opacity, so the text keeps 7:1.
+   Stop is disabled whenever no search runs. */
+button:disabled {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 #find-btn {
@@ -31,9 +138,26 @@ body {
   padding: 0.5rem 1.5rem;
 }
 
-/* A visible focus ring on every button, for keyboard users. */
+label {
+  color: var(--ink);
+}
+
+input[type="checkbox"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 0.5rem;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+
+/* A visible focus ring, 3 px in --focus, on every control, for keyboard users. */
 button:focus-visible {
-  outline: 3px solid #005fcc;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -66,8 +190,16 @@ button:focus-visible {
 #counter-panel {
   margin-top: 2rem;
   font-size: 0.9rem;
-  border: 1px solid #888;
-  padding: 0.5rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.75rem 1rem;
+}
+
+#counter-panel:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 #object-list {
@@ -76,15 +208,20 @@ button:focus-visible {
   margin: 0 0 1rem;
   padding: 0;
   list-style: none;
-  border: 1px solid #888;
+  border: 2px solid var(--edge);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--ink);
 }
 
+/* Not dimmed with opacity: a dashed border and muted text keep 7:1. */
 #object-list[aria-disabled="true"] {
-  opacity: 0.6;
+  border-style: dashed;
+  color: var(--muted);
 }
 
 #object-list:focus {
-  outline: 3px solid #005fcc;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -94,7 +231,68 @@ button:focus-visible {
 }
 
 #object-list [aria-selected="true"] {
-  background: #005fcc;
-  color: #fff;
+  background: var(--accent);
+  color: var(--bg);
   font-weight: bold;
+}
+
+/* Forced colours: system colours, every border kept, rings in Highlight. */
+@media (forced-colors: active) {
+  body {
+    background: Canvas;
+    color: CanvasText;
+  }
+  h1 {
+    text-shadow: none;
+  }
+  #safety-text,
+  label {
+    color: CanvasText;
+  }
+  #safety-text {
+    border-left-color: Highlight;
+  }
+  #permission-explainer,
+  #usage-hint,
+  #lights-out-hint,
+  #object-list-hint,
+  #guidance-note,
+  #headset-note,
+  #heard-line {
+    color: CanvasText;
+  }
+  button {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+  button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  #mode-badge,
+  #counter-panel,
+  #object-list {
+    background: Canvas;
+    color: CanvasText;
+    border-color: ButtonText;
+  }
+  #object-list[aria-disabled="true"] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  #object-list [aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+  #preview {
+    border-color: ButtonText;
+  }
+  button:focus-visible,
+  input[type="checkbox"]:focus-visible,
+  #counter-panel:focus-visible,
+  #object-list:focus {
+    outline-color: Highlight;
+  }
 }

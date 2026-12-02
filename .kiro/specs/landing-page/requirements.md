@@ -157,3 +157,61 @@ text at least 1.25rem, visible focus ring) still apply to the cards.
 - AC-LP-8: The page text contains no `http:`, `https:` or `//`.
 - AC-LP-9: The four ids exist and are unique.
 - AC-LP-10: All three pages declare an icon with a `data:` href.
+
+
+## Version 3: one look module for the apps
+
+Added 2 Dec 2026. Scope: a new module `kit/look/look.js` and its tests. `index.html`
+is not changed (its inline script stays as it is, REQ-LP-19). The apps use the
+module; their rules are in haunted-mirror **REQ-HM-48, REQ-HM-49** and
+find-by-voice **REQ-FV-69, REQ-FV-70**. Where this section changes an earlier
+requirement, the earlier text stays as the record and the change is named.
+
+**REQ-LP-20 (look module)** `kit/look/look.js` SHALL be a plain ES module with no
+import, no timer, no event listener, no request and no storage write. It SHALL
+export:
+
+1. `LOOK_KEY`, the string `spectrekit-look` (the key of the landing page script).
+2. `lookFromStorage(storage)`, a pure function. It returns `"b"` if and only if
+   `storage.getItem(LOOK_KEY)` returns exactly the string `"b"`. In every other
+   case it returns `"a"`: nothing stored, any other value (`"a"`, `""`, `"B"`,
+   `" b"`, markup, a JSON string), a `storage` that is `null` or `undefined`,
+   and a `getItem` that throws. It never throws.
+3. `applyLook(root = globalThis)`, the one apply call. It reads `root.localStorage`
+   (the property access itself can throw and is guarded), passes the result to
+   `lookFromStorage`, sets the attribute `data-look` to `"a"` or `"b"` on
+   `root.document.body`, and returns the look. It never throws: a root without
+   a document or body only returns the look. It is called once per page load.
+4. Nothing else. The module SHALL NOT call `setItem`, `removeItem` or `clear`, and
+   SHALL NOT render or read any switch. Only the landing page writes the key.
+
+**REQ-LP-21 (same values; changes the last sentence of REQ-LP-16)** REQ-LP-16
+said "The apps keep their own colour schemes". From this version the apps take
+the colours, title font and card radius of this page. Every custom property
+that an app declares for look "a" or look "b" SHALL have exactly the value that
+`index.html` has for the same look. The apps do not take the scene properties
+(`--wall1`, `--wall2`, `--ghost`, `--ghost-op`, `--smile`, `--oh`, `--cheeks`,
+`--fog`, `--float`) and show no scene picture. The apps are night only, like
+this page.
+
+### Acceptance criteria, version 3
+
+- AC-LP-20: With a fake storage: nothing stored gives `"a"`; `"b"` gives `"b"`;
+  `"a"`, `""`, `"B"`, `" b"`, `"b "`, `"null"`, `"<script>"`, `'{"look":"b"}'`
+  give `"a"`; a throwing `getItem`, a `null` storage and an `undefined` storage
+  give `"a"`. A property test (any string) gives `"b"` only for `"b"`. The
+  function does not call `setItem` (a spy sees no call) and does not change the
+  storage. `applyLook` with a root whose `localStorage` getter throws, with a
+  root without `document`, and with a `body` whose `setAttribute` throws, does
+  not throw and returns `"a"`; with a stored `"b"` it sets `data-look="b"` once.
+  Covered by `tests/look.test.js`.
+- AC-LP-21: `LOOK_KEY` equals the key in the inline script of `index.html`, the
+  source of `look.js` has no `setItem`, `removeItem`, `clear`, `import`, `fetch`,
+  `setTimeout`, `addEventListener`, `http:` or `https:`, and the rule "only `b`
+  is `b`" of the inline script and of the module gives the same answer for the
+  same stored values. Covered by `tests/look.test.js`.
+- AC-LP-22: For every custom property that `apps/haunted-mirror/styles.css` or
+  `apps/find-by-voice/styles.css` declares on `body` (look a) or on
+  `body[data-look="b"]`, the value equals the value in `index.html` for the same
+  look; none of the scene properties appears in an app. Covered by
+  `tests/look.test.js`.
