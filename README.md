@@ -6,32 +6,15 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 **Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
 
+**Demo:** **[when built]** the hosted demo link goes here once it is live. Until then: [run it locally](#run-it-locally).
+
+![The SpectreKit start page at night: a ghost with a lantern in a dark room, the safety text, and two large buttons for Haunted Mirror and Find by Voice](docs/media/landing-page-trick.png)
+
+*The start page in the default "Trick" look (real browser screenshot, 1280×720). A short clip of Lights Out follows with the video.*
+
+**Not a mobility aid. Do not use it to identify medication or cross streets.**
+
 > Lines marked **[when built]** describe parts that are not live yet; they are checked against the running apps before release.
-
-## Spec → task → test → hook: one real example
-
-The offline promise above, traced through what Kiro built:
-
-1. **Spec** — `.kiro/specs/spectrekit-core/requirements.md`, REQ-28: *"When the network counter is queried after models are cached and the app is running offline, `requestCount` SHALL be 0."*
-2. **Task** — our browser check found that answers from the app's own offline cache were still counted (finding F11). Kiro added task 14 in `.kiro/specs/spectrekit-core/tasks.md`: *"Do not count shell-cache answers in the network counter"*.
-3. **Test** — `tests/net-cache-hits.test.js` checks that a cached answer carries the header `x-spectrekit-from-cache` and is not counted. The team ran all tests 10 times in a row, green; the browser re-check then showed "Since load: 0 requests" offline.
-4. **Hook** — the `net-guard` hook (`scripts/hooks/net-guard.sh`, wired in `.kiro/agents/builder.json`) stops Kiro itself from adding a third-party URL to the kit or the apps. In run 9 we asked Kiro to write `fetch('https://unpkg.com/pkg')` into `kit/`; Kiro's JSON log shows the write `failed` with "PreToolHook blocked the tool execution: net-guard BLOCKED", and the file was never created (also runs 12 and 21, [build log](docs/kiro-build-log.md)).
-
-| Measured on a weak laptop (Intel Core i5, 4 cores, 8 GB, Chrome) | |
-|---|---|
-| First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
-| Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
-| Network requests after the first load (offline test) | **0** |
-| Speech recognition (moonshine-tiny, laptop microphone), 10 read sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
-
-| Built with Kiro | |
-|---|---|
-| Kiro CLI runs, each logged with time and credits | **89**, 364.83 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **1062 tests**, **71 fast-check property tests**, green 10 times in a row |
-| Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
-| Kiro's mistakes, found and fixed | all listed in the build log |
-
-**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 32 MB (measured: 32.1 MB). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
 
 ## Two apps on one kit
 
@@ -70,6 +53,33 @@ Camera frames and voice recordings are never stored or sent.
 3. Press **Enter**. Haunted Mirror describes the picture; Find by Voice asks what you are looking for.
 
 Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-path.md`.
+
+## Spec → task → test → hook: one real example
+
+The offline promise above, traced through what Kiro built:
+
+1. **Spec** — `.kiro/specs/spectrekit-core/requirements.md`, REQ-28: *"When the network counter is queried after models are cached and the app is running offline, `requestCount` SHALL be 0."*
+2. **Task** — our browser check found that answers from the app's own offline cache were still counted (finding F11). Kiro added task 14 in `.kiro/specs/spectrekit-core/tasks.md`: *"Do not count shell-cache answers in the network counter"*.
+3. **Test** — `tests/net-cache-hits.test.js` checks that a cached answer carries the header `x-spectrekit-from-cache` and is not counted. The team ran all tests 10 times in a row, green; the browser re-check then showed "Since load: 0 requests" offline.
+4. **Hook** — the `net-guard` hook (`scripts/hooks/net-guard.sh`, wired in `.kiro/agents/builder.json`) stops Kiro itself from adding a third-party URL to the kit or the apps. In run 9 we asked Kiro to write `fetch('https://unpkg.com/pkg')` into `kit/`; Kiro's JSON log shows the write `failed` with "PreToolHook blocked the tool execution: net-guard BLOCKED", and the file was never created (also runs 12 and 21, [build log](docs/kiro-build-log.md)).
+
+## Numbers we measured
+
+| Measured on a weak laptop (Intel Core i5, 4 cores, 8 GB, Chrome) | |
+|---|---|
+| First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
+| Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
+| Network requests after the first load (offline test) | **0** |
+| Speech recognition (moonshine-tiny, laptop microphone), 10 read sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
+
+| Built with Kiro | |
+|---|---|
+| Kiro CLI runs, each logged with time and credits | **89**, 364.83 credits ([build log](docs/kiro-build-log.md)) |
+| Specs → tasks → tests | every task from a Kiro spec; **1062 tests**, **71 fast-check property tests**, green 10 times in a row |
+| Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
+| Kiro's mistakes, found and fixed | all listed in the build log |
+
+**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 32 MB (measured: 32.1 MB). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
 
 ## Run it locally
 
