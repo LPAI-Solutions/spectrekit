@@ -187,3 +187,40 @@ Team work, no code changed. Commit `a8d014f`, muted Chrome on the Mac, fresh pro
 | Reduced motion | no animation (one slow ghost animation otherwise) |
 | Keyboard | Tab reaches both buttons and the source link in reading order, each with a visible focus ring |
 | Favicon | present on the landing page; no 404 any more |
+
+## Landing page version 2 (night scene, "Trick or treat?") after Kiro runs 82–84, 2 Dec 18:44–18:55
+
+Team work, no code changed. Commit `76b36c0`, muted Chrome on the Mac, fresh profile for every run, device emulation for the screen sizes.
+
+| Check | Result |
+|---|---|
+| axe-core 4 | **0 violations** in both looks (Trick, Treat), at 1280×720 and at 360×640 |
+| Contrast (axe `color-contrast` and `color-contrast-enhanced`) | no violation; measured ratios **12.6–15.5 : 1** for heading, sentence, card texts, switch and notes, **8.7–9.1 : 1** for the source link. Where axe could not decide because the text lies over the scene (safety text, offline note and source link on the laptop, heading on the phone), the team measured the worst case itself: text colour against the lightest pixel of the scene under the text (text hidden for the screenshot): **at least 8.7 : 1** in both looks |
+| First screen, 1280×720 | safety text ends at 225 px, both cards at 321 and 413 px, in both looks; no horizontal scrolling |
+| First screen, 360×640 | safety text ends at 325 px, both cards at 447 and 539 px, in both looks; no horizontal scrolling |
+| Switch | default "Trick, spooky look" checked; clicking "Treat, friendly look" stores `b`; after a reload Treat is still checked |
+| Keyboard | Tab order: Haunted Mirror card → Find by Voice card → switch (one stop) → source link. On the switch, arrow right selects Treat (stored `b`), arrow left selects Trick (stored `a`); the choice survives a reload |
+| Reduced motion | no running animation (2 otherwise: the slow ghost float) |
+| Forced colours | page readable, safety text on the first screen (ends at 185 px on the phone) |
+| Offline reload of the landing page itself | **fails**: Chrome shows its own offline page. See F13. (The apps themselves reload offline, see below.) |
+
+- **F13** (`index.html`, REQ-LP-19 "SHALL work … offline"): the landing page has no service worker of its own; the apps' workers are scoped to their folders. After the first visit the page loads offline only from the browser's ordinary cache, and an offline reload fails. The apps are not affected. Open; needs a Kiro task (for example a small worker at the root that keeps `index.html`). Until then the page text "Works offline after the first visit; the counter on each page shows 0 requests." is true for the apps, not for the landing page.
+
+Screenshots of both looks went to the team as real browser screenshots.
+
+## Lights Out after Kiro runs 80–81, 2 Dec 18:44–18:58
+
+Team work, no code changed. Commit `76b36c0`, muted Chrome on the Mac (speech output stubbed, `--mute-audio`), indoor test picture as the fake camera, a test tone as the fake microphone (not speech), fresh profile.
+
+| Check | Result |
+|---|---|
+| Before | layer present, `aria-hidden="true"`, invisible (opacity 0); Lights Out button in the tab order (first after Find) |
+| Press Lights Out | first spoken: "Lights out. Listen for the sound and the directions. Press Escape to stop."; the layer covers the whole page in black (opacity 1, z-index 1000) |
+| While dark | Find, Lights Out, the result region, the object list and the safety text are neither `aria-hidden` nor `inert`, so a screen reader still reaches them; the result region keeps updating ("Loading the speech model…"); **axe-core 4: 0 violations** |
+| Escape | layer gone within 1.5 s, "Stopped.", focus back on Find |
+| Second Lights Out, no object named (test tone) | "Say what you are looking for…", "I did not catch that…", "I do not know that one."; the layer goes away by itself at the end of the cycle, focus on Find; axe-core 4: 0 violations |
+| Fade | `opacity, visibility 0.25s`; with `prefers-reduced-motion: reduce` **none** |
+| Offline (worker version 8 with the new module) | worker `sw.js?v=8` active; after an offline reload the page loads and a Find runs through; **"Since load: 0 requests"** |
+| First run of this check | the fake camera file was missing on the Mac after a restart, so the app said "No camera was found on this device." and did not start the search; that is the intended message. Re-run with the file in place: results above |
+
+- Not checked in the browser: "Lights on." when an object is centred (the test picture has no object the test tone could name; covered by the Node tests through `main.js`), and the screen-reader part of AC-FV-73 with NVDA and VoiceOver: it needs a person listening.

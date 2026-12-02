@@ -330,7 +330,7 @@ tasks 1–3.
     `COMMON_WORDS`.
   - → REQ-FV-54, AC-FV-63
 
-- [ ] 16. **Lights Out: page, styles, `ui.js`, pure model (REQ-FV-55, REQ-FV-56, REQ-FV-61, REQ-FV-62)**
+- [x] 16. **Lights Out: page, styles, `ui.js`, pure model (REQ-FV-55, REQ-FV-56, REQ-FV-61, REQ-FV-62)**
   - `index.html`: Lights Out and Stop buttons after Find, `#lights-out-hint`
     ("Lights Out: search with the screen off. ..."), `#lights-out-layer`
     (`aria-hidden="true"`, `data-on="false"`, last element of `<body>`).
@@ -349,7 +349,7 @@ tasks 1–3.
   - → REQ-FV-55, REQ-FV-56, REQ-FV-61, REQ-FV-62, AC-FV-65, AC-FV-67,
     AC-FV-71, P-FV-LO-1, P-FV-LO-3
 
-- [ ] 17. **Lights Out in `main.js` (REQ-FV-55 – REQ-FV-60, REQ-FV-62)**
+- [x] 17. **Lights Out in `main.js` (REQ-FV-55 – REQ-FV-60, REQ-FV-62)**
   - `main.js`: `MESSAGES.lightsOut`, `lightsSettings`, `lightsOn`;
     `startFind({ lightsOut })`; `lightsEvent`; `teardown(event)`; settings
     override and restore; "Lights on." after the centred message; bindings.
@@ -365,3 +365,8 @@ tasks 1–3.
   - Browser part (team step): AC-FV-73.
   - → REQ-FV-55 – REQ-FV-60, REQ-FV-62, AC-FV-66, AC-FV-68, AC-FV-69,
     AC-FV-70, AC-FV-72, P-FV-LO-1, P-FV-LO-2
+  - Team, 2 Dec (tasks 16 and 17): `npm test` 10 of 10 green (946 tests);
+    muted browser check of AC-FV-73 passed for the layer, Escape, the end of
+    the cycle, the fade and reduced motion, axe 0, offline with worker
+    version 8. Still open: the NVDA and VoiceOver part, which needs a person
+    listening.
