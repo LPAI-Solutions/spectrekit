@@ -65,6 +65,86 @@ colours, no text), so that the browser does not request `/favicon.ico`. The
 data URI SHALL contain no `http(s)` URL; the SVG namespace is written
 percent-encoded.
 
+## Version 2: night-room scene and look switch
+
+Scope: `index.html` and its tests only. `apps/` and `kit/` are not touched.
+Visual reference: `docs/design/landing-scene-draft.html` (a team draft made
+outside Kiro; read only, never shipped as a page). Where version 2 changes an
+earlier requirement, the earlier text above stays as the record and the
+change is named here.
+
+**REQ-LP-11 (scene; replaces the picture of REQ-LP-2)** The page SHALL draw
+one inline SVG night room, defined once as a `<symbol>` and shown with
+`<use>`: a moon in a window, an ornate mirror (Haunted Mirror), a shelf with a
+cup (Find by Voice), a floating ghost holding a lantern whose warm light falls
+on the cup, fog and soft shadows. The scene SHALL be decorative: every `<svg>`
+on the page SHALL carry `aria-hidden="true"` and `focusable="false"`. The page
+SHALL use no external image, no font file and make no new request.
+
+**REQ-LP-12 (two looks)** The page SHALL have two looks in the same SVG,
+switched by CSS custom properties set on `body` (they inherit into the `<use>`
+tree; class selectors do not reach it). Look "a" (spooky): cold blue night,
+half-transparent ghost, "oh" mouth, serif title with glow. Look "b"
+(friendly): warm purple, smiling ghost with cheeks, rounded title. Look "a"
+SHALL apply by default.
+
+**REQ-LP-13 (look switch)** The page SHALL contain a `<fieldset>` with
+`<legend>Trick or treat?</legend>` and two radio buttons with the visible
+labels "Trick" and "Treat" and the accessible names "Trick, spooky look" and
+"Treat, friendly look". The fieldset SHALL come after the two app cards. The
+arrow keys SHALL switch the radios, the focus ring SHALL be visible, and each
+label SHALL be at least 44 px high. The choice SHALL be stored only in
+`localStorage` under `spectrekit-look`. If `localStorage` throws or holds any
+value other than `b`, look "a" SHALL apply and the change handler SHALL NOT
+throw. The switch SHALL make no request and store nothing else.
+
+**REQ-LP-14 (layout)** Below 900 px wide, the page SHALL show a cropped scene
+on top (`preserveAspectRatio` slice, fading out at the bottom), then the
+heading, the sentence, the safety text, the two cards, the switch and the rest.
+From 900 px, the scene SHALL stand on the left, fill the height and show
+window, mirror, ghost and shelf fully (`preserveAspectRatio` meet; the room
+extends beyond the viewBox, so there are no bars), fade softly into the dark
+on the right and bottom (CSS mask), and the text column SHALL stand on the
+right. The lantern light SHALL have no visible edge.
+
+**REQ-LP-15 (first screen)** At 1280×720 and at 360×640 the safety text and
+both app cards SHALL be visible without scrolling.
+
+**REQ-LP-16 (night only; replaces the light palette of REQ-LP-6)** The page
+SHALL be a night scene in both looks and SHALL NOT have a light colour scheme.
+Where `forced-colors: active` applies, the scene SHALL be hidden and the text
+SHALL use system colours. The apps keep their own colour schemes.
+
+**REQ-LP-17 (contrast; extends REQ-LP-6)** In both looks, body text SHALL have
+at least 7:1 contrast against the page background, and the text of cards and
+of the switch at least 4.5:1 against their backgrounds. axe-core SHALL report
+0 violations in both looks.
+
+**REQ-LP-18 (motion; replaces REQ-LP-7)** Where `prefers-reduced-motion:
+reduce` applies, the page SHALL have no animation at all. Otherwise the only
+animation SHALL be a slow float of the ghost with a cycle of at least 4 s and
+nothing flashing.
+
+**REQ-LP-19 (kept; replaces the "no script" part of REQ-LP-8)** The page SHALL
+keep the ids `safety-text`, `privacy-text`, `download-note` and `source-link`,
+the relative links `apps/haunted-mirror/` and `apps/find-by-voice/`, the
+inline favicon, and SHALL work under a sub-path and offline. The page MAY
+contain exactly one inline `<script>` (no `src`) for the look switch. It SHALL
+contain no http(s) URL. The size rules of REQ-LP-3 (cards at least 3rem high,
+text at least 1.25rem, visible focus ring) still apply to the cards.
+
+### Acceptance criteria, version 2
+
+- AC-LP-11: Tests find exactly one `<symbol id="scene">`, at least one `<use href="#scene">`, and every `<svg>` tag has `aria-hidden="true"` and `focusable="false"`. No `<img>`, no `<image>`.
+- AC-LP-12: Tests find the scene's look values (`--wall1`, `--wall2`, `--ghost`, `--ghost-op`, `--smile`, `--oh`, `--cheeks`, `--fog`) in both look rules of `body`, used through `var()` in the symbol; no class selector reaches into the symbol.
+- AC-LP-13: Tests find the fieldset, legend and radios with the exact names; with a fake storage: default "a", stored "b" gives "b", other values give "a", throwing storage gives "a" and the change handler does not throw; the key is `spectrekit-look`.
+- AC-LP-14: Tests find `slice` on the narrow scene and `meet` on the wide one, `min-width: 900px` with a mask on the wide scene, and a lantern gradient that ends at `stop-opacity="0"`.
+- AC-LP-15: First screen is checked by calculation in the design notes; the browser check at both sizes is a team step.
+- AC-LP-16: Tests find no `prefers-color-scheme` rule, `color-scheme: dark`, and a `forced-colors: active` block that hides the scene and uses system colours.
+- AC-LP-17: Tests compute WCAG ratios from the custom properties of both looks. The axe-core run is a team step (the repository has no axe-core dependency).
+- AC-LP-18: The reduced-motion rule disables all animation; the one animation lasts at least 4 s and changes only `--float`.
+- AC-LP-19: DOM order is heading, sentence, safety text, first card, second card, switch; the page has one inline script without `src`; no http(s) URL in the page.
+
 ## Acceptance criteria
 
 - AC-LP-1: Tests find one h1, the sentence in `#privacy-text`, and no draft note.

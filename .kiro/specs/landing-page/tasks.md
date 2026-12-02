@@ -22,3 +22,29 @@
 - [x] 4. **Run `npm test`** and a browser check at 360×640 (first screen shows
   both buttons and the safety text), with a screen reader and with
   `prefers-reduced-motion: reduce`.
+
+## Version 2: night-room scene and look switch
+
+- [ ] 5. **Spec**: requirements REQ-LP-11 … REQ-LP-19, design notes and these
+  tasks (this change).
+  - → REQ-LP-11 … REQ-LP-19
+
+- [ ] 6. **Rewrite `index.html`**: symbol scene once, two `<use>` (slice, meet),
+  looks as custom properties on `body`, cards, switch fieldset, inline look
+  script, layout below and from 900 px, night only, forced colours, float
+  through `--float`. Favicon, ids and links unchanged.
+  - → REQ-LP-11 … REQ-LP-19
+
+- [ ] 7. **Tests in `tests/pages-workflow.test.js`** (existing tests stay; the
+  ones listed in design.md are replaced because the page changed on purpose):
+  DOM reading order, fieldset/legend/radio names, look logic with a fake
+  storage (default, stored b, junk, throwing storage, change handler), contrast
+  of both looks, every svg `aria-hidden`/`focusable`, reduced motion, no
+  http(s) URL, one script without `src`, layout rules, forced colours.
+  - → AC-LP-11 … AC-LP-19
+
+- [ ] 8. **Run `npm test`** (10 times in a row, as for the other tasks), then
+  the team steps that need a browser: axe-core in both looks, 1280×720 and
+  360×640 first screen, Tab and arrow keys on the switch, reduced motion,
+  forced colours, offline reload with counter 0, a stored look "b" on reload.
+  - → REQ-LP-14 … REQ-LP-18

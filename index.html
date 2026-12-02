@@ -6,92 +6,123 @@
   <title>SpectreKit</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b1642'/%3E%3Cpath d='M14 52V30a18 18 0 0 1 36 0V52L41 45 32 52 23 45Z' fill='%23ff8a1f'/%3E%3Ccircle cx='26' cy='30' r='3' fill='%232b1642'/%3E%3Ccircle cx='38' cy='30' r='3' fill='%232b1642'/%3E%3C/svg%3E">
   <style>
-    /* Colours are hex custom properties so tests/pages-workflow.test.js can compute the contrast. */
-    :root {
-      color-scheme: dark light;
-      --bg: #130a1e;
-      --text: #f4eefa;
-      --muted: #d9cde6;
-      --button-bg: #ff8a1f;
-      --button-text: #1a0d00;
-      --button-hover-bg: #ffa347;
-      --link: #ffb86b;
-      --focus: #ffd98a;
-      --ghost: #ece4f5;
-      --ghost-detail: #130a1e;
-      --glow: #ff8a1f;
+    /* The looks are custom properties on body. They inherit into the <use> tree of the scene;
+       class selectors do not. Colours are hex so tests/pages-workflow.test.js can compute contrast. */
+    @property --float {
+      syntax: "<length>";
+      inherits: true;
+      initial-value: 0px;
     }
 
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #faf6ff;
-        --text: #1f1230;
-        --muted: #44325a;
-        --button-bg: #b34700;
-        --button-text: #ffffff;
-        --button-hover-bg: #8f3a00;
-        --link: #7a3200;
-        --focus: #1f1230;
-        --ghost: #5a3d7a;
-        --ghost-detail: #faf6ff;
-        --glow: #d95f00;
-      }
-    }
+    :root { color-scheme: dark; }
 
     *, *::before, *::after { box-sizing: border-box; }
 
+    /* Look a: spooky (default). */
     body {
+      --bg: #120c1f;
+      --wall1: #1c2340;
+      --wall2: #0b0d1c;
+      --ink: #f4efff;
+      --muted: #d9cff0;
+      --accent: #ff9a3c;
+      --focus: #ffd98a;
+      --card: #1f1533;
+      --edge: #7d66b0;
+      --ghost: #efe9ff;
+      --ghost-op: 0.82;
+      --smile: 0;
+      --oh: 1;
+      --cheeks: 0;
+      --fog: 0.3;
+      --title-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --title-glow: 0 0 18px rgb(255 154 60 / 0.3);
+      --title-spacing: 0.02em;
+      --card-radius: 16px;
+
       margin: 0;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       font-size: 1.125rem;
       line-height: 1.5;
     }
 
+    /* Look b: friendly. */
+    body[data-look="b"] {
+      --bg: #2b1950;
+      --wall1: #5b3a9a;
+      --wall2: #2f1d5a;
+      --ink: #ffffff;
+      --muted: #f1e8ff;
+      --accent: #ffb347;
+      --focus: #ffe29a;
+      --card: #3b2470;
+      --edge: #8d6ad6;
+      --ghost: #ffffff;
+      --ghost-op: 0.97;
+      --smile: 1;
+      --oh: 0;
+      --cheeks: 0.8;
+      --fog: 0.15;
+      --title-font: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+      --title-glow: 0 3px 0 rgb(0 0 0 / 0.25);
+      --title-spacing: 0;
+      --card-radius: 22px;
+    }
+
+    .sprite {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .page { min-height: 100vh; min-height: 100svh; }
+
+    .scene {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+    }
+    .scene-narrow {
+      height: 9rem;
+      height: clamp(6rem, 22vh, 14rem);
+      height: clamp(6rem, 22svh, 14rem);
+      -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent);
+      mask-image: linear-gradient(to bottom, black 70%, transparent);
+    }
+    .scene-wide { display: none; }
+
     main {
       max-width: 36rem;
       margin: 0 auto;
-      padding: 0.75rem 1rem 2rem;
+      padding: 0.5rem 1.25rem 2rem;
     }
 
     h1 {
       margin: 0 0 0.25rem;
-      font-size: clamp(2rem, 9vw, 2.75rem);
+      font-family: var(--title-font);
+      font-size: clamp(2rem, 9vw, 2.5rem);
       line-height: 1.1;
+      letter-spacing: var(--title-spacing);
+      text-shadow: var(--title-glow);
     }
 
     .lead {
       margin: 0 0 0.5rem;
+      color: var(--muted);
     }
-
-    .ghost {
-      display: block;
-      width: auto;
-      height: 8rem;
-      height: clamp(4.5rem, 20vh, 10rem);
-      height: clamp(4.5rem, 20svh, 10rem);
-      margin: 0 auto 0.5rem;
-    }
-    .ghost .body { fill: var(--ghost); }
-    .ghost .arm { stroke: var(--ghost); }
-    .ghost .face { fill: var(--ghost-detail); }
-    .ghost .mouth { stroke: var(--ghost-detail); }
-    .ghost .flame { fill: var(--ghost-detail); }
-    .ghost .cap { fill: var(--ghost); }
-    .ghost .handle { stroke: var(--ghost); }
-    .ghost .lamp { fill: var(--glow); }
-    .ghost .halo { fill: var(--glow); }
 
     #safety-text {
       margin: 0 0 1rem;
       padding-left: 0.75rem;
-      border-left: 0.25rem solid var(--button-bg);
+      border-left: 0.25rem solid var(--accent);
       color: var(--muted);
       font-size: 1rem;
     }
 
-    .apps {
+    .cards {
       display: grid;
       gap: 0.75rem;
       margin: 0;
@@ -99,45 +130,141 @@
       list-style: none;
     }
 
-    .button {
-      display: block;
-      min-height: 3rem;
-      padding: 0.625rem 1rem;
-      border: 2px solid transparent;
-      border-radius: 0.75rem;
-      background: var(--button-bg);
-      color: var(--button-text);
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      min-height: 4rem;
+      padding: 0.75rem 1rem;
+      border: 2px solid var(--edge);
+      border-radius: var(--card-radius);
+      background: var(--card);
+      color: var(--ink);
       font-size: 1.25rem;
-      font-weight: 400;
       line-height: 1.3;
       text-decoration: none;
+      box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
     }
-    .button .name { font-weight: 700; }
-    .button:hover { background: var(--button-hover-bg); }
+    .card:hover { border-color: var(--accent); }
+    .card-icon { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; }
+    .card-text { display: block; }
+    .card .name { display: block; font-weight: 700; }
+    .card .desc { display: block; }
+    .icon-line { fill: none; stroke: var(--accent); stroke-width: 3; }
+    .icon-fill { fill: var(--accent); }
+    .icon-soft { fill: var(--accent); opacity: 0.35; }
+
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
     a:focus-visible {
       outline: 0.25rem solid var(--focus);
       outline-offset: 0.2rem;
     }
 
-    .more { margin-top: 2.5rem; }
+    .look {
+      min-width: 0;
+      margin: 1rem 0 0;
+      padding: 0;
+      border: 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .look legend { padding: 0; margin-bottom: 0.5rem; }
+    .look .options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .look label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      padding: 0.25rem 1rem;
+      border: 2px solid var(--edge);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 1.125rem;
+      cursor: pointer;
+    }
+    .look label:has(input:checked) { background: var(--card); color: var(--ink); }
+    .look input {
+      width: 1.25rem;
+      height: 1.25rem;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    .look label:has(input:focus-visible) {
+      outline: 0.25rem solid var(--focus);
+      outline-offset: 0.15rem;
+    }
+
+    .more {
+      margin-top: 2rem;
+      color: var(--muted);
+      font-size: 1rem;
+    }
     .more p { margin: 0 0 1rem; }
 
     #source-link {
       display: inline-block;
       min-height: 3rem;
       padding: 0.6rem 0;
-      color: var(--link);
+      color: var(--accent);
       text-decoration: underline;
+    }
+
+    @media (min-width: 900px) {
+      .page {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      }
+      .scene-narrow { display: none; }
+      .scene-wide {
+        display: block;
+        align-self: start;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        height: 100svh;
+        -webkit-mask-image: linear-gradient(to right, black 72%, transparent), linear-gradient(to bottom, black 80%, transparent);
+        -webkit-mask-composite: source-in;
+        mask-image: linear-gradient(to right, black 72%, transparent), linear-gradient(to bottom, black 80%, transparent);
+        mask-composite: intersect;
+      }
+      main {
+        align-self: center;
+        margin: 0;
+        padding: 3rem 3rem 3rem 1rem;
+      }
+      h1 { font-size: 3.6rem; }
+    }
+
+    @media (forced-colors: active) {
+      .sprite, .page .scene { display: none; }
+      .page { display: block; background: Canvas; color: CanvasText; }
+      h1 { text-shadow: none; }
+      .lead, #safety-text, .more, .look, .look label { color: CanvasText; }
+      #safety-text { border-left-color: Highlight; }
+      .card { background: Canvas; color: LinkText; border-color: ButtonText; }
+      .look label { border-color: ButtonText; }
+      .look label:has(input:checked) { background: Canvas; border-color: Highlight; }
+      #source-link { color: LinkText; }
+      a:focus-visible { outline-color: Highlight; }
+      .look label:has(input:focus-visible) { outline-color: Highlight; }
     }
 
     @media (prefers-reduced-motion: no-preference) {
       @keyframes float {
-        from { transform: translateY(0); }
-        to { transform: translateY(-0.4rem); }
+        from { --float: 0px; }
+        to { --float: -12px; }
       }
-      .ghost .float {
-        animation: float 5s ease-in-out infinite alternate;
+      .scene {
+        animation: float 6s ease-in-out infinite alternate;
       }
     }
 
@@ -149,48 +276,212 @@
     }
   </style>
 </head>
-<body>
-  <main>
-    <header>
+<body data-look="a">
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="scene" viewBox="0 0 800 600" overflow="visible">
+      <defs>
+        <linearGradient id="wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="600">
+          <stop offset="0" style="stop-color: var(--wall1)"/>
+          <stop offset="1" style="stop-color: var(--wall2)"/>
+        </linearGradient>
+        <linearGradient id="floor" gradientUnits="userSpaceOnUse" x1="0" y1="470" x2="0" y2="700">
+          <stop offset="0" stop-color="#1b1230"/>
+          <stop offset="1" stop-color="#07040d"/>
+        </linearGradient>
+        <radialGradient id="moonglow">
+          <stop offset="0" stop-color="#fff6d8" stop-opacity="0.9"/>
+          <stop offset="0.35" stop-color="#fff0c0" stop-opacity="0.35"/>
+          <stop offset="1" stop-color="#fff0c0" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lantern" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(520 340) scale(270 200)">
+          <stop offset="0" stop-color="#ffb04a" stop-opacity="0.7"/>
+          <stop offset="0.25" stop-color="#ffa443" stop-opacity="0.45"/>
+          <stop offset="0.5" stop-color="#ff9a3c" stop-opacity="0.2"/>
+          <stop offset="0.75" stop-color="#ff9a3c" stop-opacity="0.07"/>
+          <stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lanternhot">
+          <stop offset="0" stop-color="#ffd48a" stop-opacity="0.8"/>
+          <stop offset="0.5" stop-color="#ffb04a" stop-opacity="0.25"/>
+          <stop offset="1" stop-color="#ffb04a" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#3d4f7a"/>
+          <stop offset="0.5" stop-color="#1a2240"/>
+          <stop offset="1" stop-color="#0d1226"/>
+        </linearGradient>
+        <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f3d27a"/>
+          <stop offset="0.5" stop-color="#a87a2a"/>
+          <stop offset="1" stop-color="#e8c066"/>
+        </linearGradient>
+        <filter id="blur8" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="8"/></filter>
+        <filter id="blur20" x="-30%" y="-150%" width="160%" height="400%"><feGaussianBlur stdDeviation="20"/></filter>
+        <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.5"/></filter>
+        <filter id="shadowthin" x="-25%" y="-400%" width="150%" height="1100%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.5"/></filter>
+      </defs>
+
+      <rect x="-1500" y="-1500" width="3800" height="3600" fill="url(#wall)"/>
+      <g opacity="0.08" stroke="#fff"><path d="M-1000 120H1800M-1000 240H1800M-1000 360H1800"/></g>
+
+      <g transform="translate(70 70)">
+        <rect x="-8" y="-8" width="196" height="246" rx="90" ry="90" fill="#0b0716" filter="url(#shadow)"/>
+        <path d="M0 90A90 90 0 0 1 180 90V230H0Z" fill="#0f1838"/>
+        <circle cx="118" cy="78" r="70" fill="url(#moonglow)"/>
+        <circle cx="118" cy="78" r="30" fill="#fff4cf"/>
+        <circle cx="108" cy="70" r="5" fill="#e9dba8"/>
+        <circle cx="128" cy="88" r="7" fill="#e9dba8"/>
+        <g fill="#fff">
+          <circle cx="30" cy="120" r="1.6"/>
+          <circle cx="60" cy="60" r="1.2"/>
+          <circle cx="150" cy="170" r="1.4"/>
+          <circle cx="40" cy="190" r="1"/>
+        </g>
+        <path d="M90 0V230M0 120H180" stroke="#2a1b45" stroke-width="8"/>
+        <path d="M0 90A90 90 0 0 1 180 90V230H0Z" fill="none" stroke="#3a2a5c" stroke-width="10"/>
+      </g>
+
+      <g transform="translate(330 70)" filter="url(#shadow)">
+        <ellipse cx="80" cy="120" rx="86" ry="118" fill="url(#gold)"/>
+        <ellipse cx="80" cy="120" rx="70" ry="102" fill="url(#glass)"/>
+        <path d="M40 60C55 40 75 35 95 40" stroke="#9fb3e6" stroke-opacity="0.35" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path d="M62 150V110A22 22 0 0 1 106 110V150L98 144 90 150 82 144 74 150 66 144Z" fill="#fff" opacity="0.22"/>
+        <g fill="url(#gold)">
+          <circle cx="80" cy="-2" r="12"/>
+          <circle cx="80" cy="244" r="10"/>
+          <circle cx="-6" cy="120" r="9"/>
+          <circle cx="166" cy="120" r="9"/>
+        </g>
+        <path d="M60 -6Q80 -26 100 -6" stroke="url(#gold)" stroke-width="6" fill="none"/>
+      </g>
+
+      <g transform="translate(540 300)">
+        <rect x="0" y="60" width="200" height="14" rx="3" fill="#3b2614" filter="url(#shadowthin)"/>
+        <path d="M30 74L40 110H50L44 74ZM170 74L160 110H150L156 74Z" fill="#2c1c0f"/>
+        <g transform="translate(70 10)">
+          <path d="M0 0H44L40 48Q22 54 4 48Z" fill="#e9e2f5"/>
+          <path d="M44 10Q64 12 60 28Q56 40 41 38" stroke="#e9e2f5" stroke-width="7" fill="none"/>
+          <ellipse cx="22" cy="2" rx="22" ry="5" fill="#bdb2d4"/>
+          <path d="M14 -8Q8 -20 16 -30M28 -8Q22 -22 30 -34" stroke="#fff" stroke-opacity="0.5" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <rect x="128" y="14" width="18" height="46" rx="3" fill="#6b4aa0"/>
+        <rect x="148" y="22" width="14" height="38" rx="3" fill="#a0522d"/>
+      </g>
+
+      <rect x="-1500" y="-1500" width="3800" height="3600" fill="url(#lantern)"/>
+
+      <rect x="-1500" y="470" width="3800" height="1800" fill="url(#floor)"/>
+      <g fill="#cbb8f0" style="opacity: var(--fog)" filter="url(#blur20)">
+        <ellipse cx="150" cy="520" rx="220" ry="40"/>
+        <ellipse cx="520" cy="540" rx="260" ry="45"/>
+        <ellipse cx="760" cy="510" rx="140" ry="30"/>
+      </g>
+
+      <g transform="translate(250 230)">
+        <ellipse cx="80" cy="270" rx="70" ry="12" fill="#000" opacity="0.35" filter="url(#blur8)"/>
+        <g style="transform: translateY(var(--float))">
+          <path d="M10 210V95A70 70 0 0 1 150 95V210L132 194 114 212 96 194 78 212 60 194 42 212 24 194Z" style="fill: var(--ghost); opacity: var(--ghost-op)" filter="url(#shadow)"/>
+          <ellipse cx="56" cy="96" rx="9" ry="12" fill="#1a1030"/>
+          <ellipse cx="104" cy="96" rx="9" ry="12" fill="#1a1030"/>
+          <path d="M64 124Q80 140 96 124" stroke="#1a1030" stroke-width="5" fill="none" stroke-linecap="round" style="opacity: var(--smile)"/>
+          <ellipse cx="80" cy="132" rx="9" ry="12" fill="#1a1030" style="opacity: var(--oh)"/>
+          <g fill="#ff8fb1" style="opacity: var(--cheeks)">
+            <ellipse cx="42" cy="118" rx="10" ry="6"/>
+            <ellipse cx="118" cy="118" rx="10" ry="6"/>
+          </g>
+          <path d="M146 120Q190 110 210 90" stroke-width="14" fill="none" stroke-linecap="round" style="stroke: var(--ghost)"/>
+          <circle cx="210" cy="122" r="46" fill="url(#lanternhot)"/>
+          <g transform="translate(200 82)">
+            <path d="M10 0V14" stroke="#3a2a14" stroke-width="3"/>
+            <rect x="-6" y="14" width="32" height="8" rx="2" fill="#3a2a14"/>
+            <rect x="-2" y="22" width="24" height="34" rx="4" fill="#ffcf7a" stroke="#3a2a14" stroke-width="3"/>
+            <ellipse cx="10" cy="40" rx="5" ry="9" fill="#fff3c4"/>
+            <rect x="-6" y="56" width="32" height="7" rx="2" fill="#3a2a14"/>
+          </g>
+        </g>
+      </g>
+    </symbol>
+  </svg>
+
+  <div class="page">
+    <svg class="scene scene-narrow" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><use href="#scene"/></svg>
+    <svg class="scene scene-wide" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><use href="#scene"/></svg>
+
+    <main>
       <h1>SpectreKit</h1>
       <p id="privacy-text" class="lead">Apps that see, hear and speak for blind and low-vision people. Camera and voice never leave your device.</p>
-    </header>
 
-    <svg class="ghost" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-      <g class="float">
-        <circle class="halo" cx="172" cy="142" r="26" opacity="0.25"/>
-        <path class="body" d="M50 170V90a50 50 0 0 1 100 0V170L133 156L117 170L100 156L83 170L67 156L50 170Z"/>
-        <path class="arm" d="M148 108Q162 112 168 128" fill="none" stroke-width="10" stroke-linecap="round"/>
-        <path class="handle" d="M164 128Q172 114 180 128" fill="none" stroke-width="3" stroke-linecap="round"/>
-        <rect class="lamp" x="162" y="130" width="20" height="26" rx="4"/>
-        <rect class="cap" x="160" y="127" width="24" height="5" rx="2"/>
-        <ellipse class="flame" cx="172" cy="143" rx="3.5" ry="6"/>
-        <circle class="face" cx="83" cy="94" r="7"/>
-        <circle class="face" cx="117" cy="94" r="7"/>
-        <path class="mouth" d="M92 114Q100 122 108 114" fill="none" stroke-width="3" stroke-linecap="round"/>
-      </g>
-    </svg>
+      <p id="safety-text">Not a mobility aid. Do not use it to identify medication or cross streets.</p>
 
-    <p id="safety-text">Not a mobility aid. Do not use it to identify medication or cross streets.</p>
+      <nav aria-label="Apps">
+        <ul class="cards">
+          <li>
+            <a class="card" href="apps/haunted-mirror/">
+              <svg class="card-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><ellipse class="icon-line" cx="20" cy="20" rx="13" ry="17"/><ellipse class="icon-soft" cx="20" cy="20" rx="8" ry="12"/></svg>
+              <span class="card-text"><span class="name">Haunted Mirror</span><span class="sr"> — </span><span class="desc">says what is in front of the camera</span></span>
+            </a>
+          </li>
+          <li>
+            <a class="card" href="apps/find-by-voice/">
+              <svg class="card-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path class="icon-fill" d="M8 12H28L26 32Q18 35 10 32Z"/><path class="icon-line" d="M28 16Q36 17 34 24Q32 29 26 28"/></svg>
+              <span class="card-text"><span class="name">Find by Voice</span><span class="sr"> — </span><span class="desc">finds an object you name</span></span>
+            </a>
+          </li>
+        </ul>
+      </nav>
 
-    <nav aria-label="Apps">
-      <ul class="apps">
-        <li><a class="button" href="apps/haunted-mirror/"><span class="name">Haunted Mirror</span> — says what is in front of the camera</a></li>
-        <li><a class="button" href="apps/find-by-voice/"><span class="name">Find by Voice</span> — finds an object you name</a></li>
-      </ul>
-    </nav>
+      <fieldset class="look">
+        <legend>Trick or treat?</legend>
+        <div class="options">
+          <label><input type="radio" name="look" value="a" aria-label="Trick, spooky look" checked> Trick</label>
+          <label><input type="radio" name="look" value="b" aria-label="Treat, friendly look"> Treat</label>
+        </div>
+      </fieldset>
 
-    <div class="more">
-      <p id="offline-note">Works offline after the first visit; the counter on each page shows 0 requests.</p>
+      <div class="more">
+        <p id="offline-note">Works offline after the first visit; the counter on each page shows 0 requests.</p>
 
-      <p id="download-note">
-        The first visit downloads the models once: about 53 MB for Haunted Mirror,
-        plus about 32 MB for the speech model of Find by Voice. After that the apps
-        work offline.
-      </p>
+        <p id="download-note">
+          The first visit downloads the models once: about 53 MB for Haunted Mirror,
+          plus about 32 MB for the speech model of Find by Voice. After that the apps
+          work offline.
+        </p>
 
-      <p id="source-note"><a id="source-link" href="#source-link">Source code</a></p>
-    </div>
-  </main>
+        <p id="source-note"><a id="source-link" href="#source-link">Source code</a></p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      var KEY = 'spectrekit-look';
+
+      function getStorage() {
+        try { return window.localStorage; } catch (e) { return null; }
+      }
+      function readLook(storage) {
+        try { return storage.getItem(KEY) === 'b' ? 'b' : 'a'; } catch (e) { return 'a'; }
+      }
+      function saveLook(storage, look) {
+        try { storage.setItem(KEY, look); } catch (e) { return false; }
+        return true;
+      }
+      function onChange(event) {
+        var radio = event.target;
+        if (!radio.checked) { return; }
+        var look = radio.value === 'b' ? 'b' : 'a';
+        document.body.setAttribute('data-look', look);
+        saveLook(getStorage(), look);
+      }
+
+      var look = readLook(getStorage());
+      document.body.setAttribute('data-look', look);
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="look"]'), function (radio) {
+        radio.checked = radio.value === look;
+        radio.addEventListener('change', onChange);
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -8,6 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -130,12 +131,14 @@ describe('index.html (landing page): static accessibility checks', () => {
     assert.match(byName['Source code'], /href="#source-link"/, 'placeholder replaced by the workflow');
   });
 
-  it('has no positive tabindex, no script, and no external CSS, JS, fonts or images', () => {
+  it('has no positive tabindex, no external CSS, JS, fonts or images (one inline script for the look switch, REQ-LP-19)', () => {
     assert.ok(!/tabindex="[1-9]/.test(html));
-    assert.ok(!/<script/i.test(html));
+    assert.equal((html.match(/<script\b/gi) ?? []).length, 1, 'exactly one script');
+    assert.ok(!/<script[^>]*\ssrc=/i.test(html), 'the script has no src');
     assert.ok(!/<link[^>]+rel="stylesheet"/i.test(html));
-    assert.ok(!/<(img|iframe|object|embed|source|video|audio)\b/i.test(html));
-    assert.ok(!/@import|@font-face|url\(/i.test(html));
+    assert.ok(!/<(img|image|iframe|object|embed|source|video|audio)\b/i.test(html));
+    assert.ok(!/@import|@font-face/i.test(html));
+    assert.ok(!/url\((?!#)/i.test(html), 'url() only points to a fragment of the same page');
   });
 
   it('contains no absolute URL; only the allowlist origins could ever appear', () => {
@@ -230,7 +233,7 @@ describe('index.html (landing page): content, order and picture', () => {
     const hm = links.findIndex((a) => /href="apps\/haunted-mirror\/"/.test(a));
     const fv = links.findIndex((a) => /href="apps\/find-by-voice\/"/.test(a));
     assert.ok(hm >= 0 && fv > hm, 'both links, Haunted Mirror first');
-    for (const i of [hm, fv]) assert.match(links[i], /class="button"/);
+    for (const i of [hm, fv]) assert.match(links[i], /class="card"/);
   });
 
   it('puts the safety text before every link in the markup', () => {
@@ -250,27 +253,16 @@ describe('index.html (landing page): content, order and picture', () => {
     assert.match(html, /<p id="offline-note">Works offline after the first visit; the counter on each page shows 0 requests\.<\/p>/);
   });
 
-  it('has exactly one inline SVG, decorative or labelled', () => {
-    const svgs = html.match(/<svg\b[^>]*>/g) ?? [];
-    assert.equal(svgs.length, 1);
-    const tag = svgs[0];
-    if (/aria-hidden="true"/.test(tag)) {
-      assert.ok(!/role="img"/.test(tag));
-    } else {
-      assert.match(tag, /role="img"/);
-      assert.match(tag, /aria-label="[^"]+"/);
-    }
-    assert.match(tag, /viewBox="/, 'scales through its viewBox');
-    assert.ok(!/\s(width|height)="/.test(tag), 'size comes from CSS, not fixed attributes');
-  });
-
-  it('draws the picture in at most three colours of the palette', () => {
-    const svg = html.match(/<svg\b[\s\S]*?<\/svg>/)[0];
-    assert.ok(!/#[0-9a-f]{3,6}\b/i.test(svg), 'colours come from CSS custom properties');
-    const props = new Set(
-      [...html.replace(/<svg[\s\S]*?<\/svg>/, '').matchAll(/\.ghost[^{]*\{[^}]*var\(--([\w-]+)\)/g)].map((m) => m[1]),
-    );
-    assert.ok(props.size >= 1 && props.size <= 3, [...props].join(','));
+  // REQ-LP-2 (one ghost SVG in three colours) is replaced by REQ-LP-11 (the scene); see the
+  // tests "scene and looks" below.
+  it('reads in this DOM order: heading, sentence, safety text, first card, second card, switch (REQ-LP-13, AC-LP-19)', () => {
+    const order = [
+      '<h1>', 'id="privacy-text"', 'id="safety-text"',
+      'href="apps/haunted-mirror/"', 'href="apps/find-by-voice/"', '<fieldset',
+    ].map(at);
+    assert.ok(order.every((i) => i > 0), String(order));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+    assert.ok(at('</fieldset>') < at('id="offline-note"'), 'the rest comes after the switch');
   });
 });
 
@@ -291,71 +283,392 @@ describe('index.html (landing page): no request, no URL', () => {
     }
   });
 
-  it('has no script, no external stylesheet, no web font and no image element', () => {
-    assert.ok(!/<script/i.test(html));
+  it('has no external script, stylesheet, web font or image element', () => {
+    assert.ok(!/<script[^>]*\ssrc=/i.test(html));
     assert.ok(!/<link[^>]+rel="stylesheet"/i.test(html));
-    assert.ok(!/@font-face|@import|url\(/i.test(html));
-    assert.ok(!/<(img|picture|iframe|object|embed|source|video|audio)\b/i.test(html));
+    assert.ok(!/@font-face|@import/i.test(html));
+    assert.ok(!/url\((?!#)/i.test(html));
+    assert.ok(!/<(img|image|picture|iframe|object|embed|source|video|audio)\b/i.test(html));
     assert.equal((html.match(/<style>/g) ?? []).length, 1);
+  });
+
+  it('the inline script makes no request and stores nothing but the look', () => {
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    assert.ok(!/fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|import\s*\(|document\.cookie|sessionStorage|indexedDB|caches/.test(script));
+    assert.ok(!/https?:|\/\//.test(script));
+    const keys = [...script.matchAll(/(?:get|set)Item\(([^,)]*)/g)].map((m) => m[1].trim());
+    assert.ok(keys.length > 0);
+    for (const k of keys) assert.equal(k, 'KEY');
+    assert.match(script, /var KEY = 'spectrekit-look';/);
   });
 });
 
-describe('index.html (landing page): colours and contrast (REQ-LP-6)', () => {
+describe('index.html (landing page): colours and contrast, both looks (REQ-LP-6, REQ-LP-16, REQ-LP-17)', () => {
   const html = read('index.html');
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
 
-  const dark = varsOf(braceBlock(css, css.indexOf('{', css.search(/:root\s*\{/))));
-  const lightBlock = blocksOf(css, '@media\\s*\\(prefers-color-scheme:\\s*light\\)');
-  const light = { ...dark, ...varsOf(lightBlock[0]?.inner ?? '') };
+  const lookA = varsOf(blocksOf(css, '(?<![\\w\\]-])body')[0].inner);
+  const lookBBlock = blocksOf(css, 'body\\[data-look="b"\\]');
+  const lookB = { ...lookA, ...varsOf(lookBBlock[0]?.inner ?? '') };
 
-  it('declares a dark default and a light scheme with their own colours', () => {
-    assert.equal(lightBlock.length, 1);
-    for (const k of ['bg', 'text', 'muted', 'button-bg', 'button-text', 'button-hover-bg', 'link', 'focus']) {
-      assert.ok(dark[k], `dark --${k}`);
+  it('declares look a on body and look b as an override on body[data-look="b"], once each', () => {
+    assert.equal(blocksOf(css, '(?<![\\w\\]-])body').length, 1);
+    assert.equal(lookBBlock.length, 1);
+    for (const k of ['bg', 'wall1', 'wall2', 'ink', 'muted', 'accent', 'focus', 'card', 'edge', 'ghost']) {
+      assert.ok(varsOf(blocksOf(css, '(?<![\\w\\]-])body')[0].inner)[k], `look a --${k}`);
+      assert.ok(varsOf(lookBBlock[0].inner)[k], `look b --${k}`);
+      assert.notEqual(lookA[k], lookB[k], `--${k} differs between the looks`);
     }
-    assert.notEqual(dark.bg, light.bg);
-    assert.ok(luminance(dark.bg) < 0.02, 'dark background is near-black');
-    assert.ok(luminance(light.bg) > 0.8, 'light background is light');
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(dark.bg.slice(i, i + 2), 16));
-    assert.ok(b > r && b > g, 'dark background leans purple');
   });
 
-  for (const [name, p] of [['dark', () => dark], ['light', () => light]]) {
-    describe(`${name} palette`, () => {
-      it('body text, muted text and link have at least 7:1 against the background', () => {
+  it('is a night scene in both looks: dark background, dark colour scheme, no light scheme', () => {
+    for (const v of [lookA, lookB]) assert.ok(luminance(v.bg) < 0.03, v.bg);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(lookA.bg.slice(i, i + 2), 16));
+    assert.ok(b > r && b > g, 'look a leans blue-purple');
+    assert.match(css, /:root\s*\{\s*color-scheme:\s*dark\s*;\s*\}/);
+    assert.ok(!/prefers-color-scheme/.test(css), 'no colour-scheme media query');
+    assert.ok(!/color-scheme:[^;]*light/.test(css));
+  });
+
+  for (const [name, p] of [['look a (spooky)', () => lookA], ['look b (friendly)', () => lookB]]) {
+    describe(name, () => {
+      it('body text, muted text and link have at least 7:1 against the page background', () => {
         const v = p();
-        for (const k of ['text', 'muted', 'link']) {
+        for (const k of ['ink', 'muted', 'accent']) {
           const ratio = contrast(v[k], v.bg);
           assert.ok(ratio >= 7, `--${k} ${v[k]} on ${v.bg}: ${ratio.toFixed(2)}`);
         }
       });
 
-      it('button text has at least 4.5:1 against the button, also on hover', () => {
+      it('card and switch text have at least 4.5:1 against their backgrounds', () => {
         const v = p();
-        for (const k of ['button-bg', 'button-hover-bg']) {
-          const ratio = contrast(v['button-text'], v[k]);
-          assert.ok(ratio >= 4.5, `button text on --${k}: ${ratio.toFixed(2)}`);
+        for (const k of ['ink', 'muted']) {
+          const ratio = contrast(v[k], v.card);
+          assert.ok(ratio >= 4.5, `--${k} on --card: ${ratio.toFixed(2)}`);
         }
+        // Unchecked switch labels and the legend sit on the page background.
+        assert.ok(contrast(v.muted, v.bg) >= 4.5);
       });
 
-      it('button, focus ring and ghost have at least 3:1 against the background', () => {
+      it('focus ring, accent and card edge have at least 3:1 against the page background', () => {
         const v = p();
-        for (const k of ['button-bg', 'focus', 'ghost']) {
+        for (const k of ['focus', 'accent', 'edge']) {
           const ratio = contrast(v[k], v.bg);
           assert.ok(ratio >= 3, `--${k} on --bg: ${ratio.toFixed(2)}`);
         }
+        assert.ok(contrast(v.focus, v.card) >= 3, 'focus ring also against the card');
       });
     });
   }
 
-  it('the button background is pumpkin orange in the dark palette', () => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(dark['button-bg'].slice(i, i + 2), 16));
-    assert.ok(r > 200 && g > 90 && g < 180 && b < 80, dark['button-bg']);
+  it('every colour in the CSS is a custom property of a look, a keyword or rgb()', () => {
+    let outside = css;
+    for (const re of ['(?<![\\w\\]-])body', 'body\\[data-look="b"\\]']) {
+      for (const b of blocksOf(outside, re).sort((x, y) => y.from - x.from)) {
+        outside = outside.slice(0, b.from) + outside.slice(b.to);
+      }
+    }
+    assert.ok(!/#[0-9a-f]{3,6}\b/i.test(outside), 'a colour is hard-coded outside the look rules');
   });
 
-  it('every colour in the style block is a custom property or a hex in :root', () => {
-    const outside = css.replace(/:root\s*\{[^}]*\}/g, '');
-    assert.ok(!/#[0-9a-f]{3,6}\b/i.test(outside), 'a colour is hard-coded outside the custom properties');
+  it('uses system colours in forced-colors mode and hides the scene (REQ-LP-16)', () => {
+    const [fc] = blocksOf(css, '@media\\s*\\(forced-colors:\\s*active\\)');
+    assert.ok(fc, 'forced-colors block');
+    assert.match(fc.inner, /\.sprite,\s*\.page \.scene\s*\{\s*display:\s*none/);
+    assert.match(fc.inner, /background:\s*Canvas/);
+    assert.match(fc.inner, /color:\s*CanvasText/);
+    assert.match(fc.inner, /LinkText/);
+    assert.ok(!/#[0-9a-f]{3,6}\b/i.test(fc.inner));
+    assert.ok(!/forced-color-adjust:\s*none/.test(css));
+  });
+});
+
+describe('index.html (landing page): scene and looks (REQ-LP-11, REQ-LP-12, REQ-LP-14)', () => {
+  const html = read('index.html');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const symbol = html.match(/<symbol\b[\s\S]*?<\/symbol>/)[0];
+
+  it('defines the scene once as a symbol and shows it with use', () => {
+    assert.equal((html.match(/<symbol\b/g) ?? []).length, 1);
+    assert.match(html, /<symbol id="scene" viewBox="0 0 800 600"/);
+    // Only real markup counts: drop <style>, <script> and HTML comments first.
+    const markup = html
+      .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ');
+    const uses = markup.match(/<use\b[^>]*>/g) ?? [];
+    assert.ok(uses.length >= 1);
+    for (const u of uses) assert.match(u, /href="#scene"/);
+  });
+
+  it('every svg is aria-hidden="true" and focusable="false"; none is labelled or a role', () => {
+    const svgs = html.match(/<svg\b[^>]*>/g) ?? [];
+    assert.ok(svgs.length >= 3, 'sprite, two scenes and the card icons');
+    for (const tag of svgs) {
+      assert.match(tag, /\saria-hidden="true"/, tag);
+      assert.match(tag, /\sfocusable="false"/, tag);
+      assert.ok(!/\srole=|\saria-label|\stabindex/.test(tag), tag);
+    }
+  });
+
+  it('draws the room: window with moon, mirror, shelf with cup, ghost with lantern, fog, shadows', () => {
+    for (const re of [/circle cx="118" cy="78" r="30"/, /url\(#gold\)/, /url\(#glass\)/, /id="lanternhot"/, /id="lantern"/, /feGaussianBlur/, /feDropShadow/]) {
+      assert.match(symbol, re);
+    }
+    assert.match(symbol, /var\(--fog\)/);
+  });
+
+  it('has no image, no external reference and no class selector reaching into the symbol', () => {
+    assert.ok(!/<image\b|<img\b|xlink:href|<foreignObject/i.test(html));
+    assert.ok(!/\sclass=/.test(symbol), 'the symbol carries no classes');
+    for (const m of symbol.matchAll(/url\(([^)]*)\)/g)) assert.match(m[1], /^#[\w-]+$/);
+  });
+
+  it('switches the look through custom properties used with var() inside the symbol', () => {
+    for (const k of ['wall1', 'wall2', 'ghost', 'ghost-op', 'smile', 'oh', 'cheeks', 'fog', 'float']) {
+      assert.ok(symbol.includes(`var(--${k})`), `--${k} used in the symbol`);
+    }
+    const bodyRule = blocksOf(css, '(?<![\\w\\]-])body')[0].inner;
+    const bRule = blocksOf(css, 'body\\[data-look="b"\\]')[0].inner;
+    for (const k of ['wall1', 'wall2', 'ghost', 'ghost-op', 'smile', 'oh', 'cheeks', 'fog']) {
+      assert.match(bodyRule, new RegExp(`--${k}:`), `look a --${k}`);
+      assert.match(bRule, new RegExp(`--${k}:`), `look b --${k}`);
+    }
+    assert.match(html, /<body data-look="a">/, 'look a is the default in the markup');
+  });
+
+  it('look a: half-transparent ghost with an "oh" mouth; look b: smile and cheeks', () => {
+    const num = (rule, k) => Number(rule.match(new RegExp(`--${k}:\\s*([\\d.]+)`))[1]);
+    const a = blocksOf(css, '(?<![\\w\\]-])body')[0].inner;
+    const b = blocksOf(css, 'body\\[data-look="b"\\]')[0].inner;
+    assert.ok(num(a, 'ghost-op') < 1 && num(a, 'ghost-op') >= 0.5);
+    assert.equal(num(a, 'oh'), 1);
+    assert.equal(num(a, 'smile'), 0);
+    assert.equal(num(a, 'cheeks'), 0);
+    assert.ok(num(b, 'ghost-op') > num(a, 'ghost-op'));
+    assert.equal(num(b, 'smile'), 1);
+    assert.equal(num(b, 'oh'), 0);
+    assert.ok(num(b, 'cheeks') > 0);
+    assert.match(a, /--title-font:[^;]*serif/);
+    assert.match(a, /--title-glow:\s*0 0 \d+px/);
+    assert.match(b, /--title-font:[^;]*ui-rounded/);
+  });
+
+  it('the lantern light fades to full transparency and its rectangle is much larger than the gradient', () => {
+    const grad = symbol.match(/<radialGradient id="lantern"[\s\S]*?<\/radialGradient>/)[0];
+    const stops = [...grad.matchAll(/<stop offset="([\d.]+)"[^>]*stop-opacity="([\d.]+)"/g)]
+      .map((m) => [Number(m[1]), Number(m[2])]);
+    assert.ok(stops.length >= 4, 'several stops for a soft falloff');
+    assert.deepEqual(stops[stops.length - 1], [1, 0]);
+    for (let i = 1; i < stops.length; i++) assert.ok(stops[i][1] <= stops[i - 1][1], 'monotone falloff');
+    const rect = symbol.match(/<rect[^>]*fill="url\(#lantern\)"[^>]*>/)[0];
+    const w = Number(rect.match(/width="(\d+)"/)[1]);
+    const h = Number(rect.match(/height="(\d+)"/)[1]);
+    assert.ok(w >= 3000 && h >= 3000, 'the rectangle edge is far outside any screen');
+    assert.ok(symbol.indexOf('url(#lantern)') > symbol.indexOf('translate(540 300)'), 'light is drawn over the shelf and cup');
+  });
+
+  it('the room extends beyond the viewBox, so the wide scene has no bars', () => {
+    assert.match(symbol, /overflow="visible"/);
+    const wall = symbol.match(/<rect[^>]*fill="url\(#wall\)"[^>]*>/)[0];
+    assert.ok(Number(wall.match(/x="(-?\d+)"/)[1]) <= -1000);
+    assert.ok(Number(wall.match(/y="(-?\d+)"/)[1]) <= -1000);
+    assert.ok(Number(wall.match(/width="(\d+)"/)[1]) >= 3000);
+    assert.match(symbol, /id="wall" gradientUnits="userSpaceOnUse"/);
+  });
+
+  it('narrow scene: slice, cropped, fades out at the bottom; wide scene from 900 px: meet, masked right and bottom', () => {
+    assert.match(html, /class="scene scene-narrow" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"/);
+    assert.match(html, /class="scene scene-wide" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet"/);
+    const narrow = css.match(/\.scene-narrow\s*\{([^}]*)\}/)[1];
+    assert.match(narrow, /mask-image:\s*linear-gradient\(to bottom,/);
+    assert.match(narrow, /-webkit-mask-image:/);
+    const [wide] = blocksOf(css, '@media\\s*\\(min-width:\\s*900px\\)');
+    assert.ok(wide, 'min-width: 900px block');
+    const wideRule = wide.inner.match(/\.scene-wide\s*\{([^}]*)\}/)[1];
+    assert.match(wideRule, /(?<!-webkit-)mask-image:\s*linear-gradient\(to right,[^;]*linear-gradient\(to bottom,/);
+    assert.match(wideRule, /(?<!-webkit-)mask-composite:\s*intersect/);
+    assert.match(wideRule, /-webkit-mask-composite:\s*source-in/);
+    assert.match(wideRule, /height:\s*100svh/);
+    assert.match(wide.inner, /grid-template-columns:\s*minmax\(0,\s*1\.35fr\)\s*minmax\(0,\s*1fr\)/);
+    assert.match(wide.inner, /\.scene-narrow\s*\{\s*display:\s*none/);
+    assert.match(css, /\.scene-wide\s*\{\s*display:\s*none/, 'wide scene is hidden below 900 px');
+  });
+
+  it('keeps the first screen small on a phone: scene height is capped by the viewport', () => {
+    const narrow = css.match(/\.scene-narrow\s*\{([^}]*)\}/)[1];
+    const clampH = [...narrow.matchAll(/height:\s*clamp\(([\d.]+)rem,\s*([\d.]+)svh,\s*([\d.]+)rem\)/g)][0];
+    assert.ok(clampH, narrow);
+    assert.ok(Number(clampH[2]) <= 25, 'at most a quarter of the screen height');
+    // 360x640: sum of the estimated heights in design.md stays below the screen.
+    const sceneAt640 = Math.min(Math.max(Number(clampH[1]) * 16, 0.22 * 640), Number(clampH[3]) * 16);
+    const estimate = 12 + sceneAt640 + 41 + 92 + 62 + 224;
+    assert.ok(estimate <= 600, `estimated first screen ${estimate}px of 640`);
+  });
+});
+
+describe('index.html (landing page): look switch (REQ-LP-13)', () => {
+  const html = read('index.html');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const fieldset = html.match(/<fieldset\b[\s\S]*?<\/fieldset>/)[0];
+
+  it('is a fieldset with the legend "Trick or treat?" and two radios in one group', () => {
+    assert.equal((html.match(/<fieldset\b/g) ?? []).length, 1);
+    assert.match(fieldset, /<legend>Trick or treat\?<\/legend>/);
+    const radios = [...fieldset.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]);
+    assert.equal(radios.length, 2);
+    for (const r of radios) {
+      assert.match(r, /type="radio"/);
+      assert.match(r, /name="look"/);
+    }
+  });
+
+  it('gives the radios the accessible names "Trick, spooky look" and "Treat, friendly look", with the visible labels Trick and Treat', () => {
+    const labels = [...fieldset.matchAll(/<label>([\s\S]*?)<\/label>/g)].map((m) => m[1]);
+    assert.equal(labels.length, 2);
+    const visible = labels.map((l) => l.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim());
+    assert.deepEqual(visible, ['Trick', 'Treat']);
+    assert.match(labels[0], /value="a"[^>]*aria-label="Trick, spooky look"/);
+    assert.match(labels[1], /value="b"[^>]*aria-label="Treat, friendly look"/);
+    for (const [i, name] of ['Trick, spooky look', 'Treat, friendly look'].entries()) {
+      assert.ok(name.startsWith(visible[i]), 'accessible name starts with the visible text');
+    }
+  });
+
+  it('has look a checked in the markup and comes after both cards and before the notes', () => {
+    assert.match(fieldset, /value="a"[^>]*\schecked/);
+    assert.ok(!/value="b"[^>]*\schecked/.test(fieldset));
+    assert.ok(html.indexOf('<fieldset') > html.indexOf('href="apps/find-by-voice/"'));
+    assert.ok(html.indexOf('</fieldset>') < html.indexOf('id="offline-note"'));
+  });
+
+  it('uses native radios: no tabindex, no keydown handler, no role override', () => {
+    assert.ok(!/tabindex=/.test(fieldset));
+    assert.ok(!/role=/.test(fieldset));
+    assert.ok(!/keydown|keyup|keypress/.test(html), 'arrow keys come from the browser');
+  });
+
+  it('labels are at least 44 px high and the focus ring is visible', () => {
+    const label = css.match(/\.look label\s*\{([^}]*)\}/)[1];
+    const h = label.match(/min-height:\s*(\d+)px/);
+    assert.ok(h && Number(h[1]) >= 44, label);
+    const ring = css.match(/\.look label:has\(input:focus-visible\)\s*\{([^}]*)\}/)?.[1] ?? '';
+    const w = ring.match(/outline:\s*([\d.]+)rem\s+solid\s+var\(--focus\)/);
+    assert.ok(w && Number(w[1]) >= 0.125, ring);
+    assert.ok(!/outline:\s*(none|0\s*[;!}])/.test(css), 'outlines are never removed');
+    const headers = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
+    for (const h of headers.filter((x) => x.includes(':has('))) {
+      assert.ok(!h.includes(','), `a :has() rule shares no selector list (a browser without :has() would drop the whole rule): ${h.trim()}`);
+    }
+  });
+});
+
+describe('index.html (landing page): look logic with a fake storage (REQ-LP-13, AC-LP-13)', () => {
+  const html = read('index.html');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+
+  /** Runs the page script against a fake document and storage. */
+  function run(storage) {
+    const attrs = {};
+    const listeners = [];
+    const radios = ['a', 'b'].map((value) => ({
+      value,
+      checked: value === 'a',
+      addEventListener(type, fn) { listeners.push({ type, fn, radio: this }); },
+    }));
+    const document = {
+      body: { setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k] },
+      querySelectorAll(sel) {
+        assert.equal(sel, 'input[name="look"]');
+        return radios;
+      },
+    };
+    const window = {};
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        if (storage === 'throws-on-access') throw new Error('SecurityError');
+        return storage;
+      },
+    });
+    vm.runInNewContext(script, { window, document });
+    return { attrs, radios, listeners };
+  }
+
+  const fakeStorage = (initial) => {
+    const data = new Map(initial === undefined ? [] : [['spectrekit-look', initial]]);
+    return {
+      data,
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => { data.set(k, String(v)); },
+    };
+  };
+  const throwingStorage = () => ({
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('quota'); },
+  });
+  const choose = (page, value) => {
+    const r = page.radios.find((x) => x.value === value);
+    for (const x of page.radios) x.checked = x === r;
+    for (const l of page.listeners) if (l.radio === r) l.fn({ target: r });
+  };
+
+  it('defaults to look a when nothing is stored', () => {
+    const p = run(fakeStorage());
+    assert.equal(p.attrs['data-look'], 'a');
+    assert.deepEqual(p.radios.map((r) => r.checked), [true, false]);
+  });
+
+  it('applies the stored look b and ticks the matching radio', () => {
+    const p = run(fakeStorage('b'));
+    assert.equal(p.attrs['data-look'], 'b');
+    assert.deepEqual(p.radios.map((r) => r.checked), [false, true]);
+  });
+
+  it('applies look a for a stored "a" and for any other stored value', () => {
+    for (const junk of ['a', '', 'B', 'c', 'null', 'undefined', '{"look":"b"}', ' b', 'b ', '1', '<script>']) {
+      const p = run(fakeStorage(junk));
+      assert.equal(p.attrs['data-look'], 'a', JSON.stringify(junk));
+      assert.deepEqual(p.radios.map((r) => r.checked), [true, false]);
+    }
+  });
+
+  it('applies look a when getItem throws, when localStorage is null and when reading the property throws', () => {
+    for (const s of [throwingStorage(), null, undefined, 'throws-on-access']) {
+      const p = run(s);
+      assert.equal(p.attrs['data-look'], 'a', String(s));
+      assert.deepEqual(p.radios.map((r) => r.checked), [true, false]);
+    }
+  });
+
+  it('a change stores the look under "spectrekit-look" and nothing else', () => {
+    const s = fakeStorage();
+    const p = run(s);
+    choose(p, 'b');
+    assert.equal(p.attrs['data-look'], 'b');
+    assert.deepEqual([...s.data.entries()], [['spectrekit-look', 'b']]);
+    choose(p, 'a');
+    assert.equal(p.attrs['data-look'], 'a');
+    assert.deepEqual([...s.data.entries()], [['spectrekit-look', 'a']]);
+  });
+
+  it('the change handler does not throw when storage throws, and the look still changes', () => {
+    for (const s of [throwingStorage(), null, 'throws-on-access']) {
+      const p = run(s);
+      assert.doesNotThrow(() => choose(p, 'b'));
+      assert.equal(p.attrs['data-look'], 'b');
+      assert.doesNotThrow(() => choose(p, 'a'));
+      assert.equal(p.attrs['data-look'], 'a');
+    }
+  });
+
+  it('listens to "change" on both radios and ignores an unchecked radio', () => {
+    const s = fakeStorage();
+    const p = run(s);
+    assert.equal(p.listeners.length, 2);
+    assert.ok(p.listeners.every((l) => l.type === 'change'));
+    p.listeners[1].fn({ target: { checked: false, value: 'b' } });
+    assert.equal(p.attrs['data-look'], 'a');
+    assert.equal(s.data.size, 0);
   });
 });
 
@@ -363,12 +676,13 @@ describe('index.html (landing page): buttons, focus and motion', () => {
   const html = read('index.html');
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
 
-  it('.button is at least 3rem high with text of at least 1.25rem', () => {
-    const rule = css.match(/\n\s*\.button\s*\{([^}]*)\}/)[1];
-    assert.match(rule, /min-height:\s*3rem\s*;/);
+  it('.card is at least 3rem high with text of at least 1.25rem', () => {
+    const rule = css.match(/\n\s*\.card\s*\{([^}]*)\}/)[1];
+    const h = rule.match(/min-height:\s*([\d.]+)rem\s*;/);
+    assert.ok(h && Number(h[1]) >= 3, rule);
     const size = rule.match(/font-size:\s*([\d.]+)rem\s*;/);
     assert.ok(size && Number(size[1]) >= 1.25, rule);
-    assert.match(rule, /display:\s*block/);
+    assert.match(rule, /display:\s*flex/);
   });
 
   it('has a visible :focus-visible outline and never removes outlines', () => {
@@ -398,16 +712,29 @@ describe('index.html (landing page): buttons, focus and motion', () => {
     assert.match(reduce[0].inner, /transition:\s*none\s*!important/);
   });
 
-  it('has one animation, at least 3 s per cycle, moving only with transform', () => {
+  it('has one animation, at least 4 s per cycle, that changes only --float (the ghost moves through transform: translateY(var(--float)))', () => {
     const [noPref] = blocksOf(css, '@media\\s*\\(prefers-reduced-motion:\\s*no-preference\\)');
     const uses = [...noPref.inner.matchAll(/animation:\s*([^;]+);/g)].map((m) => m[1]);
     assert.equal(uses.length, 1);
     const seconds = Number(uses[0].match(/([\d.]+)s\b/)[1]);
-    assert.ok(seconds >= 3, uses[0]);
+    const cycle = /\balternate\b/.test(uses[0]) ? seconds * 2 : seconds;
+    assert.ok(seconds >= 4 && cycle >= 4, uses[0]);
+    assert.match(uses[0], /\binfinite\b/);
     assert.equal((noPref.inner.match(/@keyframes/g) ?? []).length, 1);
     const frames = blocksOf(noPref.inner, '@keyframes\\s+[\\w-]+')[0].inner;
-    assert.match(frames, /transform:/);
-    assert.ok(!/opacity|color|background|filter|visibility/.test(frames), 'no flashing properties');
+    const declared = [...frames.matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]);
+    assert.ok(declared.length >= 2);
+    assert.ok(declared.every((d) => d === '--float'), `keyframes change only --float: ${declared}`);
+    assert.match(css, /@property --float\s*\{[^}]*syntax:\s*"<length>"/);
+    assert.match(html, /style="transform: translateY\(var\(--float\)\)"/);
+  });
+
+  it('the reduce rule covers every element and pseudo-element and disables animation and transition', () => {
+    const [reduce] = blocksOf(css, '@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)');
+    assert.match(reduce.inner, /\*,\s*\*::before,\s*\*::after\s*\{/);
+    assert.match(reduce.inner, /animation:\s*none\s*!important/);
+    assert.match(reduce.inner, /transition:\s*none\s*!important/);
+    assert.ok(!/animation-play-state|scroll-behavior/.test(css));
   });
 });
 

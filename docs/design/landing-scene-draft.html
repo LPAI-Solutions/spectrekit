@@ -1,0 +1,150 @@
+<!doctype html>
+<!-- Team draft (not Kiro), 2 Dec 2026: visual reference for the landing page, run 82. Not a page of the app. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpectreKit</title>
+<style>
+  :root { --bg:#120c1f; --wall1:#1c2340; --wall2:#0b0d1c; --ink:#f4efff; --muted:#d9cff0; --accent:#ff9a3c; --card:#1f1533; --cardedge:#4a3570; --ghost:#efe9ff; --title-font: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+  body.b { --bg:#2b1950; --wall1:#5b3a9a; --wall2:#2f1d5a; --ink:#ffffff; --muted:#f1e8ff; --accent:#ffb347; --card:#3b2470; --cardedge:#8d6ad6; --ghost:#ffffff; --title-font: ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.5; }
+  .wrap { min-height:100vh; display:grid; grid-template-columns:minmax(0,1fr); }
+  body.a { --smile:0; --oh:1; --cheeks:0; --fog:.3; --ghost-op:.82; }
+  body.b { --smile:1; --oh:0; --cheeks:.8; --fog:.15; --ghost-op:.97; }
+  body.b .stars circle { r:2.6; }
+  .scene { width:100%; max-width:100%; height:180px; display:block; }
+  .text { padding:.75rem 1.25rem 2rem; }
+  h1 { font-family:var(--title-font); font-size:2.3rem; line-height:1.05; margin:0 0 .4rem; letter-spacing:.02em; text-shadow:0 0 18px rgba(255,154,60,.35); }
+  body.b h1 { letter-spacing:0; text-shadow:0 3px 0 rgba(0,0,0,.25); }
+  .lead { font-size:1.1rem; color:var(--muted); margin:0 0 .75rem; }
+  .safety { border-left:4px solid var(--accent); padding:.2rem .7rem; margin:0 0 1rem; color:var(--muted); font-size:.95rem; }
+  .cards { display:grid; gap:.75rem; }
+  .card { display:flex; gap:.9rem; align-items:center; text-decoration:none; color:var(--ink); background:var(--card); border:2px solid var(--cardedge); border-radius:16px; padding:.75rem 1rem; min-height:64px; font-size:1.15rem; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+  body.b .card { border-radius:22px; }
+  .card:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+  .card svg { flex:0 0 40px; height:40px; }
+  .card b { display:block; font-size:1.2rem; }
+  .card span { color:var(--muted); font-size:1rem; }
+  .more { margin-top:1.25rem; color:var(--muted); font-size:.95rem; }
+  .scene.wide { display:none; }
+  .scene.phone { -webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent); mask-image:linear-gradient(to bottom,#000 70%,transparent); }
+  .look { margin:1rem 0 0; padding:0; border:0; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; font-size:.95rem; color:var(--muted); }
+  .look legend { padding:0; margin-right:.5rem; float:left; }
+  .look label { display:inline-flex; align-items:center; gap:.35rem; border:2px solid var(--cardedge); border-radius:999px; padding:.2rem .8rem; cursor:pointer; min-height:44px; }
+  .look input { accent-color:var(--accent); width:1.1rem; height:1.1rem; }
+  .look label:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:2px; }
+  .look label:has(input:checked) { background:var(--card); color:var(--ink); }
+  @media (prefers-reduced-motion:no-preference) { .ghost { animation:float 6s ease-in-out infinite; } @keyframes float { 50% { transform:translate(250px,218px); } } }
+  @media (min-width:900px) {
+    .scene.phone { display:none; } .scene.wide { display:block; height:100vh; -webkit-mask-image:linear-gradient(to right,#000 72%,transparent),linear-gradient(to bottom,#000 80%,transparent); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,#000 72%,transparent),linear-gradient(to bottom,#000 80%,transparent); mask-composite:intersect; }
+    .wrap { grid-template-columns: 1.35fr 1fr; height:100vh; }
+    .text { padding:3rem 3rem 2rem 2rem; align-self:center; }
+    h1 { font-size:3.6rem; }
+  }
+</style>
+</head>
+<body class="a">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="scene" viewBox="0 0 800 600" overflow="visible">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--wall1)" style="stop-color:var(--wall1)"/><stop offset="1" stop-color="var(--wall2)" style="stop-color:var(--wall2)"/></linearGradient>
+    <radialGradient id="moonglow"><stop offset="0" stop-color="#fff6d8" stop-opacity=".9"/><stop offset=".35" stop-color="#fff0c0" stop-opacity=".35"/><stop offset="1" stop-color="#fff0c0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lantern" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(470 335) scale(230 190)"><stop offset="0" stop-color="#ffb04a" stop-opacity=".75"/><stop offset=".4" stop-color="#ff9a3c" stop-opacity=".25"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".5" stop-color="#1a2240"/><stop offset="1" stop-color="#0d1226"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset=".5" stop-color="#a87a2a"/><stop offset="1" stop-color="#e8c066"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1230"/><stop offset="1" stop-color="#07040d"/></linearGradient>
+    <filter id="blur8"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="blur20"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="shadow"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+  </defs>
+  <rect x="-200" y="-200" width="1200" height="1000" fill="url(#wall)"/>
+  <g opacity=".08" stroke="#fff"><path d="M0 120H800M0 240H800M0 360H800"/></g>
+  <!-- window with moon -->
+  <g transform="translate(70 70)">
+    <rect x="-8" y="-8" width="196" height="246" rx="90" ry="90" fill="#0b0716" filter="url(#shadow)"/>
+    <path d="M0 90A90 90 0 0 1 180 90V230H0Z" fill="#0f1838"/>
+    <circle cx="118" cy="78" r="70" fill="url(#moonglow)"/>
+    <circle cx="118" cy="78" r="30" fill="#fff4cf"/>
+    <circle cx="108" cy="70" r="5" fill="#e9dba8"/><circle cx="128" cy="88" r="7" fill="#e9dba8"/>
+    <g class="stars" fill="#fff"><circle cx="30" cy="120" r="1.6"/><circle cx="60" cy="60" r="1.2"/><circle cx="150" cy="170" r="1.4"/><circle cx="40" cy="190" r="1"/></g>
+    <path d="M90 0V230M0 120H180" stroke="#2a1b45" stroke-width="8"/>
+    <path d="M0 90A90 90 0 0 1 180 90V230H0Z" fill="none" stroke="#3a2a5c" stroke-width="10"/>
+  </g>
+  <!-- ornate mirror -->
+  <g transform="translate(330 70)" filter="url(#shadow)">
+    <ellipse cx="80" cy="120" rx="86" ry="118" fill="url(#gold)"/>
+    <ellipse cx="80" cy="120" rx="70" ry="102" fill="url(#glass)"/>
+    <path d="M40 60C55 40 75 35 95 40" stroke="#9fb3e6" stroke-opacity=".35" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g opacity=".22"><path d="M62 150V110A22 22 0 0 1 106 110V150L98 144 90 150 82 144 74 150 66 144Z" fill="#fff"/></g>
+    <g fill="url(#gold)"><circle cx="80" cy="-2" r="12"/><circle cx="80" cy="244" r="10"/><circle cx="-6" cy="120" r="9"/><circle cx="166" cy="120" r="9"/></g>
+    <path d="M60 -6Q80 -26 100 -6" stroke="url(#gold)" stroke-width="6" fill="none"/>
+  </g>
+  <!-- shelf with cup -->
+  <g transform="translate(540 300)">
+    <rect x="0" y="60" width="200" height="14" rx="3" fill="#3b2614" filter="url(#shadow)"/>
+    <path d="M30 74L40 110H50L44 74Z M170 74L160 110H150L156 74Z" fill="#2c1c0f"/>
+    <g transform="translate(70 10)">
+      <path d="M0 0H44L40 48Q22 54 4 48Z" fill="#e9e2f5"/>
+      <path d="M44 10Q64 12 60 28Q56 40 41 38" stroke="#e9e2f5" stroke-width="7" fill="none"/>
+      <ellipse cx="22" cy="2" rx="22" ry="5" fill="#bdb2d4"/>
+      <path class="steam" d="M14 -8Q8 -20 16 -30M28 -8Q22 -22 30 -34" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <rect x="128" y="14" width="18" height="46" rx="3" fill="#6b4aa0"/><rect x="148" y="22" width="14" height="38" rx="3" fill="#a0522d"/>
+  </g>
+  <!-- lantern light on cup -->
+  <rect class="glow" x="-200" y="-200" width="1200" height="1000" fill="url(#lantern)"/>
+  <!-- floor and fog -->
+  <rect x="-200" y="470" width="1200" height="400" fill="url(#floor)"/>
+  <g class="fog" fill="#cbb8f0" style="opacity:var(--fog)" filter="url(#blur20)"><ellipse cx="150" cy="520" rx="220" ry="40"/><ellipse cx="520" cy="540" rx="260" ry="45"/><ellipse cx="760" cy="510" rx="140" ry="30"/></g>
+  <!-- ghost -->
+  <g class="ghost" transform="translate(250 230)">
+    <ellipse cx="80" cy="270" rx="70" ry="12" fill="#000" opacity=".35" filter="url(#blur8)"/>
+    <path d="M10 210V95A70 70 0 0 1 150 95V210L132 194 114 212 96 194 78 212 60 194 42 212 24 194Z" style="fill:var(--ghost);opacity:var(--ghost-op)" filter="url(#shadow)"/>
+    <ellipse class="eyeA" cx="56" cy="96" rx="9" ry="12" fill="#1a1030"/><ellipse class="eyeA" cx="104" cy="96" rx="9" ry="12" fill="#1a1030"/>
+    <path class="smile" style="opacity:var(--smile)" d="M64 124Q80 140 96 124" stroke="#1a1030" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse class="oh" style="opacity:var(--oh)" cx="80" cy="132" rx="9" ry="12" fill="#1a1030"/>
+    <g class="cheeks" fill="#ff8fb1" style="opacity:var(--cheeks)"><ellipse cx="42" cy="118" rx="10" ry="6"/><ellipse cx="118" cy="118" rx="10" ry="6"/></g>
+    <path d="M146 120Q190 110 210 90" stroke="var(--ghost)" style="stroke:var(--ghost)" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <g transform="translate(200 82)">
+      <path d="M10 0V14" stroke="#3a2a14" stroke-width="3"/>
+      <rect x="-6" y="14" width="32" height="8" rx="2" fill="#3a2a14"/>
+      <rect x="-2" y="22" width="24" height="34" rx="4" fill="#ffcf7a" stroke="#3a2a14" stroke-width="3"/>
+      <ellipse cx="10" cy="40" rx="5" ry="9" fill="#fff3c4"/>
+      <rect x="-6" y="56" width="32" height="7" rx="2" fill="#3a2a14"/>
+    </g>
+  </g>
+</symbol></svg>
+
+<div class="wrap">
+<svg class="scene phone" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><use href="#scene"/></svg>
+<svg class="scene wide" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet" overflow="visible" aria-hidden="true" focusable="false"><use href="#scene"/></svg>
+<main class="text">
+  <h1>SpectreKit</h1>
+  <p class="lead">Apps that see, hear and speak for blind and low-vision people. Camera and voice never leave your device.</p>
+  <p class="safety">Not a mobility aid. Do not use it to identify medication or cross streets.</p>
+  <nav class="cards" aria-label="Apps">
+    <a class="card" href="#"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="13" ry="17" fill="none" stroke="var(--accent)" stroke-width="3"/><ellipse cx="20" cy="20" rx="8" ry="12" fill="var(--accent)" opacity=".35"/></svg><div><b>Haunted Mirror</b><span>says what is in front of the camera</span></div></a>
+    <a class="card" href="#"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 12H28L26 32Q18 35 10 32Z" fill="var(--accent)"/><path d="M28 16Q36 17 34 24Q32 29 26 28" stroke="var(--accent)" stroke-width="3" fill="none"/></svg><div><b>Find by Voice</b><span>finds an object you name</span></div></a>
+  </nav>
+  <fieldset class="look">
+    <legend>Trick or treat?</legend>
+    <label><input type="radio" name="look" value="a" aria-label="Trick, spooky look" checked> Trick</label>
+    <label><input type="radio" name="look" value="b" aria-label="Treat, friendly look"> Treat</label>
+  </fieldset>
+  <p class="more">Works offline after the first visit; the counter on each page shows 0 requests.</p>
+</main>
+</div>
+<script>
+(() => {
+  let saved = null; try { saved = localStorage.getItem('spectrekit-look'); } catch (e) {}
+  const look = saved === 'b' ? 'b' : 'a';
+  const apply = (v) => { document.body.classList.remove('a', 'b'); document.body.classList.add(v); };
+  apply(look);
+  for (const r of document.querySelectorAll('input[name=look]')) {
+    r.checked = r.value === look;
+    r.addEventListener('change', () => { apply(r.value); try { localStorage.setItem('spectrekit-look', r.value); } catch (e) {} });
+  }
+})();
+</script>
+</body>
+</html>
