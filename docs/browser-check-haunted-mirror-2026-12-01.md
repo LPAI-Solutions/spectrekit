@@ -250,7 +250,7 @@ The Mac was asleep at 23:03 and at 06:20, so this is **not** checked in the brow
 
 Result: most likely a property of the test set-up (no voices, Enter sent too early), not a lost key press in normal use. **Unproven** until a browser check sends Enter only after the status says it is ready. No Kiro job is planned for it.
 
-## F13 and F15 after Kiro runs 94–95, 3 Dec 07:40 (team, muted)
+## F13 and F15 after Kiro runs 94–95, 3 Dec about 07:32 (team, muted)
 
 Chrome on the team's Mac, own fresh check profile, `--mute-audio`, speech stub, fake devices, in the background. Copy of HEAD c66590f served on localhost.
 
