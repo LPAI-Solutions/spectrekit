@@ -285,7 +285,8 @@ describe('P-FV-12: the shown line', () => {
           await settle();
           const expected = formatHeardLine(transcript.trim(), diag ? { durationS, peakPct } : null);
           assert.equal(r.line.textContent, expected);
-          assert.equal(r.region.textContent, MESSAGES.unknown);
+          // Team fix 3 Dec: two empty listens blame the microphone, not the word.
+          assert.equal(r.region.textContent, transcript.trim() ? MESSAGES.unknown : MESSAGES.heardNothing);
           ui._reset();
         },
       ),
@@ -320,7 +321,7 @@ describe('AC-FV-76: without the switch', () => {
     await r.create();
     r.find.keyDown('Enter');
     await settle();
-    assert.equal(r.region.textContent, MESSAGES.unknown);
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
     assert.equal(r.line.textContent, 'I heard: nothing.');
   });
 

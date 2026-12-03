@@ -836,14 +836,14 @@ describe('the screen comes back (REQ-FV-58, REQ-FV-59, AC-FV-68, AC-FV-69)', () 
     assert.equal(r.region.textContent, 'Camera access was denied. Please allow camera access and reload the page.');
   });
 
-  it('"I do not know that one." also brings the screen back', async () => {
+  it('"I heard nothing. …" (two empty listens) also brings the screen back', async () => {
     const r = await makeRig();
     r.hear.push(''); // first listen: nothing heard
     r.hear.push(''); // the automatic retry: nothing heard again (push takes one text)
     r.lightsBtn.click();
     await settle();
     assert.equal(r.app.state.phase, 'ready');
-    assert.equal(r.region.textContent, MESSAGES.unknown);
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
     assert.equal(r.dark(), false);
   });
 

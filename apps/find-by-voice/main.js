@@ -100,9 +100,15 @@ const GUIDANCE_GRACE_MS = 1000;
 export const MESSAGES = Object.freeze({
   // REQ-FV-50 / REQ-FV-52: no example that is itself a valid command, so even
   // a recording of the app's own voice matches no object (REQ-FV-64).
-  prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.',
-  retry: 'I did not catch that. Say it again, like: find my, and then the thing.',
+  // Team fix 3 Dec (by hand): a clear start word at the end, so people know
+  // when the microphone listens. 'Start now.' matches no object.
+  prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.',
+  retry: 'I did not catch that. Say it again, like: find my, and then the thing. Start now.',
   unknown: 'I do not know that one.',
+  // Team fix 3 Dec (by hand): every listen came back empty, so 'I do not
+  // know that one.' would blame the word instead of the microphone or the
+  // speech recognition.
+  heardNothing: 'I heard nothing. Check the microphone, or choose the object from the list.',
   tooLong: 'Please say it in a short sentence, for example: find my cup.',
   declined: 'Okay. Press Find to try again.',
   stopped: 'Stopped.',
@@ -220,7 +226,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '15';
+export const OFFLINE_VERSION = '16';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -858,6 +864,7 @@ export async function createApp(deps = {}) {
       // retry when nothing was heard or nothing matched. Both listens wait
       // until the app's own voice has finished and both accept cancel words.
       let result = null;
+      let heardAnything = false;
       for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
         say(attempt === 0 ? MESSAGES.prompt : MESSAGES.retry);
         await waitForOwnVoice();
@@ -867,6 +874,7 @@ export async function createApp(deps = {}) {
         if (stale()) return afterStale();
 
         const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+        if (text) heardAnything = true;
         if (isCancelWord(text)) {
           clearHeard();
           cancelCycle();
@@ -886,7 +894,7 @@ export async function createApp(deps = {}) {
         else showHeard(heard, text);
       }
       if (!result) {
-        endCycle(MESSAGES.unknown);
+        endCycle(heardAnything ? MESSAGES.unknown : MESSAGES.heardNothing);
         return;
       }
 

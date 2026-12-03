@@ -767,8 +767,8 @@ describe('deferred offline registration (F12)', () => {
 
 // ─── Tasks 11–14: the spoken path for blind users (REQ-FV-50 – REQ-FV-53) ───
 
-const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.';
-const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing.';
+const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.';
+const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing. Start now.';
 const TOO_LONG = 'Please say it in a short sentence, for example: find my cup.';
 
 describe('prompt and messages (REQ-FV-50, REQ-FV-51)', () => {
@@ -812,7 +812,7 @@ describe('automatic second listen (REQ-FV-52)', () => {
     assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
   });
 
-  it('empty twice: "I do not know that one." and Find enabled and focused', async () => {
+  it('empty twice: "I heard nothing. …" (not "I do not know that one.") and Find enabled and focused', async () => {
     const r = rig({ script: ['', ''] });
     const app = await r.create();
     r.find.keyDown('Enter');
@@ -820,8 +820,8 @@ describe('automatic second listen (REQ-FV-52)', () => {
     await settle();
     assert.equal(r.hear.calls, 2);
     assert.equal(r.spoken.filter((s) => s === RETRY).length, 1, 'asked once');
-    assert.equal(r.region.textContent, MESSAGES.unknown);
-    assert.equal(r.spoken.at(-1), 'I do not know that one.');
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
+    assert.equal(r.spoken.at(-1), 'I heard nothing. Check the microphone, or choose the object from the list.');
     assert.equal(app.state.phase, 'ready');
     assertEnabledFocused(r);
   });

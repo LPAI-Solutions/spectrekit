@@ -183,7 +183,7 @@ describe('kit/hear — AC-21: primary model', () => {
       models: HEAR_MODELS,
     });
     assert.deepEqual(requested, [HEAR_MODELS.primary.id]);
-    assert.equal(HEAR_MODELS.primary.name, 'moonshine-tiny-int8');
+    assert.equal(HEAR_MODELS.primary.name, 'whisper-tiny.en');
   });
 });
 
@@ -219,7 +219,7 @@ describe('kit/hear — AC-22: fallback when Moonshine throws', () => {
       });
 
       assert.deepEqual(requested, [HEAR_MODELS.primary.id, HEAR_MODELS.fallback.id]);
-      assert.equal(HEAR_MODELS.fallback.name, 'whisper-tiny.en');
+      assert.equal(HEAR_MODELS.fallback.name, 'moonshine-tiny-int8');
       // The failure reason must appear only in console (not thrown).
       const failureWarned = consoleWarns.some(
         (msg) => msg.includes('moonshine') || msg.includes('WASM load failed'),
