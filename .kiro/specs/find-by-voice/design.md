@@ -1168,3 +1168,5 @@ the values, parity with `index.html`, `main.js` and manifest wiring, and a check
 that the layer rules and the page are untouched. Unchanged and must stay green:
 `find-by-voice-dom`, `-a11y`, `-lights-out`, `-headset-note`, `-heard-line`,
 `-privacy`, `offline-apps`, `offline-update`.
+
+**Cache prefix (F15, spectrekit-core REQ-42).** `shell-manifest.json` gets `"cachePrefix": "spectrekit-fv-shell-v"` and `version` `"15"` (was `"14"`), so this app's worker no longer deletes the shell cache of Haunted Mirror or the landing page. The one change in the app's JavaScript is the constant `OFFLINE_VERSION` in `main.js`, now `'15'` so that it equals the manifest (team decision, 3 Dec; the earlier text here said the app's JavaScript does not change, which was wrong). Nothing else in `main.js` changes.

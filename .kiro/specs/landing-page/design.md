@@ -293,3 +293,116 @@ workflow is not changed.
   visitor with a stored look "b" can see look "a" for a moment. Not measured.
 - The look is read once per page load. Changing the look on the landing page
   while an app tab is open takes effect on the app's next load.
+
+
+---
+
+# Version 4: the landing page offline
+
+Requirements: REQ-LP-22 – REQ-LP-26. The cache rule is spectrekit-core
+REQ-42 and design §3.13. Version 3 said `index.html` is not changed; that text
+stays above as the record. This version changes `index.html` (the inline
+script) and `kit/offline` (the cache prefix).
+
+## The problem (F13) and the choice
+
+Measured by the team on 2 Dec: after a visit, the two apps reload offline, the
+landing page does not. The apps register their own worker in their own folder,
+and a worker only controls pages under its folder, so nothing controlled `/`.
+The page is one file (inline style, script and picture), so a worker for it is
+small.
+
+Chosen: a root `sw.js` that is only `import './kit/offline/sw.js'`, like the two
+app workers, and a root `shell-manifest.json`. No new worker logic: the kit
+worker already reads the manifest next to the worker. The manifest lists
+`./` and `./index.html`; the kit adds the manifest itself.
+
+Not chosen: one worker at the root that also caches the apps. It would change
+what the apps cache, make the landing page's first visit download 42 MB for
+apps the visitor may never open, and tie the apps' update check to the landing
+page's version.
+
+## Why the cache prefix comes first
+
+Without REQ-42 the root worker would be a third worker that deletes the shell
+caches of the other two (and they its own). The root manifest therefore has
+`"cachePrefix": "spectrekit-landing-v"`. This is the reason F15 is part of this
+version.
+
+## Registration in the one inline script
+
+The script already reads the look and wires the switch. After that code it runs
+this, as written in the page:
+
+```js
+function registerOffline() {
+  try {
+    var nav = window.navigator;
+    if (!nav || !nav.serviceWorker) { return; }
+    var pending = nav.serviceWorker.register('sw.js', { type: 'module' });
+    if (pending && pending.catch) { pending.catch(function () {}); }
+  } catch (e) { /* the page works without it */ }
+}
+registerOffline();
+```
+
+- A relative URL, resolved against the page, so a sub-path such as
+  `/<repo>/` works; it contains no `//` and no scheme.
+- Last in the script, and in its own `try`, so a failure cannot reach the look
+  code that ran before it. A rejected promise is caught with an empty handler;
+  there is no error reporting service (privacy.md).
+- `window.navigator` and not the bare global: the tests of the look run the
+  script in a context with only `window` and `document`, where a bare
+  `navigator` would throw a `ReferenceError`.
+- The script must not contain the words that the existing test forbids
+  (`fetch`, `caches`, and others). It does not.
+- It registers at once and not on `load`: the shell is two small files, so it
+  does not compete with anything, and `window.addEventListener` is not in the
+  test context.
+
+## What the root worker does
+
+The kit worker, unchanged except for the prefix: it precaches `./` and
+`./index.html` and the manifest into `spectrekit-landing-v1`, and answers those
+three URLs cache-first with `x-spectrekit-from-cache: 1`. `routeFor` returns
+`passthrough` for everything else, and `sw.js` then calls the network directly;
+nothing else is stored. The kit's update check (spectrekit-core REQ-41) applies
+to the landing page too: the next online visit after a new `version` in the root
+manifest gives the new `index.html`. A change of `index.html` therefore needs
+a raised root `version`; a test cannot see that, so it is a rule for the team
+(listed here and in the task).
+
+## Scope of the root worker
+
+The root worker's scope is the whole site, wider than the apps' folders. For a
+page under `apps/<app>/` the more specific registration wins once the app's
+worker exists. Until then (the first visit of an app that was entered from the
+landing page) the root worker controls that page: it passes everything through
+and, because the update check runs for every navigation it controls, asks for
+the landing manifest once (3 s limit). It stores nothing for the app. This is
+a small cost on the first visit of each app, named here so it is not a surprise.
+
+## The Pages workflow
+
+Two more `cp` lines: `cp sw.js _site/sw.js`, `cp shell-manifest.json
+_site/shell-manifest.json`. `tests/pages-workflow.test.js` listed the
+copied sources exactly; that one assertion is changed on purpose, as the Version
+2 tests were.
+
+## Known limits
+
+- The page works offline only after one online visit in which the worker
+  became active.
+- A navigation to `/?something` is not in the shell and goes to the network
+  (the same rule as for the apps).
+- With the caches of the old naming left in place (core design §3.13), a
+  profile that has both apps keeps up to two old shells of about 42 MB each.
+- The browser steps AC-LP-29 and AC-72 (spectrekit-core) are open.
+
+## Version 4: change of 3 Dec (version constant)
+
+The cache prefix change (spectrekit-core REQ-42) raised the app manifest
+versions to 9 and 15. The `OFFLINE_VERSION` constants in
+`apps/haunted-mirror/main.js` and `apps/find-by-voice/main.js` were changed to
+the same values, which corrects the earlier statement that app JavaScript stays
+unchanged. Nothing else in app JavaScript changed.

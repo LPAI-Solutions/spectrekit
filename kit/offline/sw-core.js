@@ -15,7 +15,7 @@
  * warm. This layer caches only the app shell and self-hosted WASM/vendor
  * files listed by the app in its shell manifest.
  *
- * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41
+ * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41, REQ-42
  */
 
 /**
@@ -44,13 +44,79 @@ export function markFromCache(cached) {
 }
 
 /**
+ * Default prefix of the shell cache names (the name before REQ-42).
+ */
+export const DEFAULT_CACHE_PREFIX = 'spectrekit-shell-v';
+
+/** A valid prefix: [a-z0-9-], at least one character, ends with "-v". */
+const CACHE_PREFIX_PATTERN = /^[a-z0-9-]+-v$/;
+
+/**
+ * The cache prefix a manifest asks for, or the default (REQ-42).
+ *
+ * A worker deletes every cache whose name starts with its prefix, so the
+ * value is checked here: anything that is not a string of [a-z0-9-] that ends
+ * with "-v" (and has at least one character before it) is ignored, never an
+ * error. A missing value gives the default, so a manifest without
+ * `cachePrefix` behaves as before.
+ *
+ * @param {unknown} value - `cachePrefix` of the manifest
+ * @returns {string} a string that matches /^[a-z0-9-]+-v$/
+ */
+export function parseCachePrefix(value) {
+  return typeof value === 'string' && CACHE_PREFIX_PATTERN.test(value)
+    ? value
+    : DEFAULT_CACHE_PREFIX;
+}
+
+/**
  * Return the versioned CacheStorage name for the app shell.
  *
  * @param {string} version  - e.g. '1', '2', a git short-SHA, etc.
- * @returns {string}        - e.g. 'spectrekit-shell-v1'
+ * @param {string} [prefix] - cache prefix of the worker (REQ-42); an invalid
+ *                            or missing one gives the default
+ * @returns {string}        - e.g. 'spectrekit-shell-v1', 'spectrekit-hm-shell-v9'
  */
-export function cacheName(version) {
-  return `spectrekit-shell-v${version}`;
+export function cacheName(version, prefix = DEFAULT_CACHE_PREFIX) {
+  return `${parseCachePrefix(prefix)}${version}`;
+}
+
+/**
+ * The prefix that `cacheName(version, prefix)` was built with, from the name
+ * and the version. A name that does not end with the version gives the default.
+ *
+ * @param {string} name
+ * @param {string|number} version
+ * @returns {string}
+ */
+export function prefixOfCacheName(name, version) {
+  const v = String(version);
+  if (typeof name !== 'string' || !name.endsWith(v)) return DEFAULT_CACHE_PREFIX;
+  return parseCachePrefix(name.slice(0, name.length - v.length));
+}
+
+/**
+ * Of the manifests read from the caches, the one a restarted worker restores
+ * its state from (REQ-42 item 5).
+ *
+ * A candidate counts only when it lies in the cache that is named after its
+ * own prefix and version, which is where install puts it. Of those, one with
+ * its own prefix (not the default) is taken before one without: caches of the
+ * former naming stay in place and hold an older manifest.
+ *
+ * @param {{ cacheName: string, manifest: Object }[]} candidates
+ * @returns {Object|null} the manifest, or null when no candidate counts
+ */
+export function chooseCachedManifest(candidates) {
+  const consistent = candidates.filter(
+    ({ cacheName: inCache, manifest }) =>
+      Boolean(manifest) && inCache === cacheName(manifest.version, manifest.cachePrefix),
+  );
+  const own = consistent.filter(
+    ({ manifest }) => parseCachePrefix(manifest.cachePrefix) !== DEFAULT_CACHE_PREFIX,
+  );
+  const pool = own.length > 0 ? own : consistent;
+  return pool.length > 0 ? pool[pool.length - 1].manifest : null;
 }
 
 /**
@@ -86,19 +152,24 @@ export function routeFor(url, { shellUrls, origin }) {
 }
 
 /**
- * Return the subset of cache names that are stale (i.e. not the current one).
+ * Return the subset of cache names that are stale: they start with the
+ * worker's own prefix and are not the current name.
  *
- * Only names starting with the shell-cache prefix are considered, so caches
- * owned by transformers.js (model files) are never deleted.
+ * Only the worker's own prefix is considered (REQ-42), so the shell caches of
+ * the other workers on the same origin, caches of the former naming (when the
+ * worker has a prefix of its own) and the model caches of transformers.js are
+ * never deleted.
  *
  * @param {string[]} allNames    - result of caches.keys() in the browser
  * @param {string}   currentName - the cache name for the active version
+ * @param {string}   [prefix]    - the worker's cache prefix; an invalid or
+ *                                 missing one gives the default
  * @returns {string[]}           - names to delete; never includes currentName
  */
-export function staleCaches(allNames, currentName) {
+export function staleCaches(allNames, currentName, prefix = DEFAULT_CACHE_PREFIX) {
+  const own = parseCachePrefix(prefix);
   return allNames.filter(
-    (name) =>
-      name.startsWith('spectrekit-shell-v') && name !== currentName,
+    (name) => name.startsWith(own) && name !== currentName,
   );
 }
 
@@ -125,14 +196,15 @@ export async function handleInstall({ caches, name, shellUrls, fetchImpl }) {
 }
 
 /**
- * Activate handler: delete stale versioned shell caches.
+ * Activate handler: delete the worker's own stale versioned shell caches.
  *
- * @param {{ caches: Object, currentName: string }} deps
+ * @param {{ caches: Object, currentName: string, prefix?: string }} deps
+ *   prefix - the worker's cache prefix (REQ-42); missing gives the default
  * @returns {Promise<string[]>} the names that were deleted
  */
-export async function handleActivate({ caches, currentName }) {
+export async function handleActivate({ caches, currentName, prefix }) {
   const allNames = await caches.keys();
-  const stale = staleCaches(allNames, currentName);
+  const stale = staleCaches(allNames, currentName, prefix);
   for (const name of stale) {
     await caches.delete(name);
   }
@@ -237,8 +309,9 @@ export async function fetchNetworkManifest({
 
 /**
  * Compare the network manifest with the version the worker serves. When the
- * version differs, precache the new shell into a cache named for the new
- * version. Nothing is deleted and no state is switched here: the caller does
+ * version differs, precache the new shell into a cache named for the manifest's
+ * cache prefix (REQ-42) and the new version. Nothing is deleted and no state
+ * is switched here: the caller does
  * that with the returned value (precache, switch, delete, in that order).
  *
  * Returns null, and leaves every existing cache as it was, when the manifest
@@ -272,7 +345,7 @@ export async function updateShellIfChanged({
   const version = String(manifest.version);
   if (version === String(currentVersion)) return null;
 
-  const name = cacheName(version);
+  const name = cacheName(version, manifest.cachePrefix);
   const shellUrls = toShellUrls(manifest);
   try {
     await handleInstall({

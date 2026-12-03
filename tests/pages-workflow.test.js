@@ -66,12 +66,12 @@ describe('.github/workflows/pages.yml', () => {
     assert.match(yml, /upload-pages-artifact@v\d+\s*\n\s+with:\s*\n\s+path:\s*_site\s*$/m);
   });
 
-  it('copies only index.html, apps, kit, vendor and onnx-wasm into _site', () => {
+  it('copies only index.html, sw.js, shell-manifest.json, apps, kit, vendor and onnx-wasm into _site (Version 4: the worker and manifest of the landing page)', () => {
     const copies = lines.filter((l) => /^\s*cp\s/.test(l)).map((l) => l.trim());
     const sources = copies.map((l) => l.split(/\s+/).filter((t) => !t.startsWith('-') && t !== 'cp'));
     assert.deepEqual(
       sources.map((s) => s[0]).sort(),
-      ['apps', 'index.html', 'kit', 'onnx-wasm', 'vendor'],
+      ['apps', 'index.html', 'kit', 'onnx-wasm', 'shell-manifest.json', 'sw.js', 'vendor'],
     );
     for (const s of sources) {
       assert.equal(s.length, 2, `cp takes one source and one target: ${s.join(' ')}`);

@@ -611,3 +611,5 @@ possible later if the first-frame flash of REQ-HM-49 turns out to matter.
 look function and `applyLook`; the CSS rules above for this app, with the contrast
 computed from the values; parity with `index.html`; `main.js` and manifest
 wiring. The existing DOM, a11y, safety and offline tests run unchanged.
+
+**Cache prefix (F15, spectrekit-core REQ-42).** `shell-manifest.json` gets `"cachePrefix": "spectrekit-hm-shell-v"` and `version` `"9"` (was `"8"`), so this app's worker no longer deletes the shell cache of Find by Voice or the landing page. The one change in the app's JavaScript is the constant `OFFLINE_VERSION` in `main.js`, now `'9'` so that it equals the manifest (team decision, 3 Dec; the earlier text here said the app's JavaScript does not change, which was wrong). Nothing else in `main.js` changes.

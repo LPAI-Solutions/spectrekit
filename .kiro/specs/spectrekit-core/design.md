@@ -528,6 +528,120 @@ Known limits, not changed here:
   load a later file (for example the lazily imported transformers.js) from the
   new cache, because the old cache is deleted. Reloading that tab fixes it.
 - Both apps have their own worker and cache, so each checks its own manifest.
+  (Until REQ-42 the two caches shared one name prefix and deleted each other,
+  see §3.13.)
+
+### 3.13 One cache prefix per worker (REQ-42, finding F15)
+
+Found by reading `kit/offline/sw-core.js`, not yet seen in a browser (the
+team's checks used fresh profiles, one app at a time). `staleCaches` returned
+every name that starts with `spectrekit-shell-v` and is not the worker's own
+current name, and `handleActivate` deleted them. Haunted Mirror and Find by
+Voice are two workers (different folders, different scopes) that live in one
+profile and shared that prefix. Visiting the second app activated its worker,
+which deleted the first app's cache; the first app's next offline reload then
+found no shell. The update check of REQ-41 ends in the same `handleActivate`,
+so it had the same effect. The landing page worker (landing-page REQ-LP-22)
+would have been a third worker on the same prefix.
+
+Chosen mechanism (team decision, 3 Dec): each manifest MAY name its prefix.
+
+```js
+export const DEFAULT_CACHE_PREFIX = 'spectrekit-shell-v';
+
+/** The prefix if it is a string of [a-z0-9-] that ends with "-v" (and has a stem), else the default. */
+export function parseCachePrefix(value) {}
+
+/** prefix + version; one argument gives the old name. */
+export function cacheName(version, prefix = DEFAULT_CACHE_PREFIX) {}
+
+/** Only names that start with prefix and are not currentName. */
+export function staleCaches(allNames, currentName, prefix = DEFAULT_CACHE_PREFIX) {}
+
+export async function handleActivate({ caches, currentName, prefix }) {}
+
+/** Prefix that cacheName(version, prefix) was built with. */
+export function prefixOfCacheName(name, version) {}
+
+/** Of the cached manifests, the one to restore a restarted worker from. */
+export function chooseCachedManifest(candidates) {}
+```
+
+`sw.js` keeps one more state variable, `_prefix`, set from the manifest in
+`_applyManifest` (install and restore). Every call of `cacheName`,
+`handleActivate` and the update check passes it. `updateShellIfChanged` names
+the new cache with the prefix of the network manifest; `sw.js` then sets
+`_prefix` from the new cache name with `prefixOfCacheName`, so the return value
+of `updateShellIfChanged` keeps its shape.
+
+Why a validated string and not "anything": the prefix decides which caches a
+worker deletes. A manifest is a file the site serves, but a typo such as an
+empty prefix would make a worker delete every cache that starts with nothing,
+including the model cache. The pattern `/^[a-z0-9-]+-v$/` rules out the empty
+string, upper case, separators and anything that is not a cache-name-safe
+word; an invalid value is not an error, it falls back to the default, so a
+manifest from before this change keeps working.
+
+Restore after a restart. The worker used `caches.match(manifestUrl)`, which
+searches all caches in creation order. With the legacy caches left in place
+(below), that would return the old manifest of the former naming (for example
+version 8 in `spectrekit-shell-v8`) before the new one, the worker would serve
+the old cache, and online it would precache the current version again at every
+restart of the worker (about 42 MB). So `sw.js` opens each cache, reads the
+manifest from it, and keeps only the manifests that lie in the cache named
+`prefix + version` of their own values (what install writes). Of those it
+takes one with its own prefix before one without. With no candidate it falls
+back to the network as before.
+
+Prefixes (manifest of each worker):
+
+| Worker | Manifest | `cachePrefix` | Version |
+|---|---|---|---|
+| landing page (root) | `shell-manifest.json` | `spectrekit-landing-v` | `1` |
+| Haunted Mirror | `apps/haunted-mirror/shell-manifest.json` | `spectrekit-hm-shell-v` | `9` (was 8) |
+| Find by Voice | `apps/find-by-voice/shell-manifest.json` | `spectrekit-fv-shell-v` | `15` (was 14) |
+
+`OFFLINE_VERSION` in each app's `main.js` is set to the manifest version
+(`'9'`, `'15'`). It is the only change in app JavaScript; an earlier note said
+the app JavaScript stays unchanged, which was wrong because
+`tests/offline-apps.test.js` requires the two values to be equal.
+
+A worker deletes every name that starts with its prefix, so no prefix may be
+the start of another (a test checks the three, and a fork must keep the rule).
+The model cache `transformers-cache` and any cache that does not start with
+the worker's own prefix are never touched.
+
+Honest limits:
+
+- Caches of the former naming (`spectrekit-shell-v<n>`) are left in place.
+  Deleting them from a new worker could break the other app offline until its
+  own update. They are not a few MB: each is a full app shell, about 42 MB
+  (measured, F10), up to one per app and possibly one more per app from the
+  update visit below. A later release can delete the `spectrekit-shell-v*`
+  names once the new workers have been out long enough; this one does not.
+- The update visit of a returning visitor (by reading the code, not measured). Their browser still runs the
+  worker from before this change. On the first navigation after the release
+  that worker sees the raised manifest version, precaches the new shell into
+  a cache of the old naming (`spectrekit-shell-v9`, `spectrekit-shell-v15`),
+  switches to it and deletes the other old-naming caches, which can include
+  the other app's. The browser meanwhile installs the new worker (its script
+  changed), which downloads the shell a second time into the prefixed cache.
+  So that one visit downloads the shell twice and leaves one old-naming cache
+  behind, and the other app's offline reload can fail until that app has been
+  opened online once. Without the version bump the old worker would do
+  nothing and the new worker would download once; the bump was a team
+  decision. It happens once per app and profile.
+- An old-naming cache can only be removed by the new code; the old worker
+  cannot be changed.
+- A prefix is a rule for deleting, not a permission system. Two workers that
+  are given the same prefix in their manifests would delete each other again.
+- The root worker (landing page) has the scope of the whole site. Its update
+  check (REQ-41) runs for every navigation it controls, so the first
+  navigation from the landing page into an app that has no worker yet asks
+  for the landing manifest once (3 s limit; it is the worker's own request,
+  so the counter does not see it). Once the app's own worker is registered,
+  the more specific scope of the app wins and the root worker is out of the
+  way.
 
 ---
 

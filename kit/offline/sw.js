@@ -12,7 +12,9 @@
  * 3. Open DevTools → Application → Service Workers. Confirm the
  *    worker shows status "activated and is running".
  * 4. Open Application → Cache Storage and check that
- *    "spectrekit-shell-v<version>" contains the shell files.
+ *    "spectrekit-shell-v<version>" contains the shell files (or the prefix
+ *    named by "cachePrefix" in the app's manifest, for example
+ *    "spectrekit-hm-shell-v<version>").
  * 5. Go to Network tab; tick "Offline".
  * 6. Reload the page (Ctrl+Shift+R).
  * 7. The app must load fully without any red network errors.
@@ -35,8 +37,15 @@
  *
  *   {
  *     "version": "1",
+ *     "cachePrefix": "spectrekit-hm-shell-v",   (optional, REQ-42)
  *     "shellUrls": ["./", "./index.html", "../../kit/boot.js", ...]
  *   }
+ *
+ * "cachePrefix" names the shell cache: the cache is <cachePrefix><version>.
+ * It must be [a-z0-9-] and end with "-v", otherwise the default
+ * "spectrekit-shell-v" is used. Every worker on one origin needs its own
+ * prefix, and no prefix may be the start of another: a worker deletes every
+ * cache that starts with its own prefix (and only those).
  *
  * Entries may be relative; they are resolved against the worker's location
  * here, because sw-core.js compares absolute URL strings. Absolute entries
@@ -59,13 +68,16 @@
  * check uses the worker's own fetch, so the page's network counter never
  * sees it.
  *
- * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41
+ * REQ-29, REQ-30, REQ-31, REQ-39, REQ-41, REQ-42
  */
 
 /* global self, caches */
 
 import {
   cacheName,
+  parseCachePrefix,
+  prefixOfCacheName,
+  chooseCachedManifest,
   handleInstall,
   handleActivate,
   handleFetch,
@@ -79,6 +91,8 @@ import {
 
 let _currentCacheName = '';
 let _version = '';
+/** Cache prefix of this worker (REQ-42): from the manifest, else the default. */
+let _prefix = parseCachePrefix(undefined);
 let _shellUrls = [];
 let _swOrigin = '';
 /** @type {Promise<void>|null} */
@@ -92,15 +106,43 @@ function _manifestUrl() {
   return new URL('shell-manifest.json', self.location.href).href;
 }
 
-async function _loadManifest({ preferCache = false } = {}) {
+function _isManifest(manifest) {
+  return Boolean(manifest) && typeof manifest === 'object'
+    && Boolean(manifest.version) && Array.isArray(manifest.shellUrls);
+}
+
+/**
+ * The manifest to restore from, read from the caches (REQ-42 item 5), or null.
+ * Not `caches.match`: it returns the oldest match, and a cache of the former
+ * naming (left in place) holds an older manifest of this same file.
+ */
+async function _cachedManifest() {
   const manifestUrl = _manifestUrl();
-  let response = preferCache ? await caches.match(manifestUrl) : undefined;
-  if (!response) response = await self.fetch(manifestUrl);
+  const candidates = [];
+  for (const name of await caches.keys()) {
+    try {
+      const hit = await (await caches.open(name)).match(manifestUrl);
+      if (!hit) continue;
+      const manifest = await hit.json();
+      if (_isManifest(manifest)) candidates.push({ cacheName: name, manifest });
+    } catch {
+      // A cache that cannot be read or holds no JSON is not a candidate.
+    }
+  }
+  return chooseCachedManifest(candidates);
+}
+
+async function _loadManifest({ preferCache = false } = {}) {
+  if (preferCache) {
+    const cached = await _cachedManifest();
+    if (cached) return cached;
+  }
+  const response = await self.fetch(_manifestUrl());
   if (!response.ok) {
     throw new Error(`[kit/offline/sw] Could not load shell manifest (${response.status})`);
   }
   const manifest = await response.json();
-  if (!manifest.version || !Array.isArray(manifest.shellUrls)) {
+  if (!_isManifest(manifest)) {
     throw new Error('[kit/offline/sw] shell-manifest.json must have {version, shellUrls}');
   }
   return manifest;
@@ -120,7 +162,8 @@ function _applyManifest(manifest) {
   _swOrigin = new URL(self.location.href).origin;
   _shellUrls = _shellUrlsOf(manifest);
   _version = String(manifest.version);
-  _currentCacheName = cacheName(manifest.version);
+  _prefix = parseCachePrefix(manifest.cachePrefix);
+  _currentCacheName = cacheName(manifest.version, _prefix);
 }
 
 /** Make sure the state is set; restore it from the cache after a restart. */
@@ -163,7 +206,7 @@ self.addEventListener('activate', (event) => {
       // shell cache, so skip the clean-up when the state cannot be restored.
       try {
         await _ensureState();
-        await handleActivate({ caches, currentName: _currentCacheName });
+        await handleActivate({ caches, currentName: _currentCacheName, prefix: _prefix });
       } catch (err) {
         console.warn('[kit/offline/sw] activate: stale caches not cleaned:', err);
       }
@@ -196,12 +239,15 @@ function _checkForUpdate() {
           toShellUrls: _shellUrlsOf,
         });
         if (!next) return;
-        // Precached: switch first, then delete what is older.
+        // Precached: switch first, then delete what is older. The new cache
+        // name carries the prefix of the new manifest (REQ-42); only older
+        // caches of that prefix are deleted.
         _shellUrls = next.shellUrls;
         _version = next.version;
         _currentCacheName = next.name;
+        _prefix = prefixOfCacheName(next.name, next.version);
         try {
-          await handleActivate({ caches, currentName: next.name });
+          await handleActivate({ caches, currentName: next.name, prefix: _prefix });
         } catch (err) {
           console.warn('[kit/offline/sw] update: old shell caches not deleted:', err);
         }

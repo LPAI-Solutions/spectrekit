@@ -1,5 +1,6 @@
 {
-  "version": "8",
+  "version": "9",
+  "cachePrefix": "spectrekit-hm-shell-v",
   "shellUrls": [
     "./",
     "./index.html",

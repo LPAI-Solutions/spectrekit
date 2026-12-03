@@ -215,3 +215,66 @@ this page.
   `body[data-look="b"]`, the value equals the value in `index.html` for the same
   look; none of the scene properties appears in an app. Covered by
   `tests/look.test.js`.
+
+
+## Version 4: the landing page offline
+
+Added 3 Dec 2026 (browser finding F13: the landing page itself did not reload
+offline; the two apps did). Scope: the inline script of `index.html`, a new
+root `sw.js`, a new root `shell-manifest.json`, `.github/workflows/pages.yml`,
+and `kit/offline` (the cache prefix, spectrekit-core **REQ-42**, finding F15).
+Version 3 said that `index.html` is not changed; that text stays as the
+record, and this version changes it. No app JavaScript changes. Where this
+section changes an earlier requirement, the earlier text stays and the change
+is named.
+
+**REQ-LP-22 (root worker and manifest)** The repository root SHALL contain
+`sw.js` whose only content is an import of `./kit/offline/sw.js` (and
+comments), and `shell-manifest.json` with `"version": "1"`,
+`"cachePrefix": "spectrekit-landing-v"` and `"shellUrls"` that lists exactly
+`"./"` and `"./index.html"`. The kit worker adds the manifest itself to its
+cache, so that a restarted worker can read it offline. Neither file contains
+an `http(s)` URL.
+
+**REQ-LP-23 (registration)** The one inline `<script>` of the page SHALL
+register the worker with a relative URL, `sw.js`, as a module worker
+(`{ type: 'module' }`, because the kit worker uses `import`). The registration
+SHALL run after the look code, in the same script (no second `<script>`, no
+`src`). A browser without `navigator.serviceWorker`, a registration that
+throws, and a registration that is rejected SHALL NOT throw out of the script,
+SHALL NOT change the look that was applied, and SHALL NOT stop the look
+switch from working. The script SHALL still contain no `fetch`, no `caches`,
+no `http(s)` URL and no `//` (the checks of REQ-LP-19 stay).
+
+**REQ-LP-24 (what the root worker answers)** The root worker SHALL answer
+from its own cache only the URLs of its manifest: the site folder URL,
+`index.html` and `shell-manifest.json`. Every other request (the two app
+pages and their files, `kit/`, `vendor/`, `onnx-wasm/`, model files, any
+other origin) SHALL pass through to the network unchanged, and the root
+worker SHALL NOT store it. An answer from its cache carries the header
+`x-spectrekit-from-cache: 1` (spectrekit-core REQ-39). The cache has the
+prefix `spectrekit-landing-v` and the worker never deletes a cache with
+another prefix.
+
+**REQ-LP-25 (Pages workflow)** `.github/workflows/pages.yml` SHALL copy `sw.js`
+and `shell-manifest.json` from the repository root into `_site`, next to
+`index.html`, with the same plain `cp` step. No other file is added.
+
+**REQ-LP-26 (changed earlier text)** This version changes: the sentence of
+the Version 3 intro "`index.html` is not changed" (the inline script now also
+registers the worker); REQ-LP-19 (the inline script is no longer only "for
+the look switch"; it is still exactly one inline script without `src` and
+without URL); and the test list "the workflow copies only index.html, apps,
+kit, vendor and onnx-wasm" (two files are added). REQ-LP-8 and REQ-LP-19
+("no request beyond its own files") still hold: the worker script and the
+manifest are files of the site.
+
+### Acceptance criteria, version 4
+
+- AC-LP-23: The root `sw.js` consists of one static import, `./kit/offline/sw.js`, and nothing else besides comments; the file exists in the root and the kit file it imports exists; no `http(s)` URL.
+- AC-LP-24: The root `shell-manifest.json` has `version` `"1"`, `cachePrefix` `"spectrekit-landing-v"` (a valid prefix) and `shellUrls` equal to `["./", "./index.html"]`; both entries exist.
+- AC-LP-25: The page has exactly one `<script>` (no `src`); with a fake `window.navigator` the script calls `serviceWorker.register` once, with `sw.js` and `{ type: 'module' }`, after it has set `data-look`; the argument is relative (no scheme, no slash at the start).
+- AC-LP-26: With a `window` that has no `navigator`, a `navigator` without `serviceWorker`, a `register` that throws, a `register` that rejects, and a `register` that returns nothing: the script does not throw, `data-look` is as the stored look says (also `b`), the radios are ticked as before, and the change handler still switches and stores the look. The existing look tests of Version 2 stay green unchanged.
+- AC-LP-27: The kit worker with the root manifest, on a fake worker global, a fake `caches` and a fake server: `install` creates `spectrekit-landing-v1` with `./`, `./index.html` and `./shell-manifest.json`, and nothing else; the three URLs are answered from the cache with `x-spectrekit-from-cache: 1` and without a request; a request for `apps/haunted-mirror/`, `kit/boot.js`, a model file on another origin and an unknown file of the same origin pass through (the server sees them) and the cache is not changed by them; offline, the three are still answered.
+- AC-LP-28: `pages.yml` copies `sw.js` and `shell-manifest.json` into `_site`, and the copy list is exactly `index.html`, `sw.js`, `shell-manifest.json`, `apps`, `kit`, `vendor`, `onnx-wasm`. Covered by `tests/pages-workflow.test.js` (the list there is changed on purpose) and `tests/landing-offline.test.js`.
+- AC-LP-29 (team step, Chrome): in one fresh profile visit the landing page, Haunted Mirror and Find by Voice online, then switch the network off and reload each of the three. The landing page, the look switch and both app links work; both apps still reload and show "Since load: 0 requests". Not claimed until a person has done it.

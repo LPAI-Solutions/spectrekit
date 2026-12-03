@@ -72,3 +72,18 @@
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-LP-20, REQ-LP-21, AC-LP-20, AC-LP-21, AC-LP-22
+
+## Version 4: the landing page offline
+
+- [ ] 10. **The landing page offline (browser finding F13) and one cache prefix per worker (F15)**
+  - Order of work: requirements (REQ-LP-22 – REQ-LP-26, AC-LP-23 – AC-LP-29), design ("Version 4"), this task, tests (red first), code. The matching task in the spectrekit-core spec is task 17 (REQ-42).
+  - New root `sw.js`: only `import './kit/offline/sw.js';`.
+  - New root `shell-manifest.json`: `version` `"1"`, `cachePrefix` `"spectrekit-landing-v"`, `shellUrls` exactly `"./"` and `"./index.html"`.
+  - `index.html`: in the existing single inline script, after the look code, register `sw.js` (relative URL, `{ type: 'module' }`) inside its own `try`; no second script, no URL, no `fetch` or `caches` in the script. This changes the Version 3 statement that `index.html` is not changed.
+  - `.github/workflows/pages.yml`: `cp sw.js _site/sw.js` and `cp shell-manifest.json _site/shell-manifest.json`.
+  - `kit/offline`: the cache prefix of REQ-42 (task 17 of spectrekit-core).
+  - Tests in `tests/landing-offline.test.js`: root worker file and manifest (`AC-LP-23`, `AC-LP-24`), registration in the one script (`AC-LP-25`), failure cases (`AC-LP-26`), routing through the kit worker with the root manifest (`AC-LP-27`), workflow (`AC-LP-28`). `tests/pages-workflow.test.js` changes one assertion on purpose (the copy list); everything else in it stays.
+  - Team rule: a change to `index.html` needs a raised root `version`, or returning visitors keep the old page until the browser replaces the worker.
+  - Team step, open: `AC-LP-29` (offline reload of the landing page and of both apps after visiting all three in one profile).
+  - Not ticked: the run that wrote the tests and the code could not execute them (no shell). Tick only after `npm test` is green 10 times and the new test file has been seen red first.
+  - → REQ-LP-22, REQ-LP-23, REQ-LP-24, REQ-LP-25, REQ-LP-26

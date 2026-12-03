@@ -418,7 +418,8 @@ for (const app of APPS) {
       const w = await startWorker(app, { caches, instance: `${app}-install` });
       await w.install();
 
-      const cached = [...caches.store.get(`spectrekit-shell-v${manifestOf(app).version}`).keys()].sort();
+      const cacheNameOf = `${manifestOf(app).cachePrefix}${manifestOf(app).version}`;
+      const cached = [...caches.store.get(cacheNameOf).keys()].sort();
       assert.deepEqual(cached, [...new Set(expectedUrls())].sort());
       assert.ok(cached.includes(`${ORIGIN}/apps/${app}/`), 'folder URL of the page');
       assert.ok(cached.includes(`${ORIGIN}/apps/${app}/index.html`));
@@ -452,15 +453,22 @@ for (const app of APPS) {
       await assert.rejects(() => w.get(`${ORIGIN}/somewhere/else.js`), /offline/);
     });
 
-    it('activate after a restart keeps the current cache and the model caches, drops old shells', async () => {
-      await caches.open('spectrekit-shell-v0');
+    it('activate after a restart keeps the current cache and the model caches, drops its own old shells and leaves other prefixes alone (REQ-42)', async () => {
+      const { cachePrefix, version } = manifestOf(app);
+      const current = `${cachePrefix}${version}`;
+      const otherApp = app === 'haunted-mirror' ? 'spectrekit-fv-shell-v1' : 'spectrekit-hm-shell-v1';
+      await caches.open(`${cachePrefix}0`);
+      await caches.open('spectrekit-shell-v0'); // the former naming
+      await caches.open(otherApp);
       await caches.open('transformers-cache');
       const w = await startWorker(app, { caches, instance: `${app}-activate`, online: false });
       await w.activate();
       const names = await caches.keys();
-      assert.ok(names.includes(`spectrekit-shell-v${manifestOf(app).version}`), 'current shell cache kept');
+      assert.ok(names.includes(current), 'current shell cache kept');
       assert.ok(names.includes('transformers-cache'), 'model cache untouched');
-      assert.ok(!names.includes('spectrekit-shell-v0'), 'old shell cache removed');
+      assert.ok(!names.includes(`${cachePrefix}0`), 'its own old shell cache removed');
+      assert.ok(names.includes('spectrekit-shell-v0'), 'cache of the former naming left alone');
+      assert.ok(names.includes(otherApp), "the other app's cache left alone");
       assert.equal(w.fake.claimed, true);
     });
 

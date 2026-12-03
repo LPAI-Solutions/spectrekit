@@ -481,6 +481,18 @@
         radio.checked = radio.value === look;
         radio.addEventListener('change', onChange);
       });
+
+      /* Offline: register the worker of this page. Last, and in its own try,
+         so that a failure can never reach the look code above. */
+      function registerWorker() {
+        try {
+          var nav = window.navigator;
+          if (!nav || !nav.serviceWorker) { return; }
+          var pending = nav.serviceWorker.register('sw.js', { type: 'module' });
+          if (pending && pending.catch) { pending.catch(function () {}); }
+        } catch (e) { /* the page works without it */ }
+      }
+      registerWorker();
     })();
   </script>
 </body>

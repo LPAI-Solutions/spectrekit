@@ -1,0 +1,8 @@
+{
+  "version": "1",
+  "cachePrefix": "spectrekit-landing-v",
+  "shellUrls": [
+    "./",
+    "./index.html"
+  ]
+}

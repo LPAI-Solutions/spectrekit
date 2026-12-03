@@ -41,6 +41,8 @@ jobs:
           rm -rf _site
           mkdir _site
           cp index.html _site/index.html
+          cp sw.js _site/sw.js
+          cp shell-manifest.json _site/shell-manifest.json
           cp -R apps _site/apps
           cp -R kit _site/kit
           cp -R vendor _site/vendor

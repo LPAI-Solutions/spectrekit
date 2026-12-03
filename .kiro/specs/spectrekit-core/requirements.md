@@ -221,6 +221,32 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 - P-16: For any sequence of server version changes, online loads, offline loads and worker restarts, every load is served entirely from one version, an online load is served from the newest server version, an offline load from the version cached last, and exactly one shell cache exists after each load.
 
+**REQ-42** (finding F15, 3 Dec; found by reading the code, not yet seen in a browser) Every service worker SHALL create, switch and delete only its own shell caches. Cause: `staleCaches` deleted every cache whose name starts with `spectrekit-shell-v` except the worker's own current one, and all workers used that same prefix. Haunted Mirror and Find by Voice have different scopes and are therefore two workers in one browser profile, so the app visited second deleted the shell cache of the app visited first, and that app's offline reload failed until its next online visit. The landing page worker (REQ-LP-22) would have been a third worker with the same problem. This requirement changes the cache naming rule of REQ-29 and REQ-41: until now the name was always `spectrekit-shell-v<version>`; from now on it is `<prefix><version>`.
+
+1. The manifest (`shell-manifest.json`) MAY carry an optional `"cachePrefix"`. A valid prefix is a string that consists only of the characters `a-z`, `0-9` and `-`, ends with `-v`, and has at least one character before that `-v` (`/^[a-z0-9-]+-v$/`). A missing value, a value that is not a string and any string that does not match SHALL be ignored, and the default prefix `spectrekit-shell-v` SHALL be used. A manifest without `cachePrefix` therefore behaves exactly as before.
+2. The cache name SHALL be the prefix followed by the version. `cacheName(version)` with one argument SHALL still return `spectrekit-shell-v<version>`.
+3. `staleCaches` and `handleActivate` SHALL return and delete only names that start with the worker's own prefix and are not the worker's current cache name. They SHALL NOT touch the cache of another worker, a cache with the default prefix when the worker's prefix is a different one, or a cache of transformers.js.
+4. The update check of REQ-41 SHALL keep working with the prefix: the new cache is named with the prefix of the network manifest and the new version, and after the switch only older caches with that prefix are deleted.
+5. When a restarted worker restores its state from the cache (no install event), it SHALL use the cached manifest that lies in the cache whose name is that manifest's own `prefix + version`; when there is more than one, it SHALL prefer a manifest with its own (non-default) prefix over one without. Reason: old caches of the former naming are left in place (item 7), and the plain `caches.match` would return the oldest one.
+6. Each worker SHALL have its own prefix in its manifest: landing page `spectrekit-landing-v`, Haunted Mirror `spectrekit-hm-shell-v`, Find by Voice `spectrekit-fv-shell-v`. No prefix SHALL be the start of another, because a worker deletes every name that starts with its prefix. The manifest versions of the two apps are raised by one (Haunted Mirror 8 to 9, Find by Voice 14 to 15), so that returning visitors receive the change through the update check of REQ-41. `OFFLINE_VERSION` in the two `main.js` files is changed to the same values (`'9'` and `'15'`) so that it equals the manifest version (team decision, 3 Dec). This constant is the only change in app JavaScript; the statements "the apps' own logic does not change" (REQ-41 item 6) and "no change to app JavaScript" in earlier notes of this change are corrected by it.
+7. Caches named `spectrekit-shell-v<n>` from before this change SHALL NOT be deleted by any worker. Deleting them could break the other app's offline reload until that app's own update.
+
+**Acceptance criteria (REQ-42)**
+
+- AC-65: `parseCachePrefix` returns a valid prefix unchanged and the default for: missing value, `null`, a number, an object, an empty string, `-v`, upper case, a space, a dot, a slash, a missing `-v` ending, a trailing newline.
+- AC-66: `cacheName('9')` is `spectrekit-shell-v9`; `cacheName('9', 'spectrekit-hm-shell-v')` is `spectrekit-hm-shell-v9`; an invalid prefix gives the default name.
+- AC-67: With the names of all three workers, of the legacy naming and of the model cache in one list, `staleCaches(names, current, prefix)` returns only older names of that prefix, for each of the three prefixes, never the current name, never another worker's or a legacy name.
+- AC-68: `handleActivate` with a fake cache store deletes exactly what `staleCaches` returns; every other cache is still in the store afterwards.
+- AC-69: A worker with a manifest that has a prefix installs into `<prefix><version>`; an update from version 9 to 10 leaves only `<prefix>10` of that prefix, the caches of the other two workers and the legacy caches unchanged; a manifest without `cachePrefix` still works as in AC-56 – AC-63.
+- AC-70: A restarted worker with a legacy cache (older manifest, no prefix) and its own prefixed cache restores the prefixed one, serves it offline, and does not precache again online when the versions are equal.
+- AC-71: The three manifests carry the three prefixes, all valid, none the start of another; Haunted Mirror is at least "9", Find by Voice at least "15", the landing manifest is "1".
+- AC-72 (team step, Chrome): in one fresh profile visit the landing page, Haunted Mirror and Find by Voice online, in any order, then switch the network off and reload each of the three; all three reload and each app panel shows "Since load: 0 requests". DevTools Cache Storage shows one cache per worker with its own prefix. Not claimed until a person has done it.
+
+**Property**
+
+- P-17: For any string (or any value), `parseCachePrefix` returns a string that matches `/^[a-z0-9-]+-v$/`, and returns the input itself exactly when the input matches.
+- P-18: For any list of cache names made from the three prefixes with arbitrary versions, legacy names and other names, running the activate step of each worker one after the other deletes from every worker only names of its own prefix, and never its current cache.
+
 ---
 
 ## 9. Spoken-Names Table (`kit/see/spoken-names.js`)
