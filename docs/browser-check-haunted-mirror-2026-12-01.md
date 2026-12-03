@@ -262,3 +262,17 @@ Chrome on the team's Mac, own fresh check profile, `--mute-audio`, speech stub, 
 | Web server stopped, network off; landing → HM → FV → FV → HM → landing, then a reload | every page loads with its heading, each under its own worker; all three caches still present |
 
 Result: **F13 and F15 fixed in the browser.** A first attempt with only 9 s per app showed the apps failing offline; that was the test, not the app: the apps register their worker only after 30 s or after the first finished cycle (F12). Not checked: the change-over in a browser that still holds caches with the old names (`spectrekit-shell-v8`, `-v14`); the design names the one-time double download and the 42 MB left behind per old cache.
+
+## F14 update path, and the change-over to the new cache names, 3 Dec morning (team, muted)
+
+Own fresh check profile, muted, in the background. Find by Voice first served at the state of Kiro run 90 (3674996: version 13, update check of REQ-41, old cache naming), visited twice (45 s, then 6 s); then the same folder switched to e37dd28 (version 15, own prefix) and visited three more times (12 s, 45 s, 45 s); then server stopped, network off, visit and reload.
+
+| Run | After the switch | Offline afterwards |
+|---|---|---|
+| c | page kept running `main.js` version 13 under the version-13 worker in all three visits, although the manifest the page fetched said 15 | loads, but the old version |
+| d | first visit already ran version 15 (from the refreshed cache); from the second visit on the version-15 worker controlled the page | loads, version 15 |
+| c and d | the shell cache after the change-over was `spectrekit-shell-v15`, the **old** naming, filled by the old worker; no `spectrekit-fv-shell-v15` appeared | |
+
+A third run (b) is not counted: the folder still held the new version from the run before.
+
+Finding **F16 (open, not fixed):** for a browser that already has Find by Voice from before 3 Dec, the change-over is not reliable: in one of two runs the old version stayed, and in both the cache kept the old name, so an older Haunted Mirror worker in the same browser could still delete it (F15 for that browser only). New visitors are not affected (see the F13/F15 check above). Workaround for such a browser: clear the site data once. Why run c kept version 13 is not known; it was not looked into further (team decision on 3 Dec: only fixes from here on, and this affects only browsers that visited before 3 Dec).
