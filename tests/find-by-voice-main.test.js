@@ -18,7 +18,7 @@ import {
   ERROR_MESSAGES,
 } from '../apps/find-by-voice/main.js';
 import * as ui from '../apps/find-by-voice/ui.js';
-import { COCO_CLASSES } from '../apps/find-by-voice/matcher.js';
+import { COCO_CLASSES, matchClass } from '../apps/find-by-voice/matcher.js';
 import { spokenName } from '../kit/see/spoken-names.js';
 import { search as realSearch } from '../apps/find-by-voice/search-loop.js';
 import { createDeferredRegistration } from '../kit/offline/register.js';
@@ -102,11 +102,12 @@ function makeHear(script = []) {
   const h = {
     calls: 0,
     script: [...script],
-    async listenOnce() {
+    async listenOnce(opts = {}) {
       h.calls += 1;
       const next = h.script.shift();
       if (next === undefined) return new Promise(() => {}); // hangs until stop
       if (next instanceof Error) throw next;
+      opts.onRecorded?.({ durationS: 1, peakPct: 50 }); // as kit/hear: before the transcription
       return { text: next, startMs: 0, endMs: 1 };
     },
   };
@@ -806,7 +807,8 @@ describe('automatic second listen (REQ-FV-52)', () => {
     const app = await r.create();
     r.find.keyDown('Enter'); // the only key press
     await settle();
-    assert.deepEqual(r.spoken.slice(0, 2), [PROMPT, RETRY]);
+    // Team fix 3 Dec: "One moment." after each recording.
+    assert.deepEqual(r.spoken.slice(0, 3), [PROMPT, MESSAGES.oneMoment, RETRY]);
     assert.equal(r.hear.calls, 2);
     assert.equal(app.state.phase, 'searching');
     assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
@@ -1033,18 +1035,50 @@ describe('object list (REQ-FV-53)', () => {
     assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
   });
 
-  it('while a cycle runs, a choice does nothing; the list is aria-disabled', async () => {
+  // Team fix 3 Dec (by hand): a choice during a cycle is no longer dropped.
+  it('while the app listens, a click on an entry ends the listen quietly and searches for that entry', async () => {
     const r = rig();
     const app = await r.create();
     assert.equal(r.list.getAttribute('aria-disabled'), 'false');
     r.find.keyDown('Enter');
     await settle();
     assert.equal(app.state.phase, 'listening');
-    assert.equal(r.list.getAttribute('aria-disabled'), 'true');
+    assert.equal(r.list.getAttribute('aria-disabled'), 'false', 'the list stays available');
     r.list.click(optionFor(r, 'cup'));
     await settle();
-    assert.equal(app.state.phase, 'listening');
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(r.log.searches.length, 1);
+    assert.equal(app.state.targetClass, 'cup');
+    assert.ok(!r.spoken.includes(MESSAGES.stopped), 'no "Stopped." for a switch');
+  });
+
+  it('while a list search runs, a click on a second entry switches the search to it', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    assert.equal(app.state.targetClass, 'cup');
+    r.list.click(optionFor(r, 'book'));
+    await settle();
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(app.state.targetClass, 'book');
+    assert.equal(r.log.searches.length, 2);
+    assert.equal(r.log.searches[0].cancelled, true, 'the first search was stopped');
+  });
+
+  it('Enter on the list before any entry was picked does not search for the first entry; it says how to pick', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.keyDown('Enter');
+    await settle();
+    assert.equal(app.state.phase, 'ready');
     assert.equal(r.log.searches.length, 0);
+    assert.equal(r.spoken.at(-1), MESSAGES.listHint);
+    r.list.keyDown('ArrowDown');
+    r.list.keyDown('Enter');
+    await settle();
+    assert.equal(app.state.phase, 'searching', 'after an arrow key Enter chooses');
+    assert.equal(r.log.searches.length, 1);
   });
 
   it('Escape cancels a search started from the list; Find is enabled and focused', async () => {
@@ -1094,5 +1128,28 @@ describe('object list (REQ-FV-53)', () => {
     await settle();
     assert.equal(r.log.searches[1].cfg.targetClass, 'cup');
     assert.equal(r.hear.calls, 1);
+  });
+});
+
+// ─── Team fixes 3 Dec (by hand, not Kiro) ───────────────────────────────────
+
+describe('team fixes 3 Dec: "One moment." and a choice while loading', () => {
+  it('after each recording of the Find listen the app says "One moment." before the next message', async () => {
+    const r = rig({ script: ['', 'find my cup'] });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    const i = r.spoken.indexOf(MESSAGES.oneMoment);
+    assert.ok(i > 0, 'said after the prompt');
+    assert.equal(r.spoken.filter((s) => s === MESSAGES.oneMoment).length, 2, 'once per listen');
+    assert.ok(r.spoken.indexOf(RETRY) > i, 'the retry comes after it');
+  });
+
+  it('the prompt and the retry end with "Start now.", and none of the new texts names an object', () => {
+    assert.ok(MESSAGES.prompt.endsWith('Start now.'));
+    assert.ok(MESSAGES.retry.endsWith('Start now.'));
+    for (const t of [MESSAGES.prompt, MESSAGES.retry, MESSAGES.oneMoment, MESSAGES.listHint, MESSAGES.heardNothing]) {
+      assert.ok(!matchClass(t)?.cls, t);
+    }
   });
 });

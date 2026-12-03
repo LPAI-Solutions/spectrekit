@@ -225,11 +225,15 @@ export async function stop() {
  * peakPct describe the recording as a whole (see measureSamples); both are 0
  * for an empty recording.
  *
- * @param {{ maxDurationMs?: number }} [options]
+ * onRecorded (team fix 3 Dec, by hand): called once when the recording has
+ * stopped and before the transcription starts, so the app can say that it
+ * is working; an error in it is ignored.
+ *
+ * @param {{ maxDurationMs?: number, onRecorded?: Function }} [options]
  * @returns {Promise<{ text: string, startMs: number, endMs: number,
  *   durationS: number, peakPct: number }>}
  */
-export function listenOnce({ maxDurationMs = 5000 } = {}) {
+export function listenOnce({ maxDurationMs = 5000, onRecorded } = {}) {
   if (!_transcriber) {
     return Promise.reject(
       new Error('kit/hear: call init() before listenOnce()'),
@@ -270,6 +274,9 @@ export function listenOnce({ maxDurationMs = 5000 } = {}) {
     const endMs = Math.max(_now(), startMs + 1); // startMs < endMs
     // Two numbers about the recording, taken before the samples are dropped.
     const { durationS, peakPct } = measureSamples(samples);
+    if (typeof onRecorded === 'function') {
+      try { onRecorded({ durationS, peakPct }); } catch { /* the listen goes on */ }
+    }
     const text = await _transcribe(samples);
     resolveOuter({ text, startMs, endMs, durationS, peakPct });
   };

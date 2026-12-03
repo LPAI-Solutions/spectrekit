@@ -489,3 +489,37 @@ describe('kit/hear — init errors', () => {
     );
   });
 });
+
+// ─── Team fix 3 Dec (by hand, not Kiro): onRecorded ─────────────────────────
+
+describe('listenOnce onRecorded (team fix 3 Dec)', () => {
+  beforeEach(_reset);
+  afterEach(_reset);
+
+  it('is called once, after the recording stopped and before the text is known; an error in it does not stop the listen', async () => {
+    const clock = makeFakeClock();
+    clock.setMs(1000);
+    await init({
+      loadModel: makeSuccessStub(HEAR_MODELS.primary.id, 'cup'),
+      recorder: makeFakeRecorder(),
+      models: HEAR_MODELS,
+      now: clock.now,
+      setTimeout: clock.setTimeout,
+      clearTimeout: clock.clearTimeout,
+    });
+    const calls = [];
+    const promise = listenOnce({
+      maxDurationMs: 500,
+      onRecorded: (info) => { calls.push(info); throw new Error('ignored'); },
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(calls.length, 0, 'not while recording');
+    clock.tick(600);
+    await new Promise((r) => setImmediate(r));
+    const segment = await promise;
+    assert.equal(calls.length, 1);
+    assert.equal(typeof calls[0].durationS, 'number');
+    assert.equal(typeof calls[0].peakPct, 'number');
+    assert.equal(segment.text, 'cup');
+  });
+});

@@ -109,6 +109,10 @@ export const MESSAGES = Object.freeze({
   // know that one.' would blame the word instead of the microphone or the
   // speech recognition.
   heardNothing: 'I heard nothing. Check the microphone, or choose the object from the list.',
+  // Team fixes 3 Dec (by hand): said while the speech recognition works, and
+  // when Enter is pressed on the object list before an object was picked.
+  oneMoment: 'One moment.',
+  listHint: 'Use the arrow keys to pick an object, then press Enter.',
   tooLong: 'Please say it in a short sentence, for example: find my cup.',
   declined: 'Okay. Press Find to try again.',
   stopped: 'Stopped.',
@@ -375,7 +379,7 @@ export async function createApp(deps = {}) {
   uiMod.bindStopButton?.(() => { cancelCycle(); });
   uiMod.bindButtonActivation?.(onAnyButton);
   uiMod.populateObjectList?.(buildObjectChoices(toSpoken));
-  uiMod.bindObjectList?.(onChoose);
+  uiMod.bindObjectList?.(onChoose, () => say(MESSAGES.listHint));
   uiMod.bindSpeakToggle(onSpeakToggle);
   uiMod.bindGuidanceToggle?.(onGuidanceToggle);
   docRef?.addEventListener?.('keydown', onKeyDown);
@@ -623,6 +627,24 @@ export async function createApp(deps = {}) {
     return true;
   }
 
+  /**
+   * End the running cycle like cancelCycle(), but silently and without
+   * moving the focus: the caller starts the next cycle at once (a list
+   * choice while the app is busy).
+   */
+  function switchCycleQuietly() {
+    if (state.phase === 'ready' || state.phase === 'loading') return;
+    cycle += 1;
+    confirmResolve?.('cancel');
+    teardown('escape');
+    speakMod.cancel?.();
+    state.phase = 'ready';
+    state.targetClass = null;
+    state.targetSpokenName = null;
+    restoreLightsSettings();
+    offline?.release?.();
+  }
+
   // ── Keyboard ───────────────────────────────────────────────────────────────
 
   function onKeyDown(ev) {
@@ -786,10 +808,20 @@ export async function createApp(deps = {}) {
   /**
    * An entry of the object list was chosen (REQ-FV-53): the same search as
    * a spoken match, without the microphone. Only the camera is opened.
-   * Ignored unless the app is ready, so a second activation does nothing.
+   * Team fix 3 Dec (by hand): a choice while the app is busy (asking,
+   * listening, confirming or already searching) is no longer dropped without
+   * a word. The running cycle ends quietly (as Escape ends it, without
+   * "Stopped.") and the search for the chosen object starts. While the
+   * models still load at the start, the app says "Still loading." instead.
    */
   async function onChoose(cls) {
-    if (state.phase !== 'ready' || !CLASS_SET.has(cls)) return;
+    if (!CLASS_SET.has(cls)) return;
+    if (state.phase === 'loading') {
+      say(MESSAGES.stillLoading);
+      return;
+    }
+    if (state.phase !== 'ready') switchCycleQuietly();
+    if (state.phase !== 'ready') return;
 
     // 'searching' from the start: Escape cancels while the camera loads.
     const token = beginCycle('searching');
@@ -870,7 +902,10 @@ export async function createApp(deps = {}) {
         await waitForOwnVoice();
         if (stale()) return afterStale();
 
-        const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
+        const heard = await hearMod.listenOnce({
+          maxDurationMs: LISTEN_MAX_MS,
+          onRecorded: () => { if (!stale()) say(MESSAGES.oneMoment); },
+        });
         if (stale()) return afterStale();
 
         const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
