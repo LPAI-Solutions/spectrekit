@@ -239,3 +239,13 @@ Team work, no code changed. Commit `f064e12`, muted Chrome on the Mac, indoor te
 - Not checked yet: the new threshold with a real cup in front of the camera (AC-FV-75), planned for the team's listening test.
 - Unclear, not proven: in two runs on version 9, an Enter key event sent 8 s after the offline reload to the focused Find button did nothing; a click 4 s later started the search. Online the same Enter works. Probably the page was not wired up yet 8 s after an offline reload; to be checked again.
 - **F14** (`kit/offline/sw.js`, cache-first shell): a browser that already has an older version keeps it. The worker serves `main.js` and `guidance.js` from its cache, and the worker script itself did not change, so the browser never installs version 9. Seen in the team's own test profile: after the files on the server were updated, the profile still ran version 8. First visits get the current version. Open; needs a Kiro task (for example: check the manifest from the network when online and update the cache when its version changed).
+
+## Enter question after the offline reload: code reading, 3 Dec morning (team, no browser)
+
+The Mac was asleep at 23:03 and at 06:20, so this is **not** checked in the browser again. What the code says (`apps/find-by-voice/main.js`, `ui.js`, `kit/boot.js`, `kit/detect/index.js`):
+
+- While the app boots, Find is in phase `loading`: `disabled` and `aria-busy="true"`. The click and key handlers are bound only after `boot()` has finished; then `focusFind()` puts the focus back on Find.
+- `boot()` waits for the voice list (up to 2 s in `detect`, up to 2 s more in `kit/speak`) and asks for the camera once to learn its facing mode. In the team's muted checks the speech stub has no voices, so both waits run to their limit, and the fake camera adds its own start-up time.
+- So an Enter sent 8 s after the reload most likely reached a disabled button (or the page body), and the click 4 s later reached the finished app. That fits both runs and the fact that the same Enter works online, where the files and the camera are already warm.
+
+Result: most likely a property of the test set-up (no voices, Enter sent too early), not a lost key press in normal use. **Unproven** until a browser check sends Enter only after the status says it is ready. No Kiro job is planned for it.
