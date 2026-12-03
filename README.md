@@ -6,7 +6,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 **Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
 
-**Demo:** **[when built]** the hosted demo link goes here once it is live. Until then: [run it locally](#run-it-locally).
+**Demo:** https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop). Or [run it locally](#run-it-locally).
 
 ![The SpectreKit start page at night: a ghost with a lantern in a dark room, the safety text, and two large buttons for Haunted Mirror and Find by Voice](docs/media/landing-page-trick.png)
 
@@ -14,14 +14,12 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 
-> Lines marked **[when built]** describe parts that are not live yet; they are checked against the running apps before release.
-
 ## Two apps on one kit
 
 | App | What it does | Folder |
 |---|---|---|
 | **Haunted Mirror** | Says what is in front of the camera and on which side: "A cup to your left and a chair in front of you." | `apps/haunted-mirror/` |
-| **Find by Voice** (working title) | You say what you are looking for in a short sentence ("find my cup"). If it did not catch it, it asks once more; you can also pick the object from a list of 80 with the screen reader. When the camera sees it, the app tells you where: "Cup, to your left." An optional **Lights Out** mode ("Lights Out: search with the screen off") turns the screen black while it searches; you find the object by the spoken directions and the guiding sound alone. | `apps/find-by-voice/` |
+| **Find by Voice** | You say what you are looking for in a short sentence ("find my cup"). If it did not catch it, it asks once more; you can also pick the object from a list of 80 with the screen reader. When the camera sees it, the app tells you where: "Cup, to your left." An optional **Lights Out** mode ("Lights Out: search with the screen off") turns the screen black while it searches; you find the object by the spoken directions and the guiding sound alone. | `apps/find-by-voice/` |
 
 Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **speak**.
 
@@ -37,6 +35,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
 - After the first Find, the microphone stays on until you close the page, so the app can hear "stop" during a search. The browser shows that it is on. Audio is processed on your device and not sent anywhere (checked: offline, the page counter shows 0 requests).
 - Offline with both apps and the landing page in one browser: until 3 Dec the two apps deleted each other's offline copy, and the landing page itself did not reload offline (findings F15 and F13). Fixed in Kiro runs 94–95 and checked in the browser on 3 Dec (one profile, all three pages, server stopped: all load). If your browser already has an offline copy from before 3 Dec, the change-over is not reliable (finding F16: in one of two checks the old version stayed): clear the site data once. The old copy is about 42 MB per app.
+- **iPhone:** Find by Voice does not work reliably on an iPhone. In the team's tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed; the fixes we tried are not part of this version. Everything in this README was tested in Chrome on a laptop.
 - Bluetooth headphones switch to mono while the microphone is on, so the guiding sound cannot come from the side. Use wired headphones, or choose the built-in microphone as the input. Closing the microphone during the search is a known limit we have not changed yet.
 
 ## Safety
@@ -47,9 +46,9 @@ Camera frames and voice recordings are never stored or sent.
 
 ## Try it
 
-**[when built]** Link to the hosted demo. Then:
+Open https://lpai-solutions.github.io/spectrekit/. Then:
 
-1. Open the link in Chrome, Edge or Safari. Allow the camera (and the microphone for Find by Voice).
+1. Open the link in Chrome on a laptop or desktop (tested in Chrome; not on iPhone, see above). Allow the camera (and the microphone for Find by Voice).
 2. Wait for the one-time download. The page says when it is ready.
 3. Press **Enter**. Haunted Mirror describes the picture; Find by Voice asks what you are looking for.
 
