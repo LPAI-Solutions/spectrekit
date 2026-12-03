@@ -43,7 +43,7 @@
   http(s) URL, one script without `src`, layout rules, forced colours.
   - → AC-LP-11 … AC-LP-19
 
-- [ ] 8. **Run `npm test`** (10 times in a row, as for the other tasks), then
+- [x] 8. **Run `npm test`** (10 times in a row, as for the other tasks), then
   the team steps that need a browser: axe-core in both looks, 1280×720 and
   360×640 first screen, Tab and arrow keys on the switch, reduced motion,
   forced colours, offline reload with counter 0, a stored look "b" on reload.
@@ -52,10 +52,11 @@
     for everything except the offline reload of the landing page itself
     (finding F13 in `docs/browser-check-haunted-mirror-2026-12-01.md`).
     Stays open until F13 is fixed.
+  - Team, 3 Dec: `npm test` 10 of 10 green (1247 tests); F13 fixed in Kiro runs 94–95, and the offline reload of the landing page passed in the muted browser check (server stopped, network off). Ticked by the team.
 
 ## Version 3: one look module for the apps
 
-- [ ] 9. **`kit/look/look.js`, the shared look module (REQ-LP-20, REQ-LP-21)**
+- [x] 9. **`kit/look/look.js`, the shared look module (REQ-LP-20, REQ-LP-21)**
   - Order of work: requirements (REQ-LP-20, REQ-LP-21, AC-LP-20 – AC-LP-22),
     design ("Version 3"), this task, tests, code.
   - `kit/look/look.js` (new): `LOOK_KEY`, `DEFAULT_LOOK`, `lookFromStorage(storage)`
@@ -72,10 +73,11 @@
   - Open until `npm test` has been run and is green; not ticked by the run that
     wrote the code, because that run could not execute the tests.
   - → REQ-LP-20, REQ-LP-21, AC-LP-20, AC-LP-21, AC-LP-22
+  - Team, 3 Dec: `npm test` 10 of 10 green (1247 tests) (look tests included; also 10 of 10 on 2 Dec after run 91). Ticked by the team.
 
 ## Version 4: the landing page offline
 
-- [ ] 10. **The landing page offline (browser finding F13) and one cache prefix per worker (F15)**
+- [x] 10. **The landing page offline (browser finding F13) and one cache prefix per worker (F15)**
   - Order of work: requirements (REQ-LP-22 – REQ-LP-26, AC-LP-23 – AC-LP-29), design ("Version 4"), this task, tests (red first), code. The matching task in the spectrekit-core spec is task 17 (REQ-42).
   - New root `sw.js`: only `import './kit/offline/sw.js';`.
   - New root `shell-manifest.json`: `version` `"1"`, `cachePrefix` `"spectrekit-landing-v"`, `shellUrls` exactly `"./"` and `"./index.html"`.
@@ -87,3 +89,4 @@
   - Team step, open: `AC-LP-29` (offline reload of the landing page and of both apps after visiting all three in one profile).
   - Not ticked: the run that wrote the tests and the code could not execute them (no shell). Tick only after `npm test` is green 10 times and the new test file has been seen red first.
   - → REQ-LP-22, REQ-LP-23, REQ-LP-24, REQ-LP-25, REQ-LP-26
+  - Team, 3 Dec: `npm test` 10 of 10 green (1247 tests); browser check in one fresh profile: landing page, Haunted Mirror, Find by Voice visited online (each app 45 s, its worker registers after 30 s, F12), then server stopped and network off: all three pages load, each under its own worker, caches spectrekit-landing-v1, spectrekit-hm-shell-v9, spectrekit-fv-shell-v15 all present. Not checked: the change-over in a browser that still has the old caches. Ticked by the team.

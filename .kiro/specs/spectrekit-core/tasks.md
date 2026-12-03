@@ -126,7 +126,7 @@ requirements.md. Tests are included in the same run as the code.
   - Not ticked: the tests were written but not run (no shell in the session that wrote them). Tick only after `npm test` is green, and the new file has been seen red against the old `kit/offline` first.
   - → REQ-41
 
-- [ ] 17. **Each worker deletes only its own shell caches (browser finding F15)**
+- [x] 17. **Each worker deletes only its own shell caches (browser finding F15)**
   - Order of work: requirements (REQ-42, AC-65 – AC-72, P-17, P-18), design §3.13, this task, tests (red first), code.
   - In `kit/offline/sw-core.js` add `DEFAULT_CACHE_PREFIX`, `parseCachePrefix()`, `prefixOfCacheName()`, `chooseCachedManifest()`; `cacheName(version, prefix)`, `staleCaches(names, current, prefix)` and `handleActivate({ caches, currentName, prefix })` take the prefix (default `spectrekit-shell-v`, so every call with the old arguments is unchanged); `updateShellIfChanged` names the new cache with the prefix of the network manifest.
   - In `kit/offline/sw.js` keep `_prefix`, pass it to `cacheName` and `handleActivate`, restore from the cached manifest chosen by `chooseCachedManifest`, and set `_prefix` after an update.
@@ -137,3 +137,4 @@ requirements.md. Tests are included in the same run as the code.
   - Regression test for F15 in `tests/offline-prefix.test.js`: the three REAL manifest files of the repository (root, Haunted Mirror, Find by Voice), their `cachePrefix` and `version`, each worker installed and activated in one shared fake cache store, in all six orders; afterwards all three current caches exist. The same scenario with the old naming (manifests without `cachePrefix`, versions 8 and 14) shows that the second activation deletes the first app's cache. It documents the bug.
   - `tests/landing-offline.test.js`, AC-LP-25: the `register` arguments come from a vm context (another realm), so `assert.deepEqual` failed on reference equality of the prototypes. The test now compares them realm-independently (the JSON of the arguments and field by field). `index.html` is unchanged and the test checks as much as before.
   - → REQ-42
+  - Team, 3 Dec: `npm test` 10 of 10 green (1247 tests); browser check as in landing-page task 10: the three shell caches survive each other in one profile. Not checked: the change-over from old cache names. Ticked by the team.

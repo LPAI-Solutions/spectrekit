@@ -249,3 +249,16 @@ The Mac was asleep at 23:03 and at 06:20, so this is **not** checked in the brow
 - So an Enter sent 8 s after the reload most likely reached a disabled button (or the page body), and the click 4 s later reached the finished app. That fits both runs and the fact that the same Enter works online, where the files and the camera are already warm.
 
 Result: most likely a property of the test set-up (no voices, Enter sent too early), not a lost key press in normal use. **Unproven** until a browser check sends Enter only after the status says it is ready. No Kiro job is planned for it.
+
+## F13 and F15 after Kiro runs 94–95, 3 Dec 07:40 (team, muted)
+
+Chrome on the team's Mac, own fresh check profile, `--mute-audio`, speech stub, fake devices, in the background. Copy of HEAD c66590f served on localhost.
+
+| Step | Result |
+|---|---|
+| Landing page online, 6 s | controlled by `/sw.js`; cache `spectrekit-landing-v1` |
+| Haunted Mirror online, 45 s (its worker registers after 30 s, F12) | controlled by `apps/haunted-mirror/sw.js?v=9`; caches landing + `spectrekit-hm-shell-v9` |
+| Find by Voice online, 45 s | controlled by `apps/find-by-voice/sw.js?v=15`; all three caches present |
+| Web server stopped, network off; landing → HM → FV → FV → HM → landing, then a reload | every page loads with its heading, each under its own worker; all three caches still present |
+
+Result: **F13 and F15 fixed in the browser.** A first attempt with only 9 s per app showed the apps failing offline; that was the test, not the app: the apps register their worker only after 30 s or after the first finished cycle (F12). Not checked: the change-over in a browser that still holds caches with the old names (`spectrekit-shell-v8`, `-v14`); the design names the one-time double download and the 42 MB left behind per old cache.
