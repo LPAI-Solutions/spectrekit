@@ -41,6 +41,7 @@
 
 ## Shots to record (checklist)
 
+- [ ] **Fresh browser profile for every recording and live demo**, never one that had the apps before 3 Dec (finding F16: the change-over from an older offline copy is not reliable). The first visit needs the network once to download the models; then switch it off.
 - [ ] A real couch with a remote control and a cup, warm lamp light, camera at chest height. Do not film the test picture used in the browser checks (two cats on a couch): it is a third-party photo from the COCO data set.
 - [ ] Table with a cup and a bottle (two objects, one on each side).
 - [ ] A real Find by Voice run with a real voice, including one "I did not catch that" if it happens.
