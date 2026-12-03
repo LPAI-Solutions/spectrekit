@@ -549,7 +549,7 @@ export async function createApp(deps = {}) {
    * the screen comes back first. The user's settings are restored by the
    * caller after its last message (restoreLightsSettings).
    */
-  function teardown(event) {
+  function teardown(event, { keepCamera = false } = {}) {
     lightsEvent(event);
     searchHandle?.cancel?.();
     searchHandle = null;
@@ -557,7 +557,10 @@ export async function createApp(deps = {}) {
     guidanceCleanup = null;
     for (const t of [...tickers]) t.stop();
     stopMic();
-    releaseCamera();
+    // Team fix 3 Dec: a list choice during a cycle keeps the camera, which
+    // the next search needs at once; stopping it while it was still starting
+    // made that search fail with "Listening failed." (seen in Chrome).
+    if (!keepCamera) releaseCamera();
   }
 
   // ── Cycle ends ─────────────────────────────────────────────────────────────
@@ -636,7 +639,7 @@ export async function createApp(deps = {}) {
     if (state.phase === 'ready' || state.phase === 'loading') return;
     cycle += 1;
     confirmResolve?.('cancel');
-    teardown('escape');
+    teardown('escape', { keepCamera: true });
     speakMod.cancel?.();
     state.phase = 'ready';
     state.targetClass = null;

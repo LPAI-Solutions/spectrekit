@@ -1050,6 +1050,7 @@ describe('object list (REQ-FV-53)', () => {
     assert.equal(r.log.searches.length, 1);
     assert.equal(app.state.targetClass, 'cup');
     assert.ok(!r.spoken.includes(MESSAGES.stopped), 'no "Stopped." for a switch');
+    assert.equal(r.log.camStop ?? 0, 0, 'the camera is kept for the new search (stopping it while it started broke the search in Chrome)');
   });
 
   it('while a list search runs, a click on a second entry switches the search to it', async () => {
