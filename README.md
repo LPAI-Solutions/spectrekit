@@ -6,7 +6,9 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 **AI in the making, not in the use:** Kiro wrote most of the code; our own AI assistant helped our team with the rest of the code, the checks and the texts. It is not part of the apps. When you use them, recognition and speech run on your device and no online AI service is involved; the browser only downloads the models once, before their first use.
 
-**Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks, and on 4 Dec two runs of Find by Voice by one person on a laptop with the real camera, before the question was shortened: the app spoke and recognised the object, but it said "to your right" for a bottle in the left hand, and the person found it quite slow; both led to changes the same day, see below; after them, the same person held an object in the middle, on the right and on the left, in two searches, and the app said the side correctly); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
+**Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps; **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
+
+**How the team tried them:** with a muted browser, test pictures and screen-reader checks, and on 4 Dec with the real camera of a laptop. In the first two runs of Find by Voice by one person (before the question was shortened), the app spoke and recognised the object. But it said "to your right" for a bottle in the left hand, and the person found it quite slow. Both led to changes the same day, see below. After them, the same person held an object in the middle, on the right and on the left, in two searches, and the app said the side correctly.
 
 **Demo:** https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop). Or [run it locally](#run-it-locally).
 
@@ -85,7 +87,7 @@ The offline promise above, traced through what Kiro built:
 
 | Built with Kiro | |
 |---|---|
-| Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
+| Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits: 46.45 of the November free plan, 50.00 of the December free plan and 333.82 of a Kiro Pro plan ([build log](docs/kiro-build-log.md)) |
 | Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1316 tests** in total, **78** of them property tests, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
