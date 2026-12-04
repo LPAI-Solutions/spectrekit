@@ -436,7 +436,7 @@ describe('AC-FV-76: what clears the line', () => {
     assert.equal(r.line.textContent, 'I heard: blah');
     r.find.keyDown('Enter'); // the next cycle waits for a listen that never comes
     await settle();
-    assert.equal(r.region.textContent, MESSAGES.prompt);
+    assert.equal(r.region.textContent, MESSAGES.promptShort);
     assert.equal(r.line.textContent, '');
   });
 

@@ -4,7 +4,7 @@
 
 SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser: no account, no server, no tracking. **After the first visit both apps work offline**, and a network counter on the page proves it: after an offline reload it shows **"Since load: 0 requests"** (checked in Chrome for both apps, `docs/browser-check-haunted-mirror-2026-12-01.md`).
 
-**Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks, and on 4 Dec two runs of Find by Voice by one person on a laptop with the real camera: the app spoke and recognised the object both times; the person found it quite slow); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
+**Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks, and on 4 Dec two runs of Find by Voice by one person on a laptop with the real camera, before the question was shortened: the app spoke and recognised the object both times; the person found it quite slow); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
 
 **Demo:** https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop). Or [run it locally](#run-it-locally).
 
@@ -34,7 +34,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - If you reload with the network on, the model library asks Hugging Face once for an optional file that does not exist (404, 15 bytes); the counter shows it as 1 request. Offline it is 0. No camera picture or recording is in that request.
 - Speech output uses only the voices installed on your device. If there is none, the apps show the result as text and say so; they never send text to an online voice.
 - Start to speak after the app says "Start now." It listens for five seconds, then says "One moment." while it works (about 1 to 1.5 s per sentence on our Linux computer; not measured on the laptop). If it hears nothing, it says so and points to the microphone and the list.
-- **Find by Voice is slow compared with a conversation.** You wait for the spoken question, then the app always listens for the full five seconds, then it works out what you said and looks at the picture. We have not measured the whole wait on the laptop. Choosing from the list skips the question and the listening.
+- **Find by Voice is slow compared with a conversation.** You wait for the spoken question, then the app always listens for the full five seconds, then it works out what you said and looks at the picture. From the second Find on the same page, the question is shorter ("What are you looking for? Start now.") and the loading message is left out unless loading takes longer than three seconds. By calculation this saves about 7 seconds. We have not measured the whole wait on the laptop. Choosing from the list skips the question and the listening.
 - Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
 - After the first Find, the microphone stays on until you close the page, so the app can hear "stop" during a search. The browser shows that it is on. Audio is processed on your device and not sent anywhere (checked: offline, the page counter shows 0 requests).
 - Offline with both apps and the landing page in one browser: until 3 Dec the two apps deleted each other's offline copy, and the landing page itself did not reload offline (findings F15 and F13). Fixed in Kiro runs 94–95 and checked in the browser on 3 Dec (one profile, all three pages, server stopped: all load). If your browser already has an offline copy from before 3 Dec, the change-over is not reliable (finding F16: in one of two checks the old version stayed): clear the site data once. The old copy is about 42 MB per app.
@@ -78,7 +78,7 @@ The offline promise above, traced through what Kiro built:
 | Built with Kiro | |
 |---|---|
 | Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **1254 tests**, **75 fast-check property tests**, green 10 times in a row |
+| Specs → tasks → tests | every task from a Kiro spec; **1261 tests**, **75 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -89,7 +89,7 @@ The offline promise above, traced through what Kiro built:
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 1254 tests at the time of writing
+npm test           # node --test, 1261 tests at the time of writing
 ```
 
 Serve the repository with any static web server (for example `python3 -m http.server`) and open `apps/haunted-mirror/` or `apps/find-by-voice/`. The GitHub Pages workflow in `.github/workflows/pages.yml` builds the same files for the hosted demo.

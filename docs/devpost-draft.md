@@ -13,7 +13,7 @@ A small kit that sees, hears and speaks, for blind and low-vision people. Your c
 ## In short (first screen)
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload.
-- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1254 tests, 75 properties, green 10 times in a row.
+- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1261 tests, 75 properties, green 10 times in a row.
 - **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes to the speech model and the object list are by hand and marked as such.
 
 ## Inspiration
@@ -47,11 +47,11 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 - **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
 - **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. We switched by hand, after the last Kiro run, and say so in the repository. Ten sentences are no general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
-- **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried the last version on a laptop said so too. Choosing from the list is the shorter way.
+- **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried it on a laptop on the last day said so too. So we shortened it by hand: from the second search on the same page, the app asks a shorter question and skips the loading message when the model is ready quickly. By calculation this saves about 7 seconds; it is still not fast. Choosing from the list is the shorter way.
 
 ## Accomplishments that we're proud of
 
-- 1254 tests, green ten times in a row, with fast-check properties for every rule in the spec.
+- 1261 tests, green ten times in a row, with fast-check properties for every rule in the spec.
 - A first spoken sentence 40 seconds after opening the page on a 10 Mbit/s line, from a fresh browser, with the download included.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 

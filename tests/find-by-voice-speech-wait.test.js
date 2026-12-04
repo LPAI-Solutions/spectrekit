@@ -359,6 +359,35 @@ describe('AC-FV-84: the microphone waits for the end of the prompt (6 s voice)',
   });
 });
 
+describe('short question from the second Find on (team change, 4 Dec)', () => {
+  it('the microphone opens 300 ms after the end of the short question, as after the long one', async () => {
+    const r = await makeApp({ script: ['stop'] });
+    r.find.keyDown('Enter');
+    await r.runTo(20000); // long question, "stop", the last message has been spoken
+    assert.equal(r.app.state.phase, 'ready');
+    assert.deepEqual(r.listens, [6300]);
+    r.find.keyDown('Enter');
+    await r.runTo(40000);
+    const short = r.speech.log.find((u) => u.text === MESSAGES.promptShort);
+    assert.ok(short, 'the second Find asks the short question');
+    assert.equal(r.speech.log.filter((u) => u.text === MESSAGES.prompt).length, 1);
+    assert.equal(r.listens[1], short.end + SPEECH_PAUSE_MS);
+    assertNoListenOverOwnVoice(r);
+  });
+
+  it('a question stopped before its end does not count: the long one comes again', async () => {
+    const r = await makeApp();
+    r.find.keyDown('Enter');
+    await r.runTo(2000);
+    r.app.cancelCycle();
+    await r.runTo(20000);
+    r.find.keyDown('Enter');
+    await r.runTo(40000);
+    assert.equal(r.speech.log.filter((u) => u.text === MESSAGES.prompt).length, 2);
+    assert.equal(r.speech.log.filter((u) => u.text === MESSAGES.promptShort).length, 0);
+  });
+});
+
 // ─── AC-FV-85: confirmation and voice cancel ────────────────────────────────
 
 describe('AC-FV-85: confirmation and voice cancel wait too', () => {
@@ -696,7 +725,7 @@ describe('AC-FV-89: prompt and retry (REQ-FV-50, REQ-FV-52)', () => {
   });
 
   it('heard back as a transcript, neither text matches a class (real matcher)', () => {
-    for (const text of [MESSAGES.prompt, MESSAGES.retry]) {
+    for (const text of [MESSAGES.prompt, MESSAGES.promptShort, MESSAGES.retry]) {
       const result = matchClass(text);
       assert.ok(result === null || result.tooLong === true, JSON.stringify(result));
       assert.equal(result !== null && 'cls' in result, false, `"${text}" matched a class`);
@@ -706,7 +735,7 @@ describe('AC-FV-89: prompt and retry (REQ-FV-50, REQ-FV-52)', () => {
   it('a recording that starts late (the end of the text) matches no class either', () => {
     // The microphone that opened too early recorded the end of the prompt. Every
     // tail of both texts, starting at any word, is checked.
-    for (const text of [MESSAGES.prompt, MESSAGES.retry]) {
+    for (const text of [MESSAGES.prompt, MESSAGES.promptShort, MESSAGES.retry]) {
       const words = text.split(/\s+/);
       for (let i = 0; i < words.length; i += 1) {
         const tail = words.slice(i).join(' ');
@@ -721,7 +750,7 @@ describe('AC-FV-89: prompt and retry (REQ-FV-50, REQ-FV-52)', () => {
   });
 
   it('neither text contains an object name the matcher would take as a command', () => {
-    for (const text of [MESSAGES.prompt, MESSAGES.retry]) {
+    for (const text of [MESSAGES.prompt, MESSAGES.promptShort, MESSAGES.retry]) {
       assert.doesNotMatch(text, /\bcup\b/i);
     }
   });

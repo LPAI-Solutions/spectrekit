@@ -549,6 +549,99 @@ describe('model download messages', () => {
   });
 });
 
+describe('shorter messages from the second Find on (team change, 4 Dec)', () => {
+  const press = async (r) => { r.find.keyDown('Enter'); await settle(); };
+  const count = (r, text) => r.spoken.filter((t) => t === text).length;
+  const loading = (target) => target.dispatchEvent(new CustomEvent('see:model-loading'));
+
+  it('second Find: short question, and no loading message when the model is there at once', async () => {
+    const r = rig({ script: ['x', 'x', 'x', 'x'], match: () => null, onCameraInit: loading });
+    await r.create();
+    await press(r);
+    assert.equal(count(r, MESSAGES.modelLoading), 1);
+    assert.equal(count(r, MESSAGES.prompt), 1);
+    await press(r);
+    assert.equal(r.log.camInit, 2);
+    assert.equal(count(r, MESSAGES.modelLoading), 1);
+    assert.equal(count(r, MESSAGES.prompt), 1);
+    assert.equal(count(r, MESSAGES.promptShort), 1);
+    assert.ok(r.timers.filter((t) => t.ms === 3000).every((t) => t.cleared), 'no late message left over');
+  });
+
+  it('the microphone was denied the first time: the next Find asks the long question', async () => {
+    const opts = { micError: { code: 'mic-denied' }, script: ['x', 'x'], match: () => null };
+    const r = rig(opts);
+    await r.create();
+    await press(r);
+    assert.equal(count(r, MESSAGES.prompt), 0);
+    opts.micError = null;
+    await press(r);
+    assert.equal(count(r, MESSAGES.prompt), 1);
+    assert.equal(count(r, MESSAGES.promptShort), 0);
+  });
+
+  it('the first load failed: the next Find says the loading message at once and asks the long question', async () => {
+    let fail = true;
+    const r = rig({
+      script: ['x', 'x'],
+      match: () => null,
+      onCameraInit: (target) => { loading(target); if (fail) throw { code: 'model-failed', message: 'failed' }; },
+    });
+    await r.create();
+    await press(r);
+    assert.equal(count(r, MESSAGES.modelLoading), 1);
+    fail = false;
+    await press(r);
+    assert.equal(count(r, MESSAGES.modelLoading), 2);
+    assert.equal(count(r, MESSAGES.prompt), 1);
+    assert.equal(count(r, MESSAGES.promptShort), 0);
+  });
+
+  /** First Find finishes, the second one hangs in the model load. */
+  async function slowReload() {
+    const ctl = { release: null };
+    let n = 0;
+    const r = rig({
+      script: ['x', 'x', 'x', 'x'],
+      match: () => null,
+      onCameraInit: (target) => {
+        loading(target);
+        n += 1;
+        return n === 1 ? undefined : new Promise((resolve) => { ctl.release = resolve; });
+      },
+    });
+    const app = await r.create();
+    await press(r);
+    await press(r);
+    const late = r.timers.find((t) => t.ms === 3000 && !t.cleared);
+    assert.ok(late, 'a 3 s timer is pending');
+    return { r, app, ctl, late };
+  }
+
+  it('a later load that takes long: the loading message comes after 3 s, then "Still loading."', async () => {
+    const { r, ctl, late } = await slowReload();
+    assert.equal(count(r, MESSAGES.modelLoading), 1);
+    late.fired = true;
+    late.fn();
+    assert.equal(count(r, MESSAGES.modelLoading), 2);
+    assert.equal(r.region.textContent, MESSAGES.modelLoading);
+    const tick = r.timers.find((t) => t.ms === 10000 && !t.cleared && !t.fired);
+    tick.fired = true;
+    tick.fn();
+    assert.equal(r.region.textContent, MESSAGES.stillLoading);
+    ctl.release();
+    await settle();
+    assert.equal(count(r, MESSAGES.promptShort), 1);
+  });
+
+  it('a stop during a later load: the loading message does not come after it', async () => {
+    const { r, app, late } = await slowReload();
+    app.cancelCycle();
+    assert.equal(late.cleared, true);
+    assert.equal(r.region.textContent, MESSAGES.stopped);
+  });
+});
+
 describe('voice words', () => {
   it('isCancelWord: single stop/cancel/quit only', () => {
     assert.equal(isCancelWord('Stop.'), true);

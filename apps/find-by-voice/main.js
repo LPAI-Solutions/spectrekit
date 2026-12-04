@@ -86,6 +86,10 @@ const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
 /** Spec: never silent for more than 10 seconds. */
 const STATUS_INTERVAL_MS = 10000;
 const LISTEN_MAX_MS = 5000;
+// Team change 4 Dec, by hand: kit/see builds the vision model again for every
+// search, from the browser's cache. Once it has loaded on this page, the
+// loading message comes only when that takes longer than this.
+const RELOAD_MESSAGE_MS = 3000;
 const CONFIRM_LISTEN_MS = 3000;
 const CANCEL_LISTEN_MS = 2500;
 const CANCEL_LISTEN_PAUSE_MS = 250;
@@ -103,6 +107,7 @@ export const MESSAGES = Object.freeze({
   // Team fix 3 Dec (by hand): a clear start word at the end, so people know
   // when the microphone listens. 'Start now.' matches no object.
   prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.',
+  promptShort: 'What are you looking for? Start now.',
   retry: 'I did not catch that. Say it again, like: find my, and then the thing. Start now.',
   unknown: 'I do not know that one.',
   // Team fix 3 Dec (by hand): every listen came back empty, so 'I do not
@@ -247,7 +252,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '16';
+export const OFFLINE_VERSION = '17';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -364,6 +369,7 @@ export async function createApp(deps = {}) {
   let visionLoadSeen = false;    // 'see:model-loading' came during this init
   let visionLoaded = false;      // a vision load has finished in this session
   let firstFramePending = false; // loaded, but no frame has come yet
+  let promptGiven = false;       // the long question has been said to its end
   eventTarget.addEventListener('see:result', () => { firstFramePending = false; });
 
   // ── Boot (steps 1–5) ───────────────────────────────────────────────────────
@@ -471,6 +477,22 @@ export async function createApp(deps = {}) {
     return handle;
   }
 
+  /** Say `text` once after `ms`, unless stopped before (a cycle end stops it). */
+  function startOnce(text, ms) {
+    const handle = {
+      stop() {
+        clearTimer(timer);
+        tickers.delete(handle);
+      },
+    };
+    const timer = unref(setTimer(() => {
+      tickers.delete(handle);
+      say(text);
+    }, ms));
+    tickers.add(handle);
+    return handle;
+  }
+
   /**
    * While camera or speech model download (init pending): say that it is
    * loading, then "Still loading." every 10 s. The search timeout does not
@@ -478,6 +500,7 @@ export async function createApp(deps = {}) {
    */
   function watchModelLoading() {
     let ticker = null;
+    let late = null;
     let stopped = false;
     const onEvent = (text) => () => {
       if (stopped) return;
@@ -487,7 +510,14 @@ export async function createApp(deps = {}) {
     };
     const onSee = () => {
       visionLoadSeen = true;
-      onEvent(MESSAGES.modelLoading)();
+      if (!visionLoaded) {
+        onEvent(MESSAGES.modelLoading)();
+        return;
+      }
+      if (stopped) return;
+      ticker?.stop();
+      ticker = startTicker(MESSAGES.stillLoading);
+      late = startOnce(MESSAGES.modelLoading, RELOAD_MESSAGE_MS);
     };
     const onHear = onEvent(MESSAGES.speechLoading);
     eventTarget.addEventListener('see:model-loading', onSee);
@@ -497,6 +527,7 @@ export async function createApp(deps = {}) {
       eventTarget.removeEventListener('see:model-loading', onSee);
       eventTarget.removeEventListener('hear:model-loading', onHear);
       ticker?.stop();
+      late?.stop();
     };
   }
 
@@ -918,9 +949,13 @@ export async function createApp(deps = {}) {
       let result = null;
       let heardAnything = false;
       for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
-        say(attempt === 0 ? MESSAGES.prompt : MESSAGES.retry);
+        // Team change 4 Dec, by hand: the long question with the example once
+        // per page; after it has been said to its end, the short one.
+        const question = promptGiven ? MESSAGES.promptShort : MESSAGES.prompt;
+        say(attempt === 0 ? question : MESSAGES.retry);
         await waitForOwnVoice();
         if (stale()) return afterStale();
+        promptGiven = true;
 
         const heard = await hearMod.listenOnce({
           maxDurationMs: LISTEN_MAX_MS,
