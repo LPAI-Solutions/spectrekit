@@ -1,20 +1,20 @@
 # Devpost text (draft)
 
-> Draft by the team, not by Kiro. Category: **Skeleton Crew**. Lines marked **[when built]** must be checked against the running apps and the video before we submit; if a line is not true by then, it goes.
+> Written by the team, not by Kiro. Category: **Skeleton Crew**. Numbers as of 4 Dec; the last Kiro run was 95 (3 Dec), later changes are by hand and listed in `docs/NOT-BUILT-BY-KIRO.md`.
 
 ## Name
 
-SpectreKit: Haunted Mirror and Find by Voice (working titles)
+SpectreKit: Haunted Mirror and Find by Voice
 
 ## Tagline
 
-A small kit that sees, hears and speaks, for blind people. Your camera and your voice never leave your device.
+A small kit that sees, hears and speaks, for blind and low-vision people. Your camera and your voice never leave your device.
 
 ## In short (first screen)
 
-- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
-- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1247 tests, 75 properties, green 10 times in a row.
-- **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. **[update after the last run]**
+- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload.
+- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1254 tests, 75 properties, green 10 times in a row.
+- **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes to the speech model and the object list are by hand and marked as such.
 
 ## Inspiration
 
@@ -25,17 +25,19 @@ Many apps that describe the world for blind people send the camera picture to a 
 SpectreKit is a skeleton with three blocks: **see**, **hear** and **speak**. We built two different apps from the same blocks.
 
 - **Haunted Mirror** looks once when you press Enter and says what is in front of you and on which side: "A cup to your left and a chair in front of you." With WebGPU, a detail button gives a full sentence.
-- **Find by Voice** listens first. You say "find my cup". The app watches through the camera and tells you as soon as it sees the cup: "Cup, to your left." If it does not know a word, it says so: "I do not know that one." **[when built]** An optional guiding sound comes from the side where the cup is and beats faster as the cup moves to the centre of the picture, with a final tone and "Right in front of you." It uses plain Web Audio, no extra download. An optional **Lights Out** mode turns the screen black during the search, so you find the cup by the spoken directions and the sound alone; the screen comes back when the cup is right in front of you. The point: the app never needed the screen.
+- **Find by Voice** listens first. You say "find my remote". The app watches through the camera and tells you as soon as it sees the remote: "Remote, to your left." If it does not know a word, it says so: "I do not know that one." An optional guiding sound comes from the side where the remote is and beats faster as the remote moves to the centre of the picture, with a final tone and "Right in front of you." It uses plain Web Audio, no extra download. An optional **Lights Out** mode turns the screen black during the search, so you find the remote by the spoken directions and the sound alone; the screen comes back when the remote is right in front of you. The point: the app never needed the screen.
 
-No account, no server, no tracking. A network counter on the page shows every request; after the first load it stays at zero, and the apps work offline (checked for both apps in Chrome).
+No blind or low-vision person has tested the apps yet; so far only the team has.
+
+No account, no server, no tracking. A network counter on the page shows every request. After the first visit the apps work offline, and after an offline reload the counter shows zero (checked for both apps in Chrome).
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 
 ## How we built it
 
-With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 43 runs and 90.16 credits so far. **[update after the last run]**
+With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 95 runs and 430.27 credits.
 
-Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Moonshine (MIT) for speech, and Florence-2 (MIT) for detail mode **[when built]**. Speech output uses the voices on the device.
+Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Whisper tiny.en (Apache-2.0) for speech, with Moonshine tiny (MIT) as the fallback, and Florence-2 (MIT) for detail mode (WebGPU only; about 36 s per description on our Intel laptop). Speech output uses the voices on the device.
 
 ## Challenges we ran into
 
@@ -43,11 +45,12 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 - **Kiro's first hooks never ran.** The agent had no tools, so the model printed a fake tool call and said the hook had fired. We only saw it in the JSON log. Kiro wrote a bugfix spec for its own mistake and fixed it.
 - **One stray request when offline.** The model library still asked our own server for an optional file. Kiro added a small module that answers that request locally. Measured afterwards: zero requests.
 
-- **Speech recognition.** 29.5 % word error rate on ten read sentences (moonshine-tiny, laptop microphone). So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
+- **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
+- **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. We switched by hand, after the last Kiro run, and say so in the repository. Ten sentences are no general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
 
 ## Accomplishments that we're proud of
 
-- 1247 tests, green ten times in a row, with fast-check properties for every rule in the spec.
+- 1254 tests, green ten times in a row, with fast-check properties for every rule in the spec.
 - A first spoken sentence 40 seconds after opening the page on a 10 Mbit/s line, from a fresh browser, with the download included.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 
@@ -61,10 +64,10 @@ Tests with blind users, more languages, and a third app from the same three bloc
 
 ## Built with
 
-kiro, kiro-cli, javascript, transformers.js, onnx-runtime-web, webgpu, d-fine, moonshine, florence-2, fast-check, node.js
+kiro, kiro-cli, javascript, transformers.js, onnx-runtime-web, webgpu, d-fine, whisper, moonshine, florence-2, fast-check, node.js
 
 ## Links
 
-- Repository: **[when public]**
-- Demo: **[when hosted]**
-- Video: **[when on YouTube]**
+- Repository: https://github.com/LPAI-Solutions/spectrekit
+- Demo: https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop)
+- Video: [VIDEO-LINK]

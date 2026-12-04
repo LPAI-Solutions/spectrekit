@@ -1,6 +1,6 @@
 # How we used Kiro
 
-> Draft, written by the team (not by Kiro) from `docs/kiro-build-log.md`. Numbers as of 2026-11-30 22:30 CET, after run 30. To update after the last run.
+> Written by the team (not by Kiro) from `docs/kiro-build-log.md`. Numbers as of 4 Dec; run 95 (3 Dec) was the last Kiro run. Changes after it are by hand, see "After the last Kiro run" and `docs/NOT-BUILT-BY-KIRO.md`.
 
 **Surface:** Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive --output-format stream-json`) on a Linux box without a screen. Our own build agent started each run, read the JSON stream and ran the tests itself. Model `auto`.
 
@@ -11,13 +11,13 @@
 | Kiro runs | 95 (12 on 29 Nov, 18 on 30 Nov, 47 on 1 Dec, 15 on 2 Dec, 3 on 3 Dec); runs 63 and 86 did not start (CLI logged out), run 92 did not run (login token expired after about 50 minutes), run 93 changed nothing on purpose (Kiro stopped and reported finding F15), and a team script error sent three prompts twice (logged) |
 | Credits | 430.27: 46.45 of the November free plan, 50.00 of the December free plan (reset 1 Dec 01:06), 333.82 of a Kiro Pro plan from 1 Dec 12:31 (1.56 of them wasted by the team's repeated prompts) |
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
-| Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice (not built yet), Grandma's Tapes (cancelled later), one bugfix spec |
-| Tasks done | kit 15 of 15, Haunted Mirror 13 of 13, Find by Voice 15 of 15 (later tasks came from the team's browser findings F10–F12, the review and the voice measurements); each ticked only after the team ran the tests |
-| Tests | 1247, all green in 10 runs in a row; 75 of them are fast-check properties |
+| Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice, Grandma's Tapes (cancelled later), one bugfix spec |
+| Tasks done | landing page 10 of 10, kit 16 of 17, Haunted Mirror 13 of 14, Find by Voice 17 of 22 (later tasks came from the team's browser findings, the review and the voice measurements). The open ones are built and their tests are green, but each still has a step for the team with a real browser or a real person (a real cup, a real voice, the change-over from an old copy, F16); a task is ticked only after that step |
+| Tests | 1254, all green in 10 runs in a row; 75 of them are fast-check properties. 1247 were there after run 95, 7 came with the changes by hand |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
-| Bugs the team found in Chrome | 12 (F1–F12, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46 and confirmed in the browser, F10 (no offline use) fixed by runs 67–68 and confirmed; F5, F6 are documentation and harmless; F11 (the page counter counted a file served from the offline cache) fixed by run 69 and confirmed; F12 (first Describe on a first visit could time out: the detection loop stopped in a covered window) fixed by run 75, browser re-check pending. The team's first guess for F12 was wrong (run 70); the measurement found the real cause |
+| Bugs the team found in Chrome | 16 (F1–F16, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46 and confirmed in the browser, F10 (no offline use) fixed by runs 67–68 and confirmed; F5, F6 are documentation and harmless; F11 (the page counter counted a file served from the offline cache) fixed by run 69 and confirmed; F12 (first Describe on a first visit could time out: the detection loop stopped in a covered window) fixed by run 75 and confirmed in the browser (5 of 5 first visits). Later checks found F13–F16 on offline use (`docs/browser-check-haunted-mirror-2026-12-01.md`): F13 and F15 fixed by runs 94–95 and confirmed, F14 fixed, F16 (change-over from a copy older than 3 Dec) still open and described in the README. The team's first guess for F12 was wrong (run 70); the measurement found the real cause |
 
 Credits by phase: setup with steering, specs, hooks and agents 17.32; two failed runs without write permission 1.41; kit tasks 1 to 8 including all fixes and the model switch 27.72.
 
@@ -66,6 +66,16 @@ All tests were green when we found these. Each one came from looking at the runn
 - **Detail mode could never finish.** The Detail button downloaded the Florence-2 model, but no code path ever asked it for a description; the tests faked the event the kit never sent. A separate read-only review agent found it; Kiro run 73 wired it and replaced the fake-event tests with a test through the real loop.
 - **The first Describe on a first visit sometimes timed out (F12).** Our first guess (two downloads competing) was wrong, and Kiro built a fix for the wrong cause (run 70). Logging every event in the browser showed the camera and the model were fine, but the detection loop was driven by `requestAnimationFrame`, which Chrome pauses in a covered window. Run 75 moved it to a timer. A blind user may well have the window covered or the screen dark, so this mattered.
 - **Speech recognition of single words.** 6 of 20 object names were understood when read alone, 10 of 20 came back empty. The same speaker read 20 short sentences ("find my cup"): 13 of 20. Kiro run 72 changed the app to ask for a sentence, to ask again once, and to offer a list of the 80 objects for screen-reader users, with the real transcripts as test cases.
+
+## After the last Kiro run (by hand, 3 and 4 Dec)
+
+When the team tried the laptop version, Find by Voice did not understand clear sentences and the object list seemed dead. Our agent looked for the cause and changed the code by hand; Kiro did not write any of this.
+
+- **Speech model.** Moonshine tiny returned empty text for clear, loud sentences (5 of 10 recorded sentences; we reproduced it on our Linux computer, the cause on the laptop itself is not proven). Whisper tiny.en, until then the fallback, understood 8 of 10, so the two changed places. This differs from REQ-16 in the kit spec.
+- **Object list.** A choice made while the app was listening or searching was dropped without a word. It now switches the search. Pressing Enter before choosing anything searched for "aeroplane", the first entry; now the app says how to choose.
+- **Spoken cues.** The prompt ends with "Start now.", the app says "One moment." while it works, and "I heard nothing. Check the microphone, or choose the object from the list." when there was only silence.
+
+The new tests fail on the code before the change and pass after it. On 4 Dec one person from the team tried the new version on the laptop with the real camera: the app spoke, found a bottle and named the correct side. That is one run by one person, not a test result.
 
 ## What we would tell another team
 

@@ -1,6 +1,6 @@
 # Third-party models and libraries
 
-SpectreKit's own code is MIT. It downloads or ships the following third-party parts. Licenses were checked on 2026-11-30 on the model card and in the original repository; links point to the sources.
+SpectreKit's own code is MIT. It downloads or ships the following third-party parts. Licenses were checked on 2026-11-30 (Whisper: 2026-12-04) on the model card and in the original repository; links point to the sources.
 
 ## Models (downloaded once from huggingface.co, then cached in the browser)
 
@@ -8,8 +8,8 @@ SpectreKit's own code is MIT. It downloads or ships the following third-party pa
 |---|---|---|---|---|
 | see, basic mode | [onnx-community/dfine_s_coco-ONNX](https://huggingface.co/onnx-community/dfine_s_coco-ONNX) (D-FINE small, default) · alternative for slow devices: [onnx-community/dfine_n_coco-ONNX](https://huggingface.co/onnx-community/dfine_n_coco-ONNX) (D-FINE nano), one line in `kit/config.js` | [ustc-community/dfine-small-coco](https://huggingface.co/ustc-community/dfine-small-coco), [ustc-community/dfine-nano-coco](https://huggingface.co/ustc-community/dfine-nano-coco), code [Peterande/D-FINE](https://github.com/Peterande/D-FINE) | Apache-2.0 | 11.2 MB (small, q8) · 15.3 MB (nano, fp32) |
 | see, detail mode (WebGPU only, loads on the "Detail" button) | [onnx-community/Florence-2-base-ft](https://huggingface.co/onnx-community/Florence-2-base-ft) | [microsoft/Florence-2-base-ft](https://huggingface.co/microsoft/Florence-2-base-ft) | MIT | ≈ 223 MB (q4f16), more with the fp16/q4 mix |
-| hear | [onnx-community/moonshine-tiny-ONNX](https://huggingface.co/onnx-community/moonshine-tiny-ONNX) | [UsefulSensors/moonshine-tiny](https://huggingface.co/UsefulSensors/moonshine-tiny), [moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | MIT | 28.2 MB (q8) |
-| hear, fallback | [onnx-community/whisper-tiny.en](https://huggingface.co/onnx-community/whisper-tiny.en) | openai/whisper-tiny.en | Apache-2.0 | not measured yet |
+| hear, fallback (loads only if Whisper fails) | [onnx-community/moonshine-tiny-ONNX](https://huggingface.co/onnx-community/moonshine-tiny-ONNX) | [UsefulSensors/moonshine-tiny](https://huggingface.co/UsefulSensors/moonshine-tiny), [moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | MIT | 28.2 MB (q8) |
+| hear (default since 4 Dec) | [onnx-community/whisper-tiny.en](https://huggingface.co/onnx-community/whisper-tiny.en) | [openai/whisper-tiny.en](https://huggingface.co/openai/whisper-tiny.en) | Apache-2.0 (both model pages, checked 4 Dec) | 40.8 MB (q8) |
 
 Speech output uses only the voices installed on the device (`speechSynthesis`, local voices only). A Kokoro-82M fallback was planned and then removed in Kiro run 74 because no app used it; no speech model is downloaded for speaking.
 
