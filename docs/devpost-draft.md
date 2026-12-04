@@ -47,6 +47,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 - **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
 - **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. We switched by hand, after the last Kiro run, and say so in the repository. Ten sentences are no general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
+- **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried the last version on a laptop said so too. Choosing from the list is the shorter way.
 
 ## Accomplishments that we're proud of
 
