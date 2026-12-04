@@ -2,7 +2,7 @@
 
 **Camera and voice never leave your device.**
 
-SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser: no account, no server, no tracking. **After the first visit both apps work offline**, and a network counter on the page shows it: after an offline reload it shows **"Since load: 0 requests"** (checked in Chrome for both apps, `docs/browser-check-haunted-mirror-2026-12-01.md`).
+SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser: no account, no server, no tracking. **After the first visit both apps work offline**, and there is a network counter on the page: after an offline reload with Wi-Fi switched off it shows **"Since load: 0 requests"** (checked in Chrome for both apps, `docs/browser-check-haunted-mirror-2026-12-01.md`). It counts the page's own fetch requests, not files that the offline copy or the browser's model cache answers; if the computer is connected but has no internet, it shows the one 404 request for an optional model file.
 
 **AI in the making, not in the use:** Kiro wrote most of the code; our own AI assistant helped our team with the rest of the code, the checks and the texts. It is not part of the apps. When you use them, recognition and speech run on your device and no online AI service is involved; the browser only downloads the models once, before their first use.
 

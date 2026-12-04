@@ -29,7 +29,7 @@ SpectreKit is a skeleton with three blocks: **see**, **hear** and **speak**. We 
 
 No blind or low-vision person has tested the apps yet; so far only the team has.
 
-No account, no server, no tracking. A network counter on the page shows every request. After the first visit the apps work offline, and after an offline reload the counter shows zero (checked for both apps in Chrome).
+No account, no server, no tracking. There is a network counter on the page. After the first visit the apps work offline, and after an offline reload with Wi-Fi switched off the counter shows "Since load: 0 requests" (checked for both apps in Chrome). It counts the page's own fetch requests, not files that the offline copy or the browser's model cache answers; if the computer is connected but has no internet, it shows the one 404 request for an optional model file.
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 
