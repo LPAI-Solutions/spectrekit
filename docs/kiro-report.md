@@ -13,7 +13,7 @@
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice, Grandma's Tapes (cancelled later), one bugfix spec |
 | Tasks done | landing page 10 of 10, kit 16 of 17, Haunted Mirror 13 of 14, Find by Voice 17 of 22 (later tasks came from the team's browser findings, the review and the voice measurements). The open ones are built and their tests are green, but each still has a step for the team with a real browser or a real person (a real cup, a real voice, the change-over from an old copy, F16); a task is ticked only after that step |
-| Tests | 1254, all green in 10 runs in a row; 75 of them are fast-check properties. 1247 were there after run 95, 7 came with the changes by hand |
+| Tests | 1261, all green in 10 runs in a row; 75 of them are fast-check properties. 1247 were there after run 95, 14 came with the changes by hand |
 | Hooks | 5 (2 that block, 3 that remind) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
@@ -74,8 +74,9 @@ When the team tried the laptop version, Find by Voice did not understand clear s
 - **Speech model.** Moonshine tiny returned empty text for clear, loud sentences (5 of 10 recorded sentences; we reproduced it on our Linux computer, the cause on the laptop itself is not proven). Whisper tiny.en, until then the fallback, understood 8 of 10, so the two changed places. This differs from REQ-16 in the kit spec.
 - **Object list.** A choice made while the app was listening or searching was dropped without a word. It now switches the search. Pressing Enter before choosing anything searched for "aeroplane", the first entry; now the app says how to choose.
 - **Spoken cues.** The prompt ends with "Start now.", the app says "One moment." while it works, and "I heard nothing. Check the microphone, or choose the object from the list." when there was only silence.
+- **Shorter from the second Find on.** After the long question has been said to its end once, the app asks "What are you looking for? Start now." until the page is reloaded. "Loading the vision model." comes only on the first load, or when a later load takes longer than three seconds. By calculation this saves about 7 seconds per search; nothing changed in the microphone, the listening time, the speech model or the object detection.
 
-The new tests fail on the code before the change and pass after it. On 4 Dec one person from the team tried the new version on the laptop with the real camera, twice: the app spoke and recognised the object both times, and the person found it quite slow. That is two runs by one person, not a test result.
+The tests for new behaviour fail on the code before the change and pass after it; the tests for the failure cases of the shorter question were checked against deliberately broken code. On 4 Dec one person from the team tried the app on the laptop with the real camera, twice, before the question was shortened: the app spoke and recognised the object both times, and the person found it quite slow. That is two runs by one person, not a test result.
 
 ## What we would tell another team
 
