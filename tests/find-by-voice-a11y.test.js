@@ -178,7 +178,7 @@ describe('index.html accessibility (static)', () => {
   it('every interactive element has a non-empty accessible name (AC-FV-37)', () => {
     assert.deepEqual(
       interactive.map((n) => n.attrs.id),
-      ['find-btn', 'lights-out-btn', 'stop-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
+      ['find-btn', 'lights-out-btn', 'stop-btn', 'object-list', 'guidance-toggle', 'facing-toggle', 'speak-toggle', 'counter-panel'],
     );
     for (const n of interactive) {
       assert.ok(accessibleName(n, root).length > 0, `${n.attrs.id} has an accessible name`);
@@ -188,6 +188,9 @@ describe('index.html accessibility (static)', () => {
     assert.equal(accessibleName(byId('lights-out-btn'), root), 'Lights Out');
     assert.equal(accessibleName(byId('stop-btn'), root), 'Stop');
     assert.equal(accessibleName(byId('object-list'), root), 'Or choose what to look for');
+    assert.equal(accessibleName(byId('facing-toggle'), root), 'Camera faces me');
+    assert.equal(byId('facing-toggle').attrs['aria-describedby'], 'facing-note');
+    assert.ok(byId('facing-note'));
     assert.equal(accessibleName(byId('speak-toggle'), root), 'Speak results');
     assert.equal(accessibleName(byId('counter-panel'), root), 'Network counter');
   });
@@ -246,7 +249,7 @@ describe('index.html accessibility (static)', () => {
 // ─── Tab sequence per phase ──────────────────────────────────────────────────
 
 describe('Tab sequence (AC-FV-38)', () => {
-  const REST = ['object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'];
+  const REST = ['object-list', 'guidance-toggle', 'facing-toggle', 'speak-toggle', 'counter-panel'];
   // Find and Lights Out are Tab stops when no cycle runs; Stop only while one does.
   const FULL = ['find-btn', 'lights-out-btn', ...REST];
   const RUNNING = ['stop-btn', ...REST];
@@ -263,7 +266,7 @@ describe('Tab sequence (AC-FV-38)', () => {
     return d;
   }
 
-  it('initial page: Find, Lights Out, object list, Guiding sound, Speak results, counter panel', () => {
+  it('initial page: Find, Lights Out, object list, Guiding sound, Camera faces me, Speak results, counter panel', () => {
     assert.deepEqual(tabOrder(setup().root), FULL);
   });
 

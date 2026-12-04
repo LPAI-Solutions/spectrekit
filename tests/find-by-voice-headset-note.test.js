@@ -149,7 +149,7 @@ describe('AC-FV-93: plain text in the reading order, not announced, not a contro
       || n.attrs.tabindex !== undefined);
     assert.deepEqual(
       interactive.map((n) => n.attrs.id),
-      ['find-btn', 'lights-out-btn', 'stop-btn', 'object-list', 'guidance-toggle', 'speak-toggle', 'counter-panel'],
+      ['find-btn', 'lights-out-btn', 'stop-btn', 'object-list', 'guidance-toggle', 'facing-toggle', 'speak-toggle', 'counter-panel'],
     );
     const ids = nodes.map((n) => n.attrs.id).filter(Boolean);
     assert.equal(new Set(ids).size, ids.length);

@@ -76,6 +76,7 @@ h1 {
 #lights-out-hint,
 #object-list-hint,
 #guidance-note,
+#facing-note,
 #headset-note,
 #heard-line {
   color: var(--muted);
@@ -257,6 +258,7 @@ input[type="checkbox"]:focus-visible {
   #lights-out-hint,
   #object-list-hint,
   #guidance-note,
+  #facing-note,
   #headset-note,
   #heard-line {
     color: CanvasText;

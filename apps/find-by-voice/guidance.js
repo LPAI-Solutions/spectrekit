@@ -45,7 +45,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /**
  * @param {{x:number,y:number,w:number,h:number}|null|undefined} box  frame fractions
- * @param {string|boolean|null} [facingMode]  'user' mirrors; anything else does not
+ * @param {string|boolean|null} [facingMode]  'user' or true (camera.facesUser()) mirrors
  * @returns {GuidanceParams|null}  null when nothing is in view (or the box is unusable)
  */
 export function paramsFor(box, facingMode) {

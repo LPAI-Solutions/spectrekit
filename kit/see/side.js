@@ -20,7 +20,8 @@ const CENTER_MAX = 0.6;
  * Map a normalised box-centre-x to a side string.
  *
  * @param {number} cx            - box centre x as fraction of frame width [0, 1]
- * @param {boolean} isFrontCamera - true when facingMode is 'user'
+ * @param {boolean} isFrontCamera - true when the camera points at the user
+ *                                  (kit/see/facing.js)
  * @returns {'left'|'center'|'right'} side from the user's point of view
  */
 export function toSide(cx, isFrontCamera) {

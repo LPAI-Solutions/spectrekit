@@ -253,7 +253,7 @@ async function makeApp({ durationOf = slowVoice, speakOn = true, script = [], ma
 
   const deps = {
     boot: async () => ({ capabilities: { gpuReady: false } }),
-    camera: { async init() {}, start() {}, stop() {}, facingMode: () => 'environment' },
+    camera: { async init() {}, start() {}, stop() {}, facesUser: () => false },
     mic: { async init() {}, stop() { return Promise.resolve(); } },
     hear,
     speak: speakKit,

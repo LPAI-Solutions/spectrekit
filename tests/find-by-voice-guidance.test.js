@@ -396,7 +396,7 @@ async function guidedRig({ facingMode = 'environment', speakOff = false, playerR
   };
   const app = await createApp({
     boot: async () => ({ capabilities: { gpuReady: false } }),
-    camera: { async init() {}, start() {}, stop() {}, facingMode: () => facingMode },
+    camera: { async init() {}, start() {}, stop() {}, facesUser: () => facingMode === 'user' },
     mic: { async init() {}, stop() { return Promise.resolve(); } },
     hear: {
       async listenOnce() {

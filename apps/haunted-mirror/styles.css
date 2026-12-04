@@ -71,6 +71,7 @@ h1 {
 }
 
 #camera-explainer,
+#facing-note,
 #detail-progress {
   color: var(--muted);
 }
@@ -180,6 +181,7 @@ input[type="checkbox"]:focus-visible {
   #safety-text {
     border-left-color: Highlight;
   }
+  #facing-note,
   #camera-explainer,
   #detail-progress {
     color: CanvasText;

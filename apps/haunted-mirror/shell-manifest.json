@@ -20,6 +20,7 @@
     "../../kit/detect/index.js",
     "../../kit/see/index.js",
     "../../kit/see/side.js",
+    "../../kit/see/facing.js",
     "../../kit/see/basic.js",
     "../../kit/see/detail.js",
     "../../kit/see/sentence.js",

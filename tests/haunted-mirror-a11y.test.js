@@ -184,13 +184,15 @@ describe('index.html accessibility (static)', () => {
   it('every interactive element has a non-empty accessible name (AC-HM-36)', () => {
     assert.deepEqual(
       interactive.map((n) => n.attrs.id),
-      ['describe-btn', 'detail-btn', 'speak-toggle', 'counter-panel'],
+      ['describe-btn', 'detail-btn', 'facing-toggle', 'speak-toggle', 'counter-panel'],
     );
     for (const n of interactive) {
       assert.ok(accessibleName(n, root).length > 0, `${n.attrs.id} has an accessible name`);
     }
     assert.equal(accessibleName(nodes.find((n) => n.attrs.id === 'describe-btn'), root), 'Describe');
     assert.equal(accessibleName(nodes.find((n) => n.attrs.id === 'speak-toggle'), root), 'Speak results');
+    assert.equal(accessibleName(nodes.find((n) => n.attrs.id === 'facing-toggle'), root), 'Camera faces me');
+    assert.equal(nodes.find((n) => n.attrs.id === 'facing-toggle').attrs['aria-describedby'], 'facing-note');
     assert.equal(accessibleName(nodes.find((n) => n.attrs.id === 'counter-panel'), root), 'Network counter');
   });
 
@@ -233,14 +235,14 @@ describe('Tab sequence (AC-HM-37)', () => {
 
   it('initial page: Describe, Speak results, counter panel; Detail is skipped while hidden', () => {
     const d = setup();
-    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'speak-toggle', 'counter-panel']);
+    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'facing-toggle', 'speak-toggle', 'counter-panel']);
   });
 
   it('ready, no WebGPU: Detail button removed, same three stops', () => {
     const d = setup();
     ui.setDetailAvailable(false);
     ui.applyUpdate({ phase: 'ready' });
-    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'speak-toggle', 'counter-panel']);
+    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'facing-toggle', 'speak-toggle', 'counter-panel']);
   });
 
   it('ready, WebGPU: Describe, Detail, Speak results, counter panel', () => {
@@ -249,7 +251,7 @@ describe('Tab sequence (AC-HM-37)', () => {
     ui.applyUpdate({ phase: 'ready' });
     assert.deepEqual(
       tabOrder(d.root),
-      ['describe-btn', 'detail-btn', 'speak-toggle', 'counter-panel'],
+      ['describe-btn', 'detail-btn', 'facing-toggle', 'speak-toggle', 'counter-panel'],
     );
   });
 
@@ -258,14 +260,14 @@ describe('Tab sequence (AC-HM-37)', () => {
     ui.setDetailAvailable(true);
     ui.applyUpdate({ phase: 'ready', mode: 'detail' });
     ui.hideDetailButton();
-    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'speak-toggle', 'counter-panel']);
+    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'facing-toggle', 'speak-toggle', 'counter-panel']);
   });
 
   it('loading and describing: Describe is skipped, the other stops stay reachable', () => {
     for (const phase of ['loading', 'describing']) {
       const d = setup();
       ui.applyUpdate({ phase });
-      assert.deepEqual(tabOrder(d.root), ['speak-toggle', 'counter-panel'], phase);
+      assert.deepEqual(tabOrder(d.root), ['facing-toggle', 'speak-toggle', 'counter-panel'], phase);
     }
   });
 
@@ -274,7 +276,7 @@ describe('Tab sequence (AC-HM-37)', () => {
     ui.applyUpdate({ phase: 'describing' });
     ui.applyUpdate({ error: 'Nothing came back from the camera.', phase: 'ready' });
     assert.equal(d.getElementById('describe-btn').getAttribute('aria-busy'), 'false');
-    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'speak-toggle', 'counter-panel']);
+    assert.deepEqual(tabOrder(d.root), ['describe-btn', 'facing-toggle', 'speak-toggle', 'counter-panel']);
   });
 
   it('property: Speak results and the counter panel are always reachable; Describe only when enabled and not busy', () => {

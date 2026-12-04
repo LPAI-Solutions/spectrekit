@@ -16,7 +16,8 @@
  * ----------------
  *   - stop() releases all camera tracks (and returns no further events).
  *   - facingMode is read from the LIVE stream track, not from a memoised value.
- *   - Laptop webcam policy: missing / unknown facingMode treated as environment.
+ *   - Laptop webcam policy: no facingMode on a computer means the camera points at the
+ *     user (kit/see/facing.js; the phone case is in camera-facing.test.js).
  *   - init() rejects when runBasic is absent.
  *   - init() rejects when getUserMedia is absent AND no stream is provided.
  *
@@ -401,7 +402,7 @@ describe('facingMode — read from live stream track (team finding #1)', () => {
     assert.equal(side, 'right', 'front camera: low cx must be mirrored to "right"');
   });
 
-  it('laptop webcam policy: undefined facingMode treated as environment (isFrontCamera false)', async () => {
+  it('laptop webcam: no facingMode means it points at the user (mirrored)', async () => {
     const events = [];
     const raw = [
       { label: 'screen', score: 0.85, box: { x: 0.05, y: 0.1, w: 0.1, h: 0.2 }, mode: 'basic' },
@@ -411,8 +412,7 @@ describe('facingMode — read from live stream track (team finding #1)', () => {
     await runOnce(config, events);
 
     const side = events.find((e) => e.type === 'see:result')?.detail.detections[0]?.side;
-    // cx = 0.10 → 'left' for environment (no mirror)
-    assert.equal(side, 'left', 'unknown facingMode must default to environment (no mirror)');
+    assert.equal(side, 'right', 'left in the picture is right for the person in front of the camera');
   });
 });
 

@@ -9,13 +9,8 @@
  * 2. Determine facingMode from the LIVE stream track, not from a prior probe:
  *    - Read track.getSettings().facingMode at init time and whenever the
  *      stream changes.
- *    - Laptop webcams often report no facingMode.  Policy:
- *        - 'user'        → isFrontCamera = true  (mirror sides, REQ-7)
- *        - 'environment' → isFrontCamera = false
- *        - undefined / null / anything else → treat as 'environment'
- *          (isFrontCamera = false).  Most laptop webcams point away from
- *          the user, so this is the safer default for a sighted-assistance
- *          tool.  Document the choice here and in the event detail.
+ *    - Many laptop webcams report no facingMode. The rule for every case,
+ *      and the user's own choice, are in kit/see/facing.js.
  * 3. Run basic-mode inference on each frame via config.runBasic().
  * 4. Map bounding-box cx to side via toSide() (kit/see/side.js).
  * 5. Dispatch 'see:result' on config.eventTarget (defaults to globalThis).
@@ -34,6 +29,7 @@
  */
 
 import { toSide } from './side.js';
+import { cameraFacesUser } from './facing.js';
 
 // ─── Detail-mode state ────────────────────────────────────────────────────────
 
@@ -100,8 +96,11 @@ let _video = null;
 /** @type {boolean} */
 let _running = false;
 
-/** @type {boolean} */
-let _isFrontCamera = false;
+/** facingMode of the live track; null when not reported. @type {string|null} */
+let _facing = null;
+
+/** The user's choice: true, false, or null (no choice). @type {boolean|null} */
+let _facingChoice = null;
 
 /** @type {SeeConfig | null} */
 let _config = null;
@@ -121,20 +120,31 @@ const TICK_INTERVAL_MS = 0;
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /**
- * Derive isFrontCamera from a live MediaStream track.
- *
- * Policy (documented in module header):
- *   - facingMode === 'user'  → true
- *   - anything else (including absent) → false
- *
+ * facingMode of the live camera track, or null when it reports none.
  * @param {MediaStream} stream
+ * @returns {string|null}
+ */
+function _reportedFacing(stream) {
+  const track = stream.getVideoTracks?.()?.[0];
+  return track?.getSettings?.()?.facingMode ?? null;
+}
+
+/**
+ * True when the camera points at the user, so left and right are swapped.
+ * The one answer for the spoken side and for the guiding sound.
  * @returns {boolean}
  */
-function _isFrontFromStream(stream) {
-  const tracks = stream.getVideoTracks?.() ?? [];
-  if (tracks.length === 0) return false;
-  const settings = tracks[0].getSettings?.() ?? {};
-  return settings.facingMode === 'user';
+export function facesUser() {
+  return cameraFacesUser(_facing, { choice: _facingChoice });
+}
+
+/**
+ * Take the user's choice ("Camera faces me"). It applies from the next
+ * picture on and stays until it is changed; null goes back to the rule.
+ * @param {boolean|null} choice
+ */
+export function setFacesUser(choice) {
+  _facingChoice = typeof choice === 'boolean' ? choice : null;
 }
 
 /**
@@ -175,9 +185,10 @@ function _dispatchEvent(type, detail) {
  * @returns {object[]}
  */
 function _annotate(detections) {
+  const front = facesUser();
   return detections.map((det) => {
     const cx = det.box.x + det.box.w / 2;
-    return { ...det, side: toSide(cx, _isFrontCamera) };
+    return { ...det, side: toSide(cx, front) };
   });
 }
 
@@ -340,7 +351,7 @@ export async function init(config) {
   // We read the track settings NOW — after the stream is open — not from a
   // prior detect() result.  This handles laptops that report no facingMode
   // until the stream is active.
-  _isFrontCamera = _isFrontFromStream(_stream);
+  _facing = _reportedFacing(_stream);
 
   // ── Attach to video element ───────────────────────────────────────────────
 
@@ -513,7 +524,8 @@ export function _reset() {
   _stream = null;
   _video = null;
   _running = false;
-  _isFrontCamera = false;
+  _facing = null;
+  _facingChoice = null;
   _config = null;
   _failures = 0;
   _loopId += 1;

@@ -178,7 +178,7 @@ export function makeVideo() {
 }
 
 export function makeStream() {
-  const track = { stop() {}, getSettings: () => ({}) };
+  const track = { stop() {}, getSettings: () => ({ facingMode: 'environment' }) };
   return { getVideoTracks: () => [track], getTracks: () => [track] };
 }
 

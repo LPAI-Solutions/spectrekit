@@ -31,6 +31,7 @@ import * as net from '../../kit/net/index.js';
 import * as detectKit from '../../kit/detect/index.js';
 import * as seeKit from '../../kit/see/index.js';
 import * as speakKit from '../../kit/speak/index.js';
+import { bindFacingToggle } from '../../kit/see/facing.js';
 import { buildSentence } from '../../kit/see/sentence.js';
 import * as detailKit from '../../kit/see/detail.js';
 import { createFlorenceLoader } from '../../kit/see/transformers-loader.js';
@@ -281,6 +282,7 @@ export async function createApp(deps = {}) {
   uiMod.setDetailAvailable?.(Boolean(state.capabilities?.gpuReady));
   uiMod.bindDescribeButton(onDescribe);
   uiMod.bindSpeakToggle(onSpeakToggle);
+  const facingToggle = bindFacingToggle({ document: docRef, camera: cameraMod, storage: deps.storage });
   uiMod.bindDetailButton(onDetailRequest);
 
   seeTarget.addEventListener('kit:progress', onKitProgress);
@@ -486,6 +488,7 @@ export async function createApp(deps = {}) {
             eventTarget: cameraConfig.eventTarget ?? seeTarget,
           });
           state.cameraReady = true;
+          facingToggle.sync();
           // F12: the model has just finished loading for the first time.
           if (visionLoadSeen && !visionLoaded) firstWaitPending = true;
           if (visionLoadSeen) visionLoaded = true;

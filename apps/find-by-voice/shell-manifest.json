@@ -29,6 +29,7 @@
     "../../kit/detect/index.js",
     "../../kit/see/index.js",
     "../../kit/see/side.js",
+    "../../kit/see/facing.js",
     "../../kit/see/basic.js",
     "../../kit/see/spoken-names.js",
     "../../kit/see/transformers-loader.js",

@@ -39,6 +39,10 @@
 
 **Check before recording:** the numbers in the scene come from the build log (run 85) and the browser check; if the real-cup check changes the threshold, use what the build log says on the day.
 
+## Left and right in the recordings
+
+In scenes 1, 4 and 5 the laptop camera films the room, away from the person: switch **Camera faces me** off before recording. In the Lights Out scene the person sits in front of the camera: switch it on. A recording in which the app says the wrong side is not used.
+
 ## Shots to record (checklist)
 
 - [ ] **Fresh browser profile for every recording and live demo**, never one that had the apps before 3 Dec (finding F16: the change-over from an older offline copy is not reliable). The first visit needs the network once to download the models; then switch it off.

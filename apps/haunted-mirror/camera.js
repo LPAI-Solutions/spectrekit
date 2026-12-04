@@ -238,6 +238,16 @@ export function stop() {
   see.stop();
 }
 
+/** True when the camera points at the user (kit/see/facing.js). */
+export function facesUser() {
+  return see.facesUser();
+}
+
+/** The user's choice, or null for none. */
+export function setFacesUser(choice) {
+  see.setFacesUser(choice);
+}
+
 /**
  * Reset module state (basic detector cache). Test hook.
  * @internal

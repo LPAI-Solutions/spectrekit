@@ -133,10 +133,6 @@ export async function init(caps, config = {}) {
     runBasic = basicRun;
   }
 
-  // Track settings only (not frames): the guiding sound mirrors its pan for
-  // the front camera exactly as kit/see does.
-  _facingMode = stream?.getVideoTracks?.()?.[0]?.getSettings?.()?.facingMode ?? null;
-
   const videoEl =
     config.videoEl
     ?? (typeof globalThis.document?.getElementById === 'function'
@@ -164,11 +160,14 @@ export async function init(caps, config = {}) {
   }
 }
 
-let _facingMode = null;
+/** True when the camera points at the user (kit/see/facing.js). */
+export function facesUser() {
+  return see.facesUser();
+}
 
-/** facingMode of the live camera track ('user', 'environment' or null). */
-export function facingMode() {
-  return _facingMode;
+/** The user's choice, or null for none. */
+export function setFacesUser(choice) {
+  see.setFacesUser(choice);
 }
 
 /** Start the kit/see inference loop. */
@@ -178,7 +177,6 @@ export function start() {
 
 /** Stop the inference loop and release the camera. */
 export function stop() {
-  _facingMode = null;
   see.stop();
 }
 

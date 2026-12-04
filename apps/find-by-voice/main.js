@@ -77,6 +77,7 @@ import {
 } from './lights-out.js';
 import { formatHeardLine, parseDiagSwitch } from './heard-line.js';
 import { createSpeechWaiter } from './speech-wait.js';
+import { bindFacingToggle } from '../../kit/see/facing.js';
 
 // ─── Self-hosted transformers.js (browser only) ─────────────────────────────
 // Both paths are made by npm run vendor (scripts/vendor.mjs).
@@ -404,6 +405,7 @@ export async function createApp(deps = {}) {
   uiMod.populateObjectList?.(buildObjectChoices(toSpoken));
   uiMod.bindObjectList?.(onChoose, () => say(MESSAGES.listHint));
   uiMod.bindSpeakToggle(onSpeakToggle);
+  const facingToggle = bindFacingToggle({ document: docRef, camera: cameraMod, storage: deps.storage });
   uiMod.bindGuidanceToggle?.(onGuidanceToggle);
   docRef?.addEventListener?.('keydown', onKeyDown);
 
@@ -556,6 +558,7 @@ export async function createApp(deps = {}) {
           eventTarget: cfg.eventTarget ?? eventTarget,
         });
         state.cameraReady = true;
+        facingToggle.sync();
         // F12: the vision model has just finished loading for the first time.
         if (visionLoadSeen && !visionLoaded) firstFramePending = true;
         if (visionLoadSeen) visionLoaded = true;
@@ -823,8 +826,7 @@ export async function createApp(deps = {}) {
 
       if (best) {
         lastSeenAt = nowMs();
-        const facing = cameraMod.facingMode?.() ?? null;
-        const params = paramsFor(best.box, facing);
+        const params = paramsFor(best.box, cameraMod.facesUser?.() ?? false);
         if (player.update(params)) {
           say(MESSAGES.centred);
           onCentredReport();

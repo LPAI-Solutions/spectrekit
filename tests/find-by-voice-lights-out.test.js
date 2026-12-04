@@ -233,7 +233,7 @@ async function makeRig({ speakOn = true, guidanceOn = true } = {}) {
       async init() { log.camInit += 1; },
       start() {},
       stop() { log.camStop += 1; },
-      facingMode: () => 'environment',
+      facesUser: () => false,
     },
     mic: { async init() { log.micInit += 1; }, stop() { return Promise.resolve(); } },
     hear,
