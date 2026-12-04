@@ -267,9 +267,11 @@ describe('Tab sequence (AC-FV-38)', () => {
     assert.deepEqual(tabOrder(setup().root), FULL);
   });
 
-  it('the object list is announced as unavailable while a cycle runs, available when ready or after an error', () => {
+  // Team fix 3 Dec (by hand): a choice during a cycle switches the search, so
+  // the list is unavailable only while the models load.
+  it('the object list is announced as unavailable only while the models load', () => {
     const expected = {
-      loading: 'true', listening: 'true', confirming: 'true', searching: 'true',
+      loading: 'true', listening: 'false', confirming: 'false', searching: 'false',
       ready: 'false', error: 'false',
     };
     for (const [phase, value] of Object.entries(expected)) {

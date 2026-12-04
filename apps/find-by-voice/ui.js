@@ -138,10 +138,11 @@ export function applyUpdate(update = {}) {
       find.setAttribute('aria-busy', busy ? 'true' : 'false');
       if (!disabled && typeof find.focus === 'function') find.focus();
     }
-    // The object list stays a Tab stop; while a cycle runs a screen reader
-    // announces it as unavailable and choosing an entry does nothing.
+    // The object list stays a Tab stop. Team fix 3 Dec (by hand): a choice
+    // during a cycle now switches to that search, so the list is unavailable
+    // only while the models load at the start.
     const list = el('object-list');
-    if (list) list.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    if (list) list.setAttribute('aria-disabled', update.phase === 'loading' ? 'true' : 'false');
 
     // Lights Out starts a search like Find, so it is disabled with Find.
     // Stop is enabled only while a cycle runs.
@@ -359,19 +360,25 @@ export function populateObjectList(entries) {
  * a screen reader's activate gesture sends) chooses the option clicked.
  * The list is one Tab stop; the active option is named by
  * aria-activedescendant.
+ * Team fix 3 Dec (by hand): Enter or Space before any object was picked
+ * (no arrow key, no click yet) does not search for the first entry
+ * ("aeroplane"); it calls onUnpicked instead, so the app can say how to pick.
  * @param {(cls: string) => void} onChoose
+ * @param {() => void} [onUnpicked]
  */
-export function bindObjectList(onChoose) {
+export function bindObjectList(onChoose, onUnpicked) {
   const list = el('object-list');
   if (!list || typeof onChoose !== 'function') return;
 
   const options = () => Array.from(list.children ?? []);
   let active = 0;
+  let picked = false;
 
   const setActive = (index) => {
     const opts = options();
     if (opts.length === 0) return null;
     const next = Math.max(0, Math.min(opts.length - 1, index));
+    picked = true;
     opts[active]?.setAttribute('aria-selected', 'false');
     active = next;
     const opt = opts[next];
@@ -390,6 +397,10 @@ export function bindObjectList(onChoose) {
       case 'Enter':
       case ' ': {
         ev.preventDefault?.();
+        if (!picked) {
+          if (typeof onUnpicked === 'function') onUnpicked();
+          break;
+        }
         const cls = options()[active]?.getAttribute('data-class');
         if (cls) onChoose(cls);
         break;

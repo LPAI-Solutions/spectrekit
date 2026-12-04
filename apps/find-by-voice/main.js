@@ -100,9 +100,19 @@ const GUIDANCE_GRACE_MS = 1000;
 export const MESSAGES = Object.freeze({
   // REQ-FV-50 / REQ-FV-52: no example that is itself a valid command, so even
   // a recording of the app's own voice matches no object (REQ-FV-64).
-  prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.',
-  retry: 'I did not catch that. Say it again, like: find my, and then the thing.',
+  // Team fix 3 Dec (by hand): a clear start word at the end, so people know
+  // when the microphone listens. 'Start now.' matches no object.
+  prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.',
+  retry: 'I did not catch that. Say it again, like: find my, and then the thing. Start now.',
   unknown: 'I do not know that one.',
+  // Team fix 3 Dec (by hand): every listen came back empty, so 'I do not
+  // know that one.' would blame the word instead of the microphone or the
+  // speech recognition.
+  heardNothing: 'I heard nothing. Check the microphone, or choose the object from the list.',
+  // Team fixes 3 Dec (by hand): said while the speech recognition works, and
+  // when Enter is pressed on the object list before an object was picked.
+  oneMoment: 'One moment.',
+  listHint: 'Use the arrow keys to pick an object, then press Enter.',
   tooLong: 'Please say it in a short sentence, for example: find my cup.',
   declined: 'Okay. Press Find to try again.',
   stopped: 'Stopped.',
@@ -147,6 +157,23 @@ const NO_WORDS = new Set(['no', 'nope', 'nah']);
 function words(text) {
   if (typeof text !== 'string') return [];
   return text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+}
+
+/**
+ * The transcript of one listen, '' when nothing was said.
+ *
+ * Team fix 4 Dec, by hand: Whisper tiny.en writes "you" for silence and for
+ * plain noise (measured on three samples and on a silent microphone). So
+ * "you" on its own counts as nothing heard, and the app points to the
+ * microphone instead of saying "I do not know that one.". Only that final message depends on it: the "I heard: …" line still
+ * shows the transcript as it is.
+ *
+ * @param {{ text?: string }|null|undefined} heard
+ * @returns {string}
+ */
+export function heardText(heard) {
+  const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+  return /^you[.!?]*$/i.test(text) ? '' : text;
 }
 
 /**
@@ -220,7 +247,7 @@ async function loadTransformers() {
 // ─── Offline use (REQ-FV-47) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '15';
+export const OFFLINE_VERSION = '16';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -369,7 +396,7 @@ export async function createApp(deps = {}) {
   uiMod.bindStopButton?.(() => { cancelCycle(); });
   uiMod.bindButtonActivation?.(onAnyButton);
   uiMod.populateObjectList?.(buildObjectChoices(toSpoken));
-  uiMod.bindObjectList?.(onChoose);
+  uiMod.bindObjectList?.(onChoose, () => say(MESSAGES.listHint));
   uiMod.bindSpeakToggle(onSpeakToggle);
   uiMod.bindGuidanceToggle?.(onGuidanceToggle);
   docRef?.addEventListener?.('keydown', onKeyDown);
@@ -539,7 +566,7 @@ export async function createApp(deps = {}) {
    * the screen comes back first. The user's settings are restored by the
    * caller after its last message (restoreLightsSettings).
    */
-  function teardown(event) {
+  function teardown(event, { keepCamera = false } = {}) {
     lightsEvent(event);
     searchHandle?.cancel?.();
     searchHandle = null;
@@ -547,7 +574,10 @@ export async function createApp(deps = {}) {
     guidanceCleanup = null;
     for (const t of [...tickers]) t.stop();
     stopMic();
-    releaseCamera();
+    // Team fix 3 Dec: a list choice during a cycle keeps the camera, which
+    // the next search needs at once; stopping it while it was still starting
+    // made that search fail with "Listening failed." (seen in Chrome).
+    if (!keepCamera) releaseCamera();
   }
 
   // ── Cycle ends ─────────────────────────────────────────────────────────────
@@ -615,6 +645,24 @@ export async function createApp(deps = {}) {
     focusFind();
     offline?.release?.(); // a stop is not a result; the idle timer may run again
     return true;
+  }
+
+  /**
+   * End the running cycle like cancelCycle(), but silently and without
+   * moving the focus: the caller starts the next cycle at once (a list
+   * choice while the app is busy).
+   */
+  function switchCycleQuietly() {
+    if (state.phase === 'ready' || state.phase === 'loading') return;
+    cycle += 1;
+    confirmResolve?.('cancel');
+    teardown('escape', { keepCamera: true });
+    speakMod.cancel?.();
+    state.phase = 'ready';
+    state.targetClass = null;
+    state.targetSpokenName = null;
+    restoreLightsSettings();
+    offline?.release?.();
   }
 
   // ── Keyboard ───────────────────────────────────────────────────────────────
@@ -780,10 +828,20 @@ export async function createApp(deps = {}) {
   /**
    * An entry of the object list was chosen (REQ-FV-53): the same search as
    * a spoken match, without the microphone. Only the camera is opened.
-   * Ignored unless the app is ready, so a second activation does nothing.
+   * Team fix 3 Dec (by hand): a choice while the app is busy (asking,
+   * listening, confirming or already searching) is no longer dropped without
+   * a word. The running cycle ends quietly (as Escape ends it, without
+   * "Stopped.") and the search for the chosen object starts. While the
+   * models still load at the start, the app says "Still loading." instead.
    */
   async function onChoose(cls) {
-    if (state.phase !== 'ready' || !CLASS_SET.has(cls)) return;
+    if (!CLASS_SET.has(cls)) return;
+    if (state.phase === 'loading') {
+      say(MESSAGES.stillLoading);
+      return;
+    }
+    if (state.phase !== 'ready') switchCycleQuietly();
+    if (state.phase !== 'ready') return;
 
     // 'searching' from the start: Escape cancels while the camera loads.
     const token = beginCycle('searching');
@@ -858,15 +916,20 @@ export async function createApp(deps = {}) {
       // retry when nothing was heard or nothing matched. Both listens wait
       // until the app's own voice has finished and both accept cancel words.
       let result = null;
+      let heardAnything = false;
       for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
         say(attempt === 0 ? MESSAGES.prompt : MESSAGES.retry);
         await waitForOwnVoice();
         if (stale()) return afterStale();
 
-        const heard = await hearMod.listenOnce({ maxDurationMs: LISTEN_MAX_MS });
+        const heard = await hearMod.listenOnce({
+          maxDurationMs: LISTEN_MAX_MS,
+          onRecorded: () => { if (!stale()) say(MESSAGES.oneMoment); },
+        });
         if (stale()) return afterStale();
 
         const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+        if (heardText(heard)) heardAnything = true;
         if (isCancelWord(text)) {
           clearHeard();
           cancelCycle();
@@ -886,7 +949,7 @@ export async function createApp(deps = {}) {
         else showHeard(heard, text);
       }
       if (!result) {
-        endCycle(MESSAGES.unknown);
+        endCycle(heardAnything ? MESSAGES.unknown : MESSAGES.heardNothing);
         return;
       }
 

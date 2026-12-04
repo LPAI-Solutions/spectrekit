@@ -45,10 +45,16 @@ export const BASIC_MODEL = BASIC_MODELS.small;
 /**
  * Hearing models (kit/hear block).
  * Both run via the transformers.js automatic-speech-recognition
- * pipeline on WASM. The primary is Moonshine tiny int8; when it fails
- * to load (measured path: load 4.5 s, real-time factor 0.05 in Chrome on
- * an Intel laptop), the block falls back to Whisper tiny.en. The failure
+ * pipeline on WASM. The primary is Whisper tiny.en (q8); when it fails
+ * to load, the block falls back to Moonshine tiny int8. The failure
  * reason is logged to the console only.
+ *
+ * Why Whisper first (team, 3 Dec, by hand, not Kiro): on the same 60
+ * synthetic "find my ..." recordings (three voices), Moonshine tiny
+ * returned an empty text 17 times and Whisper tiny.en 0 times (54 of 60
+ * right after the word match, against 40 of 60); a real voice on a Mac
+ * also came back empty with Moonshine. Whisper writes "you" for silence;
+ * the word match turns that into no object.
  *
  * `name` is a readable label for the model (the tests check it against
  * the model that was loaded: AC-21 primary, AC-22 fallback).
@@ -59,17 +65,17 @@ export const BASIC_MODEL = BASIC_MODELS.small;
  * }}
  */
 export const HEAR_MODELS = {
-  /** Primary: Moonshine tiny int8 */
+  /** Primary: Whisper tiny.en */
   primary: {
-    id: 'onnx-community/moonshine-tiny-ONNX',
-    dtype: 'q8',
-    name: 'moonshine-tiny-int8',
-  },
-  /** Fallback: Whisper tiny.en */
-  fallback: {
     id: 'onnx-community/whisper-tiny.en',
     dtype: 'q8',
     name: 'whisper-tiny.en',
+  },
+  /** Fallback: Moonshine tiny int8 */
+  fallback: {
+    id: 'onnx-community/moonshine-tiny-ONNX',
+    dtype: 'q8',
+    name: 'moonshine-tiny-int8',
   },
 };
 

@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
 import {
+  heardText,
   createApp,
   isCancelWord,
   parseYesNo,
@@ -18,7 +19,7 @@ import {
   ERROR_MESSAGES,
 } from '../apps/find-by-voice/main.js';
 import * as ui from '../apps/find-by-voice/ui.js';
-import { COCO_CLASSES } from '../apps/find-by-voice/matcher.js';
+import { COCO_CLASSES, matchClass } from '../apps/find-by-voice/matcher.js';
 import { spokenName } from '../kit/see/spoken-names.js';
 import { search as realSearch } from '../apps/find-by-voice/search-loop.js';
 import { createDeferredRegistration } from '../kit/offline/register.js';
@@ -102,11 +103,12 @@ function makeHear(script = []) {
   const h = {
     calls: 0,
     script: [...script],
-    async listenOnce() {
+    async listenOnce(opts = {}) {
       h.calls += 1;
       const next = h.script.shift();
       if (next === undefined) return new Promise(() => {}); // hangs until stop
       if (next instanceof Error) throw next;
+      opts.onRecorded?.({ durationS: 1, peakPct: 50 }); // as kit/hear: before the transcription
       return { text: next, startMs: 0, endMs: 1 };
     },
   };
@@ -767,8 +769,8 @@ describe('deferred offline registration (F12)', () => {
 
 // ─── Tasks 11–14: the spoken path for blind users (REQ-FV-50 – REQ-FV-53) ───
 
-const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.';
-const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing.';
+const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.';
+const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing. Start now.';
 const TOO_LONG = 'Please say it in a short sentence, for example: find my cup.';
 
 describe('prompt and messages (REQ-FV-50, REQ-FV-51)', () => {
@@ -806,13 +808,14 @@ describe('automatic second listen (REQ-FV-52)', () => {
     const app = await r.create();
     r.find.keyDown('Enter'); // the only key press
     await settle();
-    assert.deepEqual(r.spoken.slice(0, 2), [PROMPT, RETRY]);
+    // Team fix 3 Dec: "One moment." after each recording.
+    assert.deepEqual(r.spoken.slice(0, 3), [PROMPT, MESSAGES.oneMoment, RETRY]);
     assert.equal(r.hear.calls, 2);
     assert.equal(app.state.phase, 'searching');
     assert.equal(r.log.searches[0].cfg.targetClass, 'cup');
   });
 
-  it('empty twice: "I do not know that one." and Find enabled and focused', async () => {
+  it('empty twice: "I heard nothing. …" (not "I do not know that one.") and Find enabled and focused', async () => {
     const r = rig({ script: ['', ''] });
     const app = await r.create();
     r.find.keyDown('Enter');
@@ -820,10 +823,29 @@ describe('automatic second listen (REQ-FV-52)', () => {
     await settle();
     assert.equal(r.hear.calls, 2);
     assert.equal(r.spoken.filter((s) => s === RETRY).length, 1, 'asked once');
-    assert.equal(r.region.textContent, MESSAGES.unknown);
-    assert.equal(r.spoken.at(-1), 'I do not know that one.');
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
+    assert.equal(r.spoken.at(-1), 'I heard nothing. Check the microphone, or choose the object from the list.');
     assert.equal(app.state.phase, 'ready');
     assertEnabledFocused(r);
+  });
+
+  it('silence that Whisper writes as "you" twice: "I heard nothing. …", and a real answer still counts', async () => {
+    const r = rig({ script: ['you', 'You.'] });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.hear.calls, 2);
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
+    assert.equal(app.state.phase, 'ready');
+  });
+
+  it('heardText: "you" alone is nothing; everything else is kept', () => {
+    assert.equal(heardText({ text: 'you', peakPct: 12 }), '');
+    assert.equal(heardText({ text: ' You. ', peakPct: 3 }), '');
+    assert.equal(heardText({ text: 'Thank you', peakPct: 0 }), 'Thank you');
+    assert.equal(heardText({ text: ' find you a cup ', peakPct: 40 }), 'find you a cup');
+    assert.equal(heardText({ text: 'find my remote' }), 'find my remote');
+    assert.equal(heardText(null), '');
   });
 
   it('no match first (null), then a match: searches for the second answer', async () => {
@@ -1033,18 +1055,51 @@ describe('object list (REQ-FV-53)', () => {
     assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
   });
 
-  it('while a cycle runs, a choice does nothing; the list is aria-disabled', async () => {
+  // Team fix 3 Dec (by hand): a choice during a cycle is no longer dropped.
+  it('while the app listens, a click on an entry ends the listen quietly and searches for that entry', async () => {
     const r = rig();
     const app = await r.create();
     assert.equal(r.list.getAttribute('aria-disabled'), 'false');
     r.find.keyDown('Enter');
     await settle();
     assert.equal(app.state.phase, 'listening');
-    assert.equal(r.list.getAttribute('aria-disabled'), 'true');
+    assert.equal(r.list.getAttribute('aria-disabled'), 'false', 'the list stays available');
     r.list.click(optionFor(r, 'cup'));
     await settle();
-    assert.equal(app.state.phase, 'listening');
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(r.log.searches.length, 1);
+    assert.equal(app.state.targetClass, 'cup');
+    assert.ok(!r.spoken.includes(MESSAGES.stopped), 'no "Stopped." for a switch');
+    assert.equal(r.log.camStop ?? 0, 0, 'the camera is kept for the new search (stopping it while it started broke the search in Chrome)');
+  });
+
+  it('while a list search runs, a click on a second entry switches the search to it', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.click(optionFor(r, 'cup'));
+    await settle();
+    assert.equal(app.state.targetClass, 'cup');
+    r.list.click(optionFor(r, 'book'));
+    await settle();
+    assert.equal(app.state.phase, 'searching');
+    assert.equal(app.state.targetClass, 'book');
+    assert.equal(r.log.searches.length, 2);
+    assert.equal(r.log.searches[0].cancelled, true, 'the first search was stopped');
+  });
+
+  it('Enter on the list before any entry was picked does not search for the first entry; it says how to pick', async () => {
+    const r = rig();
+    const app = await r.create();
+    r.list.keyDown('Enter');
+    await settle();
+    assert.equal(app.state.phase, 'ready');
     assert.equal(r.log.searches.length, 0);
+    assert.equal(r.spoken.at(-1), MESSAGES.listHint);
+    r.list.keyDown('ArrowDown');
+    r.list.keyDown('Enter');
+    await settle();
+    assert.equal(app.state.phase, 'searching', 'after an arrow key Enter chooses');
+    assert.equal(r.log.searches.length, 1);
   });
 
   it('Escape cancels a search started from the list; Find is enabled and focused', async () => {
@@ -1094,5 +1149,28 @@ describe('object list (REQ-FV-53)', () => {
     await settle();
     assert.equal(r.log.searches[1].cfg.targetClass, 'cup');
     assert.equal(r.hear.calls, 1);
+  });
+});
+
+// ─── Team fixes 3 Dec (by hand, not Kiro) ───────────────────────────────────
+
+describe('team fixes 3 Dec: "One moment." and a choice while loading', () => {
+  it('after each recording of the Find listen the app says "One moment." before the next message', async () => {
+    const r = rig({ script: ['', 'find my cup'] });
+    await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    const i = r.spoken.indexOf(MESSAGES.oneMoment);
+    assert.ok(i > 0, 'said after the prompt');
+    assert.equal(r.spoken.filter((s) => s === MESSAGES.oneMoment).length, 2, 'once per listen');
+    assert.ok(r.spoken.indexOf(RETRY) > i, 'the retry comes after it');
+  });
+
+  it('the prompt and the retry end with "Start now.", and none of the new texts names an object', () => {
+    assert.ok(MESSAGES.prompt.endsWith('Start now.'));
+    assert.ok(MESSAGES.retry.endsWith('Start now.'));
+    for (const t of [MESSAGES.prompt, MESSAGES.retry, MESSAGES.oneMoment, MESSAGES.listHint, MESSAGES.heardNothing]) {
+      assert.ok(!matchClass(t)?.cls, t);
+    }
   });
 });

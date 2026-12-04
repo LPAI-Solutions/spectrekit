@@ -683,8 +683,8 @@ describe('AC-FV-88: kit/speak keeps its API and gains whenIdle() and pendingChar
 // ─── AC-FV-89: the two shorter prompts ──────────────────────────────────────
 
 describe('AC-FV-89: prompt and retry (REQ-FV-50, REQ-FV-52)', () => {
-  const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing.';
-  const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing.';
+  const PROMPT = 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.';
+  const RETRY = 'I did not catch that. Say it again, like: find my, and then the thing. Start now.';
 
   it('are exactly the texts of the requirements', () => {
     assert.equal(MESSAGES.prompt, PROMPT);
