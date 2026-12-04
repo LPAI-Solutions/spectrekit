@@ -54,7 +54,7 @@ Open https://lpai-solutions.github.io/spectrekit/. Then:
 2. Wait for the one-time download. The page says when it is ready.
 3. Press **Enter**. Haunted Mirror describes the picture; Find by Voice asks what you are looking for.
 
-Screen readers: tested path for NVDA and VoiceOver in `docs/screen-reader-test-path.md`.
+Screen readers: a step-by-step test path for NVDA and VoiceOver is in `docs/screen-reader-test-path.md`. Its log is still empty: nobody has walked through all steps yet.
 
 ## Spec → task → test → hook: one real example
 

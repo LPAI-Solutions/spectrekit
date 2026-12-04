@@ -32,15 +32,15 @@ Turn off the monitor or close your eyes for steps 3 to 9. Use only the keyboard 
 1. **Open the page.** Pass: title and heading tell you which app it is; the safety text is readable as in Haunted Mirror step 2.
 2. **Focus.** Pass: the focus is on **Find**, read as "Find, button".
 3. **Microphone and camera.** Press Enter. Pass: the explanation before the requests says that sound and picture stay on the device; both browser dialogs can be answered by keyboard.
-4. **Ask.** When you hear the prompt, say "Find my cup". Pass: the app repeats what it is looking for ("Looking for cup.") in voice and in the live region.
-5. **Found.** Turn the camera slowly until the cup is in view. Pass: you hear "Cup, to your left" (or front, or right), and the side is correct. Move the camera; the side is said again only when it changes, not every second.
+4. **Ask.** When the prompt has ended with "Start now.", say "Find my remote". Pass: you hear "One moment.", then the app repeats what it is looking for ("Looking for remote.") in voice and in the live region.
+5. **Found.** Turn the camera slowly until the remote is in view. Pass: you hear "Remote, to your left" (or front, or right), and the side is correct. Move the camera; the side is said again only when it changes, not every second.
 6. **Unknown word.** Start again and say "Find my keys". Pass: "I do not know that one." The app does not pretend to search.
 7. **Unsure match.** Say a word that sounds close to two objects, or speak unclearly. Pass: the app asks back ("Did you mean cup?") and you can answer by voice or with a key.
 8. **Cancel.** During a search press Escape, then try again and say "stop". Pass: the search stops at once, with a short confirmation.
 9. **Time limit.** Search for something that is not in the room. Pass: after the time limit you hear "I could not see it yet. Try turning slowly."
 10. **No sound only.** Pass: every message you heard from the app voice is also in the live region, and nothing is shown only by colour.
 11. **Offline.** Turn off Wi-Fi, reload, repeat step 4 and 5. Pass: it still works.
-12. **Guiding sound (optional, only if built).** With headphones, search for the cup and move the camera. Pass: the sound comes from the side where the cup is, beats faster as the cup gets central, ends with a final tone and "Right in front of you."; there is no sound while the cup is out of view; the switch turns it off; with "Speak results" off it is silent.
+12. **Guiding sound (optional, only if built).** With headphones, search for the remote and move the camera. Pass: the sound comes from the side where the remote is, beats faster as the remote gets central, ends with a final tone and "Right in front of you."; there is no sound while the remote is out of view; the switch turns it off; with "Speak results" off it is silent.
 
 ## Log
 
