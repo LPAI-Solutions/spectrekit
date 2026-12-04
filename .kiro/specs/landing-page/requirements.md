@@ -34,7 +34,7 @@ first screen and SHALL come before the two app links in the markup.
 **REQ-LP-5** Below the first screen, the page SHALL show in this order: the
 sentence "Works offline after the first visit; the counter on each page shows
 0 requests." (`id="offline-note"`), the download note (`id="download-note"`,
-with the measured numbers: about 53 MB for Haunted Mirror, about 32 MB for
+with the measured numbers: about 53 MB for Haunted Mirror, about 44 MB for
 the speech model of Find by Voice), and the source-code link
 (`id="source-link"`).
 

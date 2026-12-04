@@ -18,13 +18,13 @@ Turn off the monitor or close your eyes for steps 3 to 9. Use only the keyboard 
 2. **Safety text.** Read through the page with the arrow keys (NVDA: down arrow; VoiceOver: VO + right arrow). Pass: you hear "Not a mobility aid. Do not use it to identify medication or cross streets." before the camera starts.
 3. **Focus.** Without pressing Tab, the focus is on the **Describe** button. Pass: the screen reader says "Describe, button".
 4. **Camera permission.** Press Enter. The browser asks for the camera. Pass: the explanation before the request told you what will be asked and why; the browser dialog can be answered by keyboard.
-5. **Loading.** Pass: you hear progress or a "loading" message, and later "ready". You never wait in silence for more than 10 seconds without knowing why.
+5. **Loading.** The models load after the first key press. Pass: you hear "Loading the vision model. The first time takes up to a minute.", then "Still loading." while it takes longer, and then the description. There is no separate "ready" message. You never wait in silence for more than 10 seconds without knowing why.
 6. **Describe.** Point the camera at a table with a cup. If the laptop is turned to the room, first Tab to "Camera faces me" and switch it off with Space. Press Enter. Pass: the side is correct, and you hear the sentence once from the app voice, and the screen reader reads the same sentence from the live region. They must not talk over each other in a way that makes either one unclear. Note what you heard.
 7. **Space.** Press Space on the Describe button. Pass: same as step 6.
 8. **Nothing found.** Point the camera at a blank wall. Pass: you hear a clear "nothing recognised" message, not silence.
 9. **Speech toggle.** Find the "Speak results" switch with Tab, turn it off. Press Describe. Pass: no app voice, but the screen reader still reads the sentence.
-10. **Detail (WebGPU only).** Tab to **Detail**. Pass: on a device without WebGPU the button says why it is not available; with WebGPU you hear that the large download starts and how big it is before it starts.
-11. **Network counter.** Tab to the counter. Pass: it is read as text, for example "Network requests since ready: 0".
+10. **Detail (WebGPU only).** Tab to **Detail**. Pass: with WebGPU the button is read with its download size, "Detail (357 MB)", before you press it. On a device without WebGPU there is no Detail button.
+11. **Network counter.** Tab to the counter at the end of the page. Pass: it is read as text, for example "Since load: 0 requests".
 12. **Offline.** Turn off Wi-Fi, reload. Pass: the page loads and step 6 works.
 
 ## Find by Voice

@@ -116,7 +116,7 @@ describe('index.html (landing page): static accessibility checks', () => {
     assert.ok(text.includes(SAFETY));
     assert.ok(text.includes('Camera and voice never leave your device.'));
     assert.ok(text.includes('about 53 MB for Haunted Mirror'));
-    assert.ok(text.includes('about 32 MB for the speech model of Find by Voice'));
+    assert.ok(text.includes('about 44 MB for the speech model of Find by Voice'));
   });
 
   it('every link has a non-empty name; the two app links are exact and relative', () => {

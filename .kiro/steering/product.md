@@ -7,8 +7,8 @@ inclusion: always
 SpectreKit is a browser-only template for hearing, seeing and speaking AI.
 Camera and voice never leave the device. One-time model download from
 Hugging Face, then fully offline. Measured: basic mode 53.2 MB (including the
-offline files), speech model 32.1 MB, optional detail model about 223 MB
-(loads only on request).
+offline files), speech model 43.5 MB, optional detail model about 357 MB
+(loads only on request). Sizes corrected by the team on 4 Dec, not by Kiro.
 
 ## Purpose
 

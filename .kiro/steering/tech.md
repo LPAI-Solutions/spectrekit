@@ -19,7 +19,7 @@ inclusion: always
 |---|---|---|
 | see detail | Florence-2-base-ft q4f16 (transformers.js v4, WebGPU only) | none, basic mode is the fallback |
 | see basic | D-FINE small `onnx-community/dfine_s_coco-ONNX` q8 11.2 MB (transformers.js v4, WASM, 80 COCO classes, threshold 0.5); for slow devices swap to D-FINE nano `onnx-community/dfine_n_coco-ONNX` fp32 15.3 MB threshold 0.3 — one-line change in `kit/config.js`, no automatic switching | always available |
-| hear | Moonshine tiny int8 | Whisper tiny.en |
+| hear | Whisper tiny.en (order changed by the team on 4 Dec, not Kiro) | Moonshine tiny int8 |
 | speak | browser speechSynthesis with `localService: true` | none: without a local voice the apps show the text and say so once |
 
 ## WebGPU detection
