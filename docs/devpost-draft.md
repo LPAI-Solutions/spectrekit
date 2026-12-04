@@ -12,7 +12,7 @@ A small kit that sees, hears and speaks, for blind and low-vision people. Your c
 
 ## In short (first screen)
 
-- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests once loaded.
+- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload.
 - **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1254 tests, 75 properties, green 10 times in a row.
 - **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes to the speech model and the object list are by hand and marked as such.
 
@@ -29,7 +29,7 @@ SpectreKit is a skeleton with three blocks: **see**, **hear** and **speak**. We 
 
 No blind or low-vision person has tested the apps yet; so far only the team has.
 
-No account, no server, no tracking. A network counter on the page shows every request; after the first load it stays at zero, and the apps work offline (checked for both apps in Chrome).
+No account, no server, no tracking. A network counter on the page shows every request. After the first visit the apps work offline, and after an offline reload the counter shows zero (checked for both apps in Chrome).
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 
