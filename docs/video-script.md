@@ -14,7 +14,7 @@
 | 6 | 1:09–1:24 | **Find by Voice** from the key press to the answer, one take, not cut, with a clock in the picture. | App: "What are you looking for? Start now." User: "Find my cup." App: "Looking for cup." "Cup, in front of you, far." |
 | 7 | 1:24–1:39 | **Offline:** Haunted Mirror is reloaded without a connection, answers again, and the counter shows "Since load: 0 requests". | "Now, cut the line. It can still see." |
 | 8 | 1:39–2:03 | **Kiro:** specs, task list, the hook that blocked a third-party address, numbers. The last line says that the fixes after run 95 were made outside Kiro by our team with our own AI assistant. | "Kiro began with a plan. Then, one task at a time. And if it breaks the rules … Every mistake is in the build log." |
-| 9 | 2:03–2:14 | Safety text: "Not a mobility aid. Do not use it to identify medication or cross streets." Then: "Not yet tested by blind or low-vision people." | "This does not replace your cane. That is our next step." |
+| 9 | 2:03–2:14 | Safety text: "Not a mobility aid. Do not use it to identify medication or cross streets." Then: "Not yet tested by blind or low-vision people." | "This does not replace your cane. Testing with blind people comes next." |
 | 10 | 2:14–2:25 | A door opens to golden light. SPECTREKIT, links to the demo and the code. | Music. |
 | 11 | 2:25–2:29 | The ghost comes up, credits. | Ghost: "Um. Have you seen my cup?" |
 
