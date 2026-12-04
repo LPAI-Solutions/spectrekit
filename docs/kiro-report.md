@@ -13,7 +13,7 @@
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice, Grandma's Tapes (cancelled later), one bugfix spec |
 | Tasks done | landing page 10 of 10, kit 16 of 17, Haunted Mirror 13 of 14, Find by Voice 17 of 22 (later tasks came from the team's browser findings, the review and the voice measurements). The open ones are built and their tests are green, but each still has a step for the team with a real browser or a real person (a real cup, a real voice, the change-over from an old copy, F16); a task is ticked only after that step |
-| Tests | 1299, all green in 10 runs in a row; 78 of them are fast-check properties. 1247 were there after run 95, 52 came with the later changes made outside Kiro |
+| Tests | 1316, all green in 10 runs in a row; 78 of them are fast-check properties. 1247 were there after run 95, 69 came with the later changes made outside Kiro |
 | Hooks | 5 (2 that block, 1 that adds the model size table to each prompt, 2 that remind a human) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |

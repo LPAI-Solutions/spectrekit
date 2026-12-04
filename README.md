@@ -84,7 +84,7 @@ The offline promise above, traced through what Kiro built:
 | Built with Kiro | |
 |---|---|
 | Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1299 tests** in total, **78** of them property tests, green 10 times in a row |
+| Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1316 tests** in total, **78** of them property tests, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -95,7 +95,7 @@ The offline promise above, traced through what Kiro built:
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 1299 tests at the time of writing
+npm test           # node --test, 1316 tests at the time of writing
 ```
 
 Serve the repository with any static web server (for example `python3 -m http.server`) and open `apps/haunted-mirror/` or `apps/find-by-voice/`. The GitHub Pages workflow in `.github/workflows/pages.yml` builds the same files for the hosted demo.

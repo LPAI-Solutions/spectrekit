@@ -13,7 +13,7 @@ A small kit that sees, hears and speaks, for blind and low-vision people. Your c
 ## In short (first screen)
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload. The first visit to Haunted Mirror downloads 53.2 MB; we have not timed the first sentence with the current version.
-- **Property-based tests:** each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. 1299 tests in total, 78 of them property tests, green 10 times in a row.
+- **Property-based tests:** each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. 1316 tests in total, 78 of them property tests, green 10 times in a row.
 - **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes (speech model, object list, shorter question, left and right on laptops) were made by our team with our own AI assistant, outside Kiro, and are marked as such.
 
 ## Inspiration
@@ -53,7 +53,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 ## Accomplishments that we're proud of
 
-- 1299 tests, green ten times in a row, with a fast-check test for each numbered correctness property in the specs.
+- 1316 tests, green ten times in a row, with a fast-check test for each numbered correctness property in the specs.
 - After the first visit both apps reload and work with the network switched off, and the counter on the page shows 0 requests.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 
