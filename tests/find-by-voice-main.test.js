@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
 import {
+  heardText,
   createApp,
   isCancelWord,
   parseYesNo,
@@ -826,6 +827,25 @@ describe('automatic second listen (REQ-FV-52)', () => {
     assert.equal(r.spoken.at(-1), 'I heard nothing. Check the microphone, or choose the object from the list.');
     assert.equal(app.state.phase, 'ready');
     assertEnabledFocused(r);
+  });
+
+  it('silence that Whisper writes as "you" twice: "I heard nothing. …", and a real answer still counts', async () => {
+    const r = rig({ script: ['you', 'You.'] });
+    const app = await r.create();
+    r.find.keyDown('Enter');
+    await settle();
+    assert.equal(r.hear.calls, 2);
+    assert.equal(r.region.textContent, MESSAGES.heardNothing);
+    assert.equal(app.state.phase, 'ready');
+  });
+
+  it('heardText: "you" alone is nothing; everything else is kept', () => {
+    assert.equal(heardText({ text: 'you', peakPct: 12 }), '');
+    assert.equal(heardText({ text: ' You. ', peakPct: 3 }), '');
+    assert.equal(heardText({ text: 'Thank you', peakPct: 0 }), 'Thank you');
+    assert.equal(heardText({ text: ' find you a cup ', peakPct: 40 }), 'find you a cup');
+    assert.equal(heardText({ text: 'find my remote' }), 'find my remote');
+    assert.equal(heardText(null), '');
   });
 
   it('no match first (null), then a match: searches for the second answer', async () => {

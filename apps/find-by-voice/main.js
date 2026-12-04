@@ -160,6 +160,23 @@ function words(text) {
 }
 
 /**
+ * The transcript of one listen, '' when nothing was said.
+ *
+ * Team fix 4 Dec, by hand: Whisper tiny.en writes "you" for silence and for
+ * plain noise (measured on three samples and on a silent microphone). So
+ * "you" on its own counts as nothing heard, and the app points to the
+ * microphone instead of saying "I do not know that one.". Only that final message depends on it: the "I heard: …" line still
+ * shows the transcript as it is.
+ *
+ * @param {{ text?: string }|null|undefined} heard
+ * @returns {string}
+ */
+export function heardText(heard) {
+  const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
+  return /^you[.!?]*$/i.test(text) ? '' : text;
+}
+
+/**
  * True for an utterance that is only a cancel word ("stop", "Cancel.",
  * "quit please"). "stop sign" is a class name and is not a cancel.
  * @param {string} text
@@ -912,7 +929,7 @@ export async function createApp(deps = {}) {
         if (stale()) return afterStale();
 
         const text = typeof heard?.text === 'string' ? heard.text.trim() : '';
-        if (text) heardAnything = true;
+        if (heardText(heard)) heardAnything = true;
         if (isCancelWord(text)) {
           clearHeard();
           cancelCycle();
