@@ -12,7 +12,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 ![The SpectreKit start page at night: a ghost with a lantern in a dark room, the safety text, and two large buttons for Haunted Mirror and Find by Voice](docs/media/landing-page-trick.png)
 
-*The start page in the default "Trick" look (real browser screenshot, 1280×720). A short clip of Lights Out follows with the video.*
+*The start page in the default "Trick" look (real browser screenshot, 1280×720).*
 
 **Not a mobility aid. Do not use it to identify medication or cross streets.**
 
