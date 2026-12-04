@@ -43,6 +43,8 @@
 
 In scenes 1, 4 and 5 the laptop camera films the room, away from the person: switch **Camera faces me** off before recording. In the Lights Out scene the person sits in front of the camera: switch it on. A recording in which the app says the wrong side is not used. "In front of you" is the middle third of the picture: where the app should say left or right, the object must be clearly in the outer third.
 
+Keep the objects clearly closer than 1.5 metres to the camera, about 50 to 80 cm (a planning value, not measured): on 4 Dec, in a test by one person with the built-in camera of a laptop, Find by Voice did not find a small object (an apple) from about 1.5 metres away. Try the distance before recording.
+
 ## Shots to record (checklist)
 
 - [ ] **Fresh browser profile for every recording and live demo**, never one that had the apps before 3 Dec (finding F16: the change-over from an older offline copy is not reliable). The first visit needs the network once to download the models; then switch it off.
