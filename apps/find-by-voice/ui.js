@@ -207,11 +207,17 @@ export function bindFindButton(onFind) {
   if (!btn || typeof onFind !== 'function') return;
 
   let keyboardActivated = false;
+  let forget = null;
 
   btn.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault?.();
+    // Absorb a click of this key press, but not a later one: the button is
+    // disabled during the cycle, so it may never get the keyup.
     keyboardActivated = true;
+    clearTimeout(forget);
+    forget = setTimeout(() => { keyboardActivated = false; }, 500);
+    if (ev.repeat) return; // the key is held down
     onFind();
   });
 

@@ -28,9 +28,6 @@ export const ENDING_EVENTS = Object.freeze([
   'centred', 'timeout', 'escape', 'button', 'error',
 ]);
 
-/** Events that also end the search itself (the others leave it running). */
-export const CYCLE_ENDING_EVENTS = Object.freeze(['timeout', 'escape', 'error']);
-
 /** @returns {{shown: boolean, running: boolean}} */
 export function initialLightsState() {
   return { shown: false, running: false };

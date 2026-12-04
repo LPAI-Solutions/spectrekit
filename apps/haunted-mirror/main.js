@@ -115,6 +115,10 @@ async function loadTransformersModule() {
     const mod = await import(TRANSFORMERS_SRC);
     if (mod?.env) {
       configureModelEnv(mod.env, { offline: !globalThis.navigator?.onLine });
+      // Here, not only on the camera path: transformers.js starts with a CDN
+      // as wasmPaths, and Detail can be pressed before the first Describe.
+      const wasm = mod.env.backends?.onnx?.wasm;
+      if (wasm) wasm.wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
     }
     return mod;
   } catch (err) {
@@ -126,7 +130,7 @@ async function loadTransformersModule() {
 // ─── Offline use (REQ-HM-42) ────────────────────────────────────────────────
 
 /** Same value as "version" in shell-manifest.json (tests keep them equal). */
-export const OFFLINE_VERSION = '10';
+export const OFFLINE_VERSION = '11';
 
 /** The app's own worker, relative to the page. */
 export { OFFLINE_SW_URL };
@@ -158,10 +162,6 @@ export function registerOfflineWorker(opts = {}) {
 async function browserCameraConfig(seeTarget) {
   const wasmPaths = new URL('../../onnx-wasm/', import.meta.url).href;
   const transformers = await loadTransformersModule();
-  if (transformers?.env) {
-    const wasm = transformers.env.backends?.onnx?.wasm;
-    if (wasm) wasm.wasmPaths = wasmPaths;
-  }
   return {
     eventTarget: seeTarget,
     wasmPaths,
@@ -179,7 +179,11 @@ async function browserCameraConfig(seeTarget) {
 function defaultBoot(cfg) {
   return boot({
     ...cfg,
-    blocks: { net, detect: detectKit, speak: speakKit },
+    blocks: {
+      net,
+      detect: { detect: () => detectKit.detect({ camera: false }) },
+      speak: speakKit,
+    },
   });
 }
 
