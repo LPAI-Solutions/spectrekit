@@ -14,7 +14,7 @@
  * Queue: max depth 2 (REQ-22, AC-28). When full, the oldest pending entry
  *   is cancelled before the new one is enqueued.
  *
- * Topics (team change 4 Dec 2026, outside Kiro, with Claude): a text may carry
+ * Topics (team change 4 Dec 2026, outside Kiro, with our AI assistant): a text may carry
  *   a topic, e.g. 'direction'. A newer text of the same topic replaces the
  *   ones that still wait, so nothing outdated is spoken later. The one that
  *   is already playing is not cut off.

@@ -8,7 +8,7 @@
  *
  * Browser fixes F3 and F9 stay: after an error Describe is enabled, not
  * aria-busy and focused (phase ready, not a dead error phase).
- * Hand-written fakes only; no jsdom.
+ * Purpose-built fakes only; no jsdom.
  * → REQ-HM-27 … REQ-HM-30 / AC-HM-28 … AC-HM-31, P-HM-1, P-HM-2
  */
 

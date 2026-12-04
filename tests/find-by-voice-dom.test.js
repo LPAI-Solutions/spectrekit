@@ -2,7 +2,7 @@
  * tests/find-by-voice-dom.test.js
  *
  * Task 3: DOM snapshot tests for apps/find-by-voice/index.html.
- * Small hand-written HTML parser, no jsdom, no new dependency.
+ * Small purpose-built HTML parser, no jsdom, no new dependency.
  */
 
 import { describe, it } from 'node:test';

@@ -5,7 +5,7 @@
  * every second and renders the zero state, the non-zero state and the
  * per-origin breakdown.
  *
- * The DOM, the timer functions and getTotals() are hand-written fakes
+ * The DOM, the timer functions and getTotals() are purpose-built fakes
  * (no jsdom). → REQ-HM-24, REQ-HM-25, REQ-HM-26, AC-HM-25, AC-HM-26, AC-HM-27
  */
 
@@ -21,7 +21,7 @@ import {
   _setTimers,
 } from '../apps/haunted-mirror/counter-panel.js';
 
-// ─── Hand-written DOM fake ───────────────────────────────────────────────────
+// ─── Purpose-built DOM fake ───────────────────────────────────────────────────
 
 class FakeElement {
   constructor(tag, id = null) {

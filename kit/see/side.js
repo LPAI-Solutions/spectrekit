@@ -50,7 +50,7 @@ export const SIDE_MARGIN = 0.03;
 /**
  * toSide() with some play at the two borders: near a border the previous side
  * stays, so an object held there does not flip between two sides (team change
- * 4 Dec 2026, outside Kiro, with Claude).
+ * 4 Dec 2026, outside Kiro, with our AI assistant).
  *
  * @param {number} cx
  * @param {boolean} isFrontCamera

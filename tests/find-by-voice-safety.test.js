@@ -5,7 +5,7 @@
  *
  * Two layers:
  *   1. Static checks on index.html, styles.css and the app scripts.
- *   2. Runtime checks with a hand-written DOM fake: walk loading, ready,
+ *   2. Runtime checks with a purpose-built DOM fake: walk loading, ready,
  *      listening, confirming, searching and error through the real
  *      createApp/ui.js, and run arbitrary applyUpdate sequences (P-FV-5
  *      analogue of P-HM-4).

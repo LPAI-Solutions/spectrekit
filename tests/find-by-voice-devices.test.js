@@ -3,7 +3,7 @@
  *
  * Task 4 — apps/find-by-voice/camera.js and mic.js: getUserMedia
  * constraints, error-key mapping, stream hand-over.
- * All browser objects are hand-written fakes.
+ * All browser objects are purpose-built fakes.
  * → REQ-FV-8, REQ-FV-10, AC-FV-8, AC-FV-9, AC-FV-35
  */
 

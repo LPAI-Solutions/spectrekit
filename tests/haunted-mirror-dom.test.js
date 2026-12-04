@@ -2,7 +2,7 @@
  * tests/haunted-mirror-dom.test.js
  *
  * Task 1 — DOM snapshot tests for apps/haunted-mirror/index.html.
- * Uses a small hand-written HTML parser (no jsdom, no new dependency).
+ * Uses a small purpose-built HTML parser (no jsdom, no new dependency).
  * Covers: safety text present and static, Describe is a <button>,
  * result region aria-live="assertive", mode badge aria-live="polite",
  * camera explainer, video attributes, counter panel, speak toggle,

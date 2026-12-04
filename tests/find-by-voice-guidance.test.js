@@ -1,7 +1,7 @@
 /**
  * Tests for apps/find-by-voice/guidance.js, guidance-player.js and the
  * guiding-sound wiring in main.js (task 8).
- * Node only: pure functions with fast-check, hand-written Web Audio and DOM
+ * Node only: pure functions with fast-check, purpose-built Web Audio and DOM
  * fakes. Hearing the sound and the pan direction through headphones is a
  * team step in the browser check (see tasks.md task 8).
  */

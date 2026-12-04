@@ -2,7 +2,7 @@
  * tests/find-by-voice-ui.test.js
  *
  * Task 4 — apps/find-by-voice/ui.js and counter-panel.js.
- * DOM, sessionStorage and timers are hand-written fakes (no jsdom).
+ * DOM, sessionStorage and timers are purpose-built fakes (no jsdom).
  * → REQ-FV-3, REQ-FV-11, REQ-FV-12, REQ-FV-34, AC-FV-30, AC-FV-31, AC-FV-33
  */
 

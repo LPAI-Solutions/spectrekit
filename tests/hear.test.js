@@ -490,7 +490,7 @@ describe('kit/hear — init errors', () => {
   });
 });
 
-// ─── Team fix 3 Dec (outside Kiro, with Claude): onRecorded ─────────────────────────
+// ─── Team fix 3 Dec (outside Kiro, with our AI assistant): onRecorded ─────────────────────────
 
 describe('listenOnce onRecorded (team fix 3 Dec)', () => {
   beforeEach(_reset);

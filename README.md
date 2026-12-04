@@ -4,6 +4,8 @@
 
 SpectreKit is a small kit for apps that see, hear and speak, for blind and low-vision people. Everything runs in the browser: no account, no server, no tracking. **After the first visit both apps work offline**, and a network counter on the page proves it: after an offline reload it shows **"Since load: 0 requests"** (checked in Chrome for both apps, `docs/browser-check-haunted-mirror-2026-12-01.md`).
 
+**AI in the making, not in the use:** Kiro wrote most of the code; our own AI assistant helped our team with the rest of the code, the checks and the texts. It is not part of the apps. When you use them, recognition and speech run on your device and no online AI service is involved; the browser only downloads the models once, before their first use.
+
 **Who it is for, honestly:** people who cannot see the picture and want to know what is in front of the camera, or where a common object is. So far only the team has tried the apps (with a muted browser, test pictures and screen-reader checks, and on 4 Dec two runs of Find by Voice by one person on a laptop with the real camera, before the question was shortened: the app spoke and recognised the object, but it said "to your right" for a bottle in the left hand, and the person found it quite slow; both led to changes the same day, see below; after them, the same person held an object in the middle, on the right and on the left, in two searches, and the app said the side correctly); **no blind or low-vision person has tested them yet.** The numbers below are our own measurements.
 
 **Demo:** https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop). Or [run it locally](#run-it-locally).
@@ -99,7 +101,7 @@ Serve the repository with any static web server (for example `python3 -m http.se
 
 ## How we built it with Kiro
 
-Specs, steering, hooks and agents are in `.kiro/`. Every Kiro run is logged with its time and credits in `docs/kiro-build-log.md`. What was written outside Kiro is listed in `docs/NOT-BUILT-BY-KIRO.md`; that work, including the product code changed after the last Kiro run, was done with Claude (Anthropic). The full report is `docs/kiro-report.md`.
+Specs, steering, hooks and agents are in `.kiro/`. Every Kiro run is logged with its time and credits in `docs/kiro-build-log.md`. What was written outside Kiro is listed in `docs/NOT-BUILT-BY-KIRO.md`; that work, including the product code changed after the last Kiro run, was done by our team with our own AI assistant. The full report is `docs/kiro-report.md`.
 
 ## Third-party models and code
 

@@ -1,6 +1,6 @@
 # Screen reader test path (NVDA and VoiceOver)
 
-> Written by the team, not by Kiro. Run it on each app once it is built, and log the result with date, device, browser and screen reader version in the table at the end. A step passes only if a person heard it; "the code has an aria-live region" is not a pass.
+> Written by our team with our own AI assistant, not by Kiro. Run it on each app once it is built, and log the result with date, device, browser and screen reader version in the table at the end. A step passes only if a person heard it; "the code has an aria-live region" is not a pass.
 
 ## Before you start
 

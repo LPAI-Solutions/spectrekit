@@ -574,7 +574,7 @@ No rule sets `display` on a button or on a paragraph, so the `hidden` attribute 
 disabled and busy buttons keep 7:1 text. There is no `animation`, `transition` or
 `@keyframes`.
 
-### 15.3 Contrast, by hand
+### 15.3 Contrast, calculated
 
 `--ink` on `--bg` / `--card`: look a about 16.7 / 15.4, look b 15.5 / 12.6.
 `--muted` on `--bg` / `--card`: look a 12.9 / 11.3, look b 13.0 / 10.5. Smallest

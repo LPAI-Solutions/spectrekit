@@ -1,6 +1,6 @@
 /**
  * Tests for apps/find-by-voice/main.js (task 6).
- * Node only: hand-written DOM fake, kit stubs, fake timers, no browser.
+ * Node only: purpose-built DOM fake, kit stubs, fake timers, no browser.
  * The browser part (real camera, microphone, voice, screen readers) is a
  * team step in the browser check, see tasks.md task 6.
  */
@@ -996,7 +996,7 @@ describe('automatic second listen (REQ-FV-52)', () => {
   it('the second listen also waits until the app has finished speaking', async () => {
     // The kit reports the end of speech through whenIdle() (REQ-FV-64). The
     // real kit and a 6 s voice are in tests/find-by-voice-speech-wait.test.js;
-    // here whenIdle() is a promise the test settles by hand.
+    // here whenIdle() is a promise the test settles itself.
     const said = [];
     let release = null;
     const speak = {
@@ -1149,7 +1149,7 @@ describe('object list (REQ-FV-53)', () => {
     assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
   });
 
-  // Team fix 3 Dec (outside Kiro, with Claude): a choice during a cycle is no longer dropped.
+  // Team fix 3 Dec (outside Kiro, with our AI assistant): a choice during a cycle is no longer dropped.
   it('while the app listens, a click on an entry ends the listen quietly and searches for that entry', async () => {
     const r = rig();
     const app = await r.create();
@@ -1246,7 +1246,7 @@ describe('object list (REQ-FV-53)', () => {
   });
 });
 
-// ─── Team fixes 3 Dec (outside Kiro, with Claude) ───────────────────────────────────
+// ─── Team fixes 3 Dec (outside Kiro, with our AI assistant) ───────────────────────────────────
 
 describe('team fixes 3 Dec: "One moment." and a choice while loading', () => {
   it('after each recording of the Find listen the app says "One moment." before the next message', async () => {

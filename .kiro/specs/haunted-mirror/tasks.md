@@ -131,7 +131,7 @@ included in the same run as the code. Kit modules are imported from
   - Property test P-HM-4: apply arbitrary state sequences; safety text is always
     in `document.body`.
   - Node covers: static checks on `index.html`/`styles.css`/scripts, and the
-    runtime walk with a hand-written DOM fake
+    runtime walk with a purpose-built DOM fake
     (`tests/haunted-mirror-safety.test.js`). Rendered visibility and contrast
     of the safety text in a real browser is a team step in the browser check.
   - → REQ-HM-31, REQ-HM-32, AC-HM-33, AC-HM-34, P-HM-4

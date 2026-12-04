@@ -4,7 +4,7 @@
  * Task 2 — apps/haunted-mirror/ui.js: applyUpdate phases, bindings,
  * and Speak toggle sessionStorage persistence.
  *
- * The DOM and sessionStorage are hand-written fakes (no jsdom).
+ * The DOM and sessionStorage are purpose-built fakes (no jsdom).
  * → REQ-HM-3, REQ-HM-12, REQ-HM-13, REQ-HM-16, AC-HM-10, AC-HM-16
  */
 
@@ -23,7 +23,7 @@ import {
   _reset,
 } from '../apps/haunted-mirror/ui.js';
 
-// ─── Hand-written DOM fake ───────────────────────────────────────────────────
+// ─── Purpose-built DOM fake ───────────────────────────────────────────────────
 
 class FakeEvent {
   constructor(type, init = {}) {
@@ -98,7 +98,7 @@ function makeDoc() {
   ]);
 }
 
-// ─── Hand-written sessionStorage fake ────────────────────────────────────────
+// ─── Purpose-built sessionStorage fake ────────────────────────────────────────
 
 class FakeStorage {
   constructor() { this.map = new Map(); }

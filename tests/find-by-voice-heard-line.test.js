@@ -4,7 +4,7 @@
  * Find by Voice task 20: show what the app heard (REQ-FV-65), AC-FV-76 – AC-FV-80,
  * AC-FV-82, property P-FV-12.
  *
- * Node only: hand-written DOM fakes, the real ui.js and main.js, test doubles
+ * Node only: purpose-built DOM fakes, the real ui.js and main.js, test doubles
  * for camera, microphone, hear and speech. Written before the code (red first).
  * The browser part (AC-FV-83) is a team step.
  */

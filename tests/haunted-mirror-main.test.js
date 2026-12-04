@@ -7,7 +7,7 @@
  * double-fire), Speak toggle gating speak(), and the Detail wiring.
  *
  * All browser objects (document, getUserMedia, sessionStorage) are
- * hand-written fakes; the kit blocks are stubs. No jsdom.
+ * purpose-built fakes; the kit blocks are stubs. No jsdom.
  * → REQ-HM-3, REQ-HM-4, REQ-HM-5, REQ-HM-9, REQ-HM-11, REQ-HM-12,
  *   REQ-HM-13, REQ-HM-15, REQ-HM-21 / AC-HM-1, AC-HM-2, AC-HM-3,
  *   AC-HM-9, AC-HM-10, AC-HM-11, AC-HM-12, AC-HM-13, P-HM-3
@@ -33,7 +33,7 @@ if (typeof globalThis.CustomEvent !== 'function') {
   };
 }
 
-// ─── Hand-written DOM fake ───────────────────────────────────────────────────
+// ─── Purpose-built DOM fake ───────────────────────────────────────────────────
 
 class FakeEvent {
   constructor(type, init = {}) {

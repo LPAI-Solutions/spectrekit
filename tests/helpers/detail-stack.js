@@ -102,7 +102,7 @@ export function makeFakeTimers() {
 
 // ─── Fake transformers.js (Florence-2 only) ──────────────────────────────────
 
-/** A promise that the test resolves by hand (a slow Florence inference). */
+/** A promise that the test resolves itself (a slow Florence inference). */
 export function makeGate() {
   let resolve;
   const promise = new Promise((r) => { resolve = r; });

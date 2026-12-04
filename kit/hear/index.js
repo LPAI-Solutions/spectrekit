@@ -225,7 +225,7 @@ export async function stop() {
  * peakPct describe the recording as a whole (see measureSamples); both are 0
  * for an empty recording.
  *
- * onRecorded (team fix 3 Dec, outside Kiro, with Claude): called once when the recording has
+ * onRecorded (team fix 3 Dec, outside Kiro, with our AI assistant): called once when the recording has
  * stopped and before the transcription starts, so the app can say that it
  * is working; an error in it is ignored.
  *

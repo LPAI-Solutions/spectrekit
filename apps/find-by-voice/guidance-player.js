@@ -13,7 +13,7 @@
  * exists; silently skipped otherwise.
  *
  * All browser objects are injectable (createContext, vibrate, setTimeout,
- * clearTimeout) so the class runs in Node tests with hand-written fakes.
+ * clearTimeout) so the class runs in Node tests with purpose-built fakes.
  */
 
 export const TICK_HZ = 660;

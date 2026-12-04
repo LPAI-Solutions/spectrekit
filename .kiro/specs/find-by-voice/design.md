@@ -830,7 +830,7 @@ A file is added (`lights-out.js`), so `OFFLINE_VERSION` in `main.js` and
 
 Real path: `createApp` with the real `ui.js`, `search-loop.js`,
 `guidance.js`, `guidance-player.js` (fake AudioContext) and the real keyboard
-and button bindings on hand-written DOM fakes. Only camera, microphone, hear
+and button bindings on purpose-built DOM fakes. Only camera, microphone, hear
 and speech are test doubles, as in the other Find by Voice tests. Events are
 made by what the user or the device does: a click or key on the button,
 `see:result` events with boxes, the search timer firing, Escape, a click on a
@@ -969,7 +969,7 @@ of the kit are not touched.
   running (no `resume()` call), a rejected, a throwing and a never-settling
   `resume()`.
 - `tests/find-by-voice-heard-line.test.js` (new): `heard-line.js` examples and
-  P-FV-12; the app through `createApp` with the real `ui.js` on hand-written
+  P-FV-12; the app through `createApp` with the real `ui.js` on purpose-built
   DOM fakes (as `tests/find-by-voice-main.test.js`): lines with and without
   the switch, retry and final, clear points, spoken messages equal with and
   without the line, no `sessionStorage` writes, literal `<b>`; static checks on
@@ -1069,7 +1069,7 @@ tail of them, which is what a microphone that opens late records (the tests
 repeat this against the real matcher). Known limit: a short window from the
 start or middle of the retry text that holds the word "catch" ("I did not
 catch that. Say it", up to 6 words) would match `cat` (0.60, edit distance 2
-by hand calculation). A tail never holds it: a tail that starts at "catch" has
+by calculation). A tail never holds it: a tail that starts at "catch" has
 9 words and is too long. That was also true of the earlier retry text.
 
 ### 17.5 Shell
@@ -1138,7 +1138,7 @@ rule of its own with `outline: 3px solid`, which is what
 No rule sets `display` on a button or paragraph, no rule sets `opacity` except
 the layer's own, and nothing is animated.
 
-### 20.3 Contrast, by hand
+### 20.3 Contrast, calculated
 
 Pairs: `--ink` and `--muted` on `--bg` and `--card` (smallest 10.5:1, as in
 Haunted Mirror §15.3) and `--bg` on `--accent` for the chosen list entry: look a

@@ -29,7 +29,7 @@ Acceptance criteria are numbered **AC-N** and referenced in tasks.md.
 
 **REQ-5** While basic mode is running, the system SHALL run inference on each video frame and emit a result event containing an array of detections, where each detection has `label`, `score`, `box` (`{x,y,w,h}` as fractions of frame dimensions), and `side` (`'left'|'center'|'right'`).
 
-**REQ-6** When deriving `side`, the system SHALL apply the threshold rule: box-centre-x < 1/3 → `'left'`; 1/3–2/3 → `'center'`; > 2/3 → `'right'`. **Team note, 4 Dec 2026 (outside Kiro, with Claude):** the centre was 0.4–0.6 in Kiro's version.
+**REQ-6** When deriving `side`, the system SHALL apply the threshold rule: box-centre-x < 1/3 → `'left'`; 1/3–2/3 → `'center'`; > 2/3 → `'right'`. **Team note, 4 Dec 2026 (outside Kiro, with our AI assistant):** the centre was 0.4–0.6 in Kiro's version.
 
 **REQ-7** When `facingMode` is `'user'`, the system SHALL swap `'left'` and `'right'` in the output so directions are from the user's point of view.
 

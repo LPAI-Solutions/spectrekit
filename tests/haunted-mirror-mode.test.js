@@ -2,7 +2,7 @@
  * tests/haunted-mirror-mode.test.js
  *
  * Task 6 — mode badge and Detail opt-in UI (ui.js + main.js wiring).
- * Hand-written DOM fake, no jsdom.
+ * Purpose-built DOM fake, no jsdom.
  * → REQ-HM-17 … REQ-HM-23 / AC-HM-17 … AC-HM-24
  */
 

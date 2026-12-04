@@ -3,7 +3,7 @@
  *
  * The offline worker downloads about 42 MB. It must not start while the
  * first model load and the first frame run, so the apps register it after
- * the first result or after an idle delay. Hand-written fake timers.
+ * the first result or after an idle delay. Purpose-built fake timers.
  * → REQ-HM-44, REQ-FV-49 / AC-HM-51, AC-FV-54
  */
 

@@ -4,7 +4,7 @@
  * tell a wrong side from a late announcement. Shown only: never spoken, not
  * stored, not sent, no picture in it.
  *
- * Team addition 4 Dec 2026, outside Kiro, with Claude.
+ * Team addition 4 Dec 2026, outside Kiro, with our AI assistant.
  */
 
 const SIDES = Object.freeze({ left: 'left', center: 'front', right: 'right' });

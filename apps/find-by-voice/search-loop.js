@@ -18,7 +18,7 @@
  *      (onFound({ first: false })). If the object leaves the picture the
  *      loop stays silent (REQ-FV-22).
  *
- * Stable side (team change 4 Dec 2026, outside Kiro, with Claude): a side
+ * Stable side (team change 4 Dec 2026, outside Kiro, with our AI assistant): a side
  * counts when STABLE_FRAMES processed pictures in a row show it; one picture
  * without the target in between is forgiven, two start over. With
  * config.facesUser the borders have some play (kit/see/side.js

@@ -4,7 +4,7 @@
  * Task 3 — apps/haunted-mirror/camera.js: getUserMedia constraints,
  * stream attachment to the preview <video>, and error-key mapping.
  *
- * All browser objects are hand-written fakes (no jsdom).
+ * All browser objects are purpose-built fakes (no jsdom).
  * → REQ-HM-6, REQ-HM-7, REQ-HM-8, AC-HM-6, AC-HM-7, AC-HM-8
  */
 

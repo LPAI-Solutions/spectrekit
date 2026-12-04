@@ -124,7 +124,7 @@ tasks 1–3.
     AC-FV-22, AC-FV-23, AC-FV-24, AC-FV-25
 
 - [x] 6. **Create `main.js`: entry point, state machine, keyboard/voice cancel**
-  - Node part (done): `tests/find-by-voice-main.test.js` with hand-written
+  - Node part (done): `tests/find-by-voice-main.test.js` with purpose-built
     fakes. Browser part (team step in the browser check, not a Kiro test):
     real camera, microphone and voice ("stop" while the speech model and the
     detector run together), the first-visit model download messages, focus

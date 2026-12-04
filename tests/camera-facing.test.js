@@ -2,7 +2,7 @@
  * tests/camera-facing.test.js
  *
  * Left and right for cameras that point at the user, and the "Camera faces
- * me" checkbox (team fix 4 Dec, outside Kiro, with Claude).
+ * me" checkbox (team fix 4 Dec, outside Kiro, with our AI assistant).
  *
  * The case that was wrong: a laptop webcam that reports no facingMode, a
  * bottle in the user's LEFT hand. It is on the right of the picture, and the

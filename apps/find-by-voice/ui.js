@@ -138,7 +138,7 @@ export function applyUpdate(update = {}) {
       find.setAttribute('aria-busy', busy ? 'true' : 'false');
       if (!disabled && typeof find.focus === 'function') find.focus();
     }
-    // The object list stays a Tab stop. Team fix 3 Dec (outside Kiro, with Claude): a choice
+    // The object list stays a Tab stop. Team fix 3 Dec (outside Kiro, with our AI assistant): a choice
     // during a cycle now switches to that search, so the list is unavailable
     // only while the models load at the start.
     const list = el('object-list');
@@ -368,7 +368,7 @@ export function populateObjectList(entries) {
  * a screen reader's activate gesture sends) chooses the option clicked.
  * The list is one Tab stop; the active option is named by
  * aria-activedescendant.
- * Team fix 3 Dec (outside Kiro, with Claude): Enter or Space before any object was picked
+ * Team fix 3 Dec (outside Kiro, with our AI assistant): Enter or Space before any object was picked
  * (no arrow key, no click yet) does not search for the first entry
  * ("aeroplane"); it calls onUnpicked instead, so the app can say how to pick.
  * @param {(cls: string) => void} onChoose

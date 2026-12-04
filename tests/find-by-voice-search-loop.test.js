@@ -261,7 +261,7 @@ test('detections without box or side are ignored', () => {
   p.cancel();
 });
 
-// ─── Stable side (team change 4 Dec, outside Kiro, with Claude) ─────────────
+// ─── Stable side (team change 4 Dec, outside Kiro, with our AI assistant) ─────────────
 
 /** Default number of pictures, one every 500 ms; cx is the centre in the picture. */
 function stableRig(extra = {}) {

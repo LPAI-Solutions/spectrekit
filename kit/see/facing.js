@@ -2,7 +2,7 @@
  * kit/see/facing.js
  *
  * Which way does the camera point? One rule for the spoken side, the guiding
- * sound and both apps (team fix 4 Dec, outside Kiro, with Claude).
+ * sound and both apps (team fix 4 Dec, outside Kiro, with our AI assistant).
  *
  * A camera that points at the user sees the user's left hand on the RIGHT of
  * the picture, so left and right must be swapped. Order of the rule:

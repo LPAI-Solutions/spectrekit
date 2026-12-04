@@ -4,7 +4,7 @@
  *
  * Node only. The real path: createApp() from main.js with the real ui.js,
  * search-loop.js, guidance.js, guidance-player.js (fake AudioContext) and the
- * real key and click bindings, on hand-written DOM fakes. Test doubles stand
+ * real key and click bindings, on purpose-built DOM fakes. Test doubles stand
  * in only for the camera, the microphone, speech recognition and speech
  * output, as in the other Find by Voice tests. Events are made the way the
  * user or the device makes them: a click or key press, `see:result` events,

@@ -2,7 +2,7 @@
  * tests/find-by-voice-direction-speech.test.js
  *
  * Spoken directions are never out of date (team change 4 Dec, outside Kiro,
- * with Claude). What went wrong: a person moved an apple from the right hand
+ * with our AI assistant). What went wrong: a person moved an apple from the right hand
  * to the left hand to the middle, and each announcement named the position
  * before. The real main.js, search-loop.js, kit/speak and guidance.js run
  * here, with a voice that takes its time and a hand-driven clock.
