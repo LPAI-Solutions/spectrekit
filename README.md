@@ -10,6 +10,8 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 
 **Demo:** https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop). Or [run it locally](#run-it-locally).
 
+**Video:** https://youtu.be/XRU7qLoCtco (2:29)
+
 ![The SpectreKit start page at night: a ghost with a lantern in a dark room, the safety text, and two large buttons for Haunted Mirror and Find by Voice](docs/media/landing-page-trick.png)
 
 *The start page in the default "Trick" look (real browser screenshot, 1280×720).*

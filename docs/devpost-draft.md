@@ -73,4 +73,4 @@ kiro, kiro-cli, javascript, transformers.js, onnx-runtime-web, webgpu, d-fine, w
 
 - Repository: https://github.com/LPAI-Solutions/spectrekit
 - Demo: https://lpai-solutions.github.io/spectrekit/ (Chrome on a laptop or desktop)
-- Video: [VIDEO-LINK]
+- Video: https://youtu.be/XRU7qLoCtco
