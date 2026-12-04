@@ -19,7 +19,7 @@ SpectreKit is a small kit for apps that see, hear and speak, for blind and low-v
 | App | What it does | Folder |
 |---|---|---|
 | **Haunted Mirror** | Says what is in front of the camera and on which side: "A cup to your left and a chair in front of you." | `apps/haunted-mirror/` |
-| **Find by Voice** | You say what you are looking for in a short sentence ("find my cup"). If it did not catch it, it asks once more; you can also pick the object from a list of 80 with the screen reader. When the camera sees it, the app tells you where: "Cup, to your left." An optional **Lights Out** mode ("Lights Out: search with the screen off") turns the screen black while it searches; you find the object by the spoken directions and the guiding sound alone. | `apps/find-by-voice/` |
+| **Find by Voice** | You say what you are looking for in a short sentence ("find my remote"). If it did not catch it, it asks once more; you can also pick the object from a list of 80 with the screen reader. When the camera sees it, the app tells you where: "Remote, to your left." An optional **Lights Out** mode ("Lights Out: search with the screen off") turns the screen black while it searches; you find the object by the spoken directions and the guiding sound alone. | `apps/find-by-voice/` |
 
 Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **speak**.
 
@@ -32,6 +32,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.
 - Lights Out (optional, Find by Voice): the **Lights Out** button next to Find starts the same search with the screen black. The app says "Lights out. Listen for the sound and the directions. Press Escape to stop." first. The screen comes back, and the app says "Lights on.", when the object is right in front of you; it also comes back when the search times out, when you press Escape or Stop, when you activate any button, or when an error message is shown. The black layer is visual only: the page below stays available to a screen reader. Lights Out needs speech and the guiding sound, so it turns both on for that search if they are off and puts your settings back afterwards. Nothing is stored or sent.
 - Speech output uses only the voices installed on your device. If there is none, the apps show the result as text and say so; they never send text to an online voice.
+- Start to speak after the app says "Start now." It listens for five seconds, then says "One moment." while it works (about 1 to 1.5 s per sentence on our Linux computer; not measured on the laptop). If it hears nothing, it says so and points to the microphone and the list.
 - Speech recognition is not dictation. It is tuned to recognise the names of the 80 objects, not free text.
 - After the first Find, the microphone stays on until you close the page, so the app can hear "stop" during a search. The browser shows that it is on. Audio is processed on your device and not sent anywhere (checked: offline, the page counter shows 0 requests).
 - Offline with both apps and the landing page in one browser: until 3 Dec the two apps deleted each other's offline copy, and the landing page itself did not reload offline (findings F15 and F13). Fixed in Kiro runs 94–95 and checked in the browser on 3 Dec (one profile, all three pages, server stopped: all load). If your browser already has an offline copy from before 3 Dec, the change-over is not reliable (finding F16: in one of two checks the old version stayed): clear the site data once. The old copy is about 42 MB per app.
@@ -70,23 +71,23 @@ The offline promise above, traced through what Kiro built:
 | First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
 | Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
 | Network requests after the first load (offline test) | **0** |
-| Speech recognition (moonshine-tiny, laptop microphone), 10 read sentences | **29.5 %** word errors, so Find by Voice only listens for a fixed list of 80 words |
+| Speech recognition (Whisper tiny.en), 10 recorded sentences ("find my …"), one speaker, run through the app's recording format on a Linux computer, not on the laptop above | **8 of 10** objects recognised (Moonshine tiny, our first model: 4 of 10, five of them empty). Ten sentences are no general hit rate, so Find by Voice only listens for a fixed list of 80 objects and offers the list |
 
 | Built with Kiro | |
 |---|---|
 | Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **1247 tests**, **75 fast-check property tests**, green 10 times in a row |
+| Specs → tasks → tests | every task from a Kiro spec; **1254 tests**, **75 fast-check property tests**, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
-**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice adds about 32 MB (measured: 32.1 MB). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
+**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice (Whisper tiny.en) adds about 43.5 MB (measured in a fresh browser profile). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
 
 ## Run it locally
 
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 1247 tests at the time of writing
+npm test           # node --test, 1254 tests at the time of writing
 ```
 
 Serve the repository with any static web server (for example `python3 -m http.server`) and open `apps/haunted-mirror/` or `apps/find-by-voice/`. The GitHub Pages workflow in `.github/workflows/pages.yml` builds the same files for the hosted demo.
