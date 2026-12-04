@@ -45,7 +45,7 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 - **Kiro's first hooks never ran.** The agent had no tools, so the model printed a fake tool call and said the hook had fired. We only saw it in the JSON log. Kiro wrote a bugfix spec for its own mistake and fixed it.
 - **One stray request when offline.** The model library still asked our own server for an optional file. Kiro added a small module that answers that request locally. Measured afterwards: zero requests.
 
-- **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where we tested everything.
+- **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
 - **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. We switched by hand, after the last Kiro run, and say so in the repository. Ten sentences are no general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
 
 ## Accomplishments that we're proud of

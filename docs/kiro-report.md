@@ -75,7 +75,7 @@ When the team tried the laptop version, Find by Voice did not understand clear s
 - **Object list.** A choice made while the app was listening or searching was dropped without a word. It now switches the search. Pressing Enter before choosing anything searched for "aeroplane", the first entry; now the app says how to choose.
 - **Spoken cues.** The prompt ends with "Start now.", the app says "One moment." while it works, and "I heard nothing. Check the microphone, or choose the object from the list." when there was only silence.
 
-The new tests fail on the code before the change and pass after it.
+The new tests fail on the code before the change and pass after it. On 4 Dec one person from the team tried the new version on the laptop with the real camera: the app spoke, found a bottle and named the correct side. That is one run by one person, not a test result.
 
 ## What we would tell another team
 
