@@ -179,7 +179,11 @@ async function browserCameraConfig(seeTarget) {
 function defaultBoot(cfg) {
   return boot({
     ...cfg,
-    blocks: { net, detect: detectKit, speak: speakKit },
+    blocks: {
+      net,
+      detect: { detect: () => detectKit.detect({ camera: false }) },
+      speak: speakKit,
+    },
   });
 }
 

@@ -24,15 +24,18 @@ let _memo = null;
  * Run all capability checks.
  * Safe to call multiple times; result is memoised.
  *
+ * @param {{ camera?: boolean }} [options] camera: false leaves the camera
+ *   closed (facingMode is then null). Both apps use it: they open the camera
+ *   when the user presses Describe or Find, not while the page loads.
  * @returns {Promise<Capabilities>}
  */
-export async function detect() {
+export async function detect({ camera = true } = {}) {
   if (_memo !== null) return _memo;
 
   const [gpuReady, localVoicesAvailable, facingMode] = await Promise.all([
     _probeGpu(),
     _probeVoices(),
-    _probeCamera(),
+    camera ? _probeCamera() : null,
   ]);
 
   _memo = { gpuReady, localVoicesAvailable, facingMode };

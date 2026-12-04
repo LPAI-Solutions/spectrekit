@@ -287,7 +287,14 @@ async function browserMicConfig(eventTarget) {
 }
 
 function defaultBoot(cfg) {
-  return boot({ ...cfg, blocks: { net, detect: detectKit, speak: speakKit } });
+  return boot({
+    ...cfg,
+    blocks: {
+      net,
+      detect: { detect: () => detectKit.detect({ camera: false }) },
+      speak: speakKit,
+    },
+  });
 }
 
 // ─── createApp ──────────────────────────────────────────────────────────────
