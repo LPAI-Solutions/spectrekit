@@ -4,8 +4,8 @@
  * Tests for kit/hear/index.js.
  *
  * Acceptance criteria covered:
- *   AC-21  Moonshine tiny int8 is the model loaded when it loads.
- *   AC-22  Whisper tiny.en is loaded when Moonshine throws; failure reason
+ *   AC-21  the primary model (Whisper tiny.en) is the only one loaded when it loads.
+ *   AC-22  the fallback (Moonshine tiny) is loaded when Whisper throws; failure reason
  *          goes only to console.
  *   AC-23  listenOnce results have startMs < endMs.
  *   AC-24  The text is a string; shape is { text, startMs, endMs }.
@@ -172,7 +172,7 @@ describe('kit/hear — AC-21: primary model', () => {
   beforeEach(_reset);
   afterEach(_reset);
 
-  it('loads only Moonshine tiny int8 when it loads', async () => {
+  it('loads only Whisper tiny.en when it loads', async () => {
     const requested = [];
     await init({
       loadModel: async (id) => {
@@ -189,11 +189,11 @@ describe('kit/hear — AC-21: primary model', () => {
 
 // ─── AC-22: fallback model ────────────────────────────────────────────────────
 
-describe('kit/hear — AC-22: fallback when Moonshine throws', () => {
+describe('kit/hear — AC-22: fallback when Whisper throws', () => {
   beforeEach(_reset);
   afterEach(_reset);
 
-  it('falls back to Whisper tiny.en and logs the reason to the console', async () => {
+  it('falls back to Moonshine tiny and logs the reason to the console', async () => {
     const consoleWarns = [];
     const restoreWarn = (() => {
       const orig = console.warn;
@@ -490,7 +490,7 @@ describe('kit/hear — init errors', () => {
   });
 });
 
-// ─── Team fix 3 Dec (by hand, not Kiro): onRecorded ─────────────────────────
+// ─── Team fix 3 Dec (outside Kiro, with Claude): onRecorded ─────────────────────────
 
 describe('listenOnce onRecorded (team fix 3 Dec)', () => {
   beforeEach(_reset);

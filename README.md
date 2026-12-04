@@ -70,19 +70,20 @@ The offline promise above, traced through what Kiro built:
 
 | Measured on a weak laptop (Intel Core i5, 4 cores, 8 GB, Chrome) | |
 |---|---|
-| First visit, fresh profile, 10 Mbit/s: page open to first spoken sentence | **39.9 s**, 38.7 MB downloaded |
+| First visit to Haunted Mirror, fresh profile: data downloaded | **53.2 MB** (11.2 MB model from Hugging Face, 42.0 MB from the app's own server; measured 1 Dec, same result on a Linux computer on 4 Dec) |
+| First visit, 10 Mbit/s: page open to first spoken sentence | not timed with the current version. Older versions: 39.9 s on 30 Nov (measuring page, 38.7 MB), about 45 s on 1 Dec (Haunted Mirror before offline use was added) |
 | Object recognition (D-FINE small, WASM), 10 test pictures | **8 of 10** right, **1.34 s** median per picture |
 | Network requests after the first load (offline test) | **0** |
-| Speech recognition (Whisper tiny.en), 10 recorded sentences ("find my …"), one speaker, run through the app's recording format on a Linux computer, not on the laptop above | **8 of 10** objects recognised (Moonshine tiny, our first model: 4 of 10, five of them empty). Ten sentences are no general hit rate, so Find by Voice only listens for a fixed list of 80 objects and offers the list |
+| Speech recognition (Whisper tiny.en), 10 recorded sentences ("find my …"), one speaker, run through the app's recording format on a Linux computer, not on the laptop above | **8 of 10** objects recognised (Moonshine tiny, our first model: 4 of 10, five of them empty). On 60 sentences spoken by three synthetic voices: **54 of 60** (Moonshine tiny: 40). Neither is a general hit rate, so Find by Voice only listens for a fixed list of 80 objects and offers the list |
 
 | Built with Kiro | |
 |---|---|
 | Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | every task from a Kiro spec; **1261 tests**, **75 fast-check property tests**, green 10 times in a row |
+| Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1261 tests** in total, **75** of them property tests, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
-**Download:** The first visit downloads the models once from Hugging Face, about 40 MB for basic mode (measured: 38.7 MB on a fresh browser profile). The speech model for Find by Voice (Whisper tiny.en) adds about 43.5 MB (measured in a fresh browser profile). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 223 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
+**Download:** The first visit downloads the models once from Hugging Face: 11.2 MB for basic mode. The speech model for Find by Voice (Whisper tiny.en) adds about 43.5 MB (measured in a fresh browser profile). For offline use the apps also keep the ONNX runtime files in the browser; with them the first visit of Haunted Mirror downloaded 53.2 MB in total (measured 1 Dec on Chrome, fresh profile). The optional detail model (Florence-2, about 357 MB) loads only when you press **Detail**. After that the apps work offline (checked for both apps in Chrome with the network switched off: the page reloads, works, and the counter shows 0 requests).
 
 ## Run it locally
 
@@ -96,7 +97,7 @@ Serve the repository with any static web server (for example `python3 -m http.se
 
 ## How we built it with Kiro
 
-Specs, steering, hooks and agents are in `.kiro/`. Every Kiro run is logged with its time and credits in `docs/kiro-build-log.md`. What was written outside Kiro is listed in `docs/NOT-BUILT-BY-KIRO.md`. The full report is `docs/kiro-report.md`.
+Specs, steering, hooks and agents are in `.kiro/`. Every Kiro run is logged with its time and credits in `docs/kiro-build-log.md`. What was written outside Kiro is listed in `docs/NOT-BUILT-BY-KIRO.md`; that work, including the product code changed after the last Kiro run, was done with Claude (Anthropic). The full report is `docs/kiro-report.md`.
 
 ## Third-party models and code
 

@@ -49,7 +49,7 @@ export const BASIC_MODEL = BASIC_MODELS.small;
  * to load, the block falls back to Moonshine tiny int8. The failure
  * reason is logged to the console only.
  *
- * Why Whisper first (team, 3 Dec, by hand, not Kiro): on the same 60
+ * Why Whisper first (team, 3 Dec, outside Kiro, with Claude): on the same 60
  * synthetic "find my ..." recordings (three voices), Moonshine tiny
  * returned an empty text 17 times and Whisper tiny.en 0 times (54 of 60
  * right after the word match, against 40 of 60); a real voice on a Mac
@@ -87,7 +87,7 @@ export const HEAR_MODELS = {
  * scope value". The working mix below is the team-validated
  * per-component assignment that loads successfully on WebGPU.
  *
- * ~400 MB download; loaded only when the user explicitly clicks
+ * ~357 MB download (sum of the four files); loaded only when the user explicitly clicks
  * "Detail" and gpuReady is true.
  *
  * @type {{

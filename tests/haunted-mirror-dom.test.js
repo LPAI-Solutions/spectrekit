@@ -231,12 +231,12 @@ describe('haunted-mirror index.html — task 1 DOM snapshot', () => {
     assert.equal(video.attrs.muted, undefined, 'muting the preview must not suppress TTS');
   });
 
-  it('Detail button is a <button>, labelled "Detail (223 MB)", hidden by default', () => {
+  it('Detail button is a <button>, labelled "Detail (357 MB)", hidden by default', () => {
     const els = byId(doc, 'detail-btn');
     assert.equal(els.length, 1);
     const btn = els[0];
     assert.equal(btn.tag, 'button');
-    assert.equal(textContent(btn), 'Detail (223 MB)');
+    assert.equal(textContent(btn), 'Detail (357 MB)');
     assert.ok('hidden' in btn.attrs, 'detail button starts hidden');
   });
 

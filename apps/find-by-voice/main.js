@@ -86,7 +86,7 @@ const TRANSFORMERS_SRC = '../../vendor/transformers.js/transformers.module.js';
 /** Spec: never silent for more than 10 seconds. */
 const STATUS_INTERVAL_MS = 10000;
 const LISTEN_MAX_MS = 5000;
-// Team change 4 Dec, by hand: kit/see builds the vision model again for every
+// Team change 4 Dec, outside Kiro, with Claude: kit/see builds the vision model again for every
 // search, from the browser's cache. Once it has loaded on this page, the
 // loading message comes only when that takes longer than this.
 const RELOAD_MESSAGE_MS = 3000;
@@ -104,17 +104,17 @@ const GUIDANCE_GRACE_MS = 1000;
 export const MESSAGES = Object.freeze({
   // REQ-FV-50 / REQ-FV-52: no example that is itself a valid command, so even
   // a recording of the app's own voice matches no object (REQ-FV-64).
-  // Team fix 3 Dec (by hand): a clear start word at the end, so people know
+  // Team fix 3 Dec (outside Kiro, with Claude): a clear start word at the end, so people know
   // when the microphone listens. 'Start now.' matches no object.
   prompt: 'What are you looking for? Say it in a short sentence, like: find my, and then the thing. Start now.',
   promptShort: 'What are you looking for? Start now.',
   retry: 'I did not catch that. Say it again, like: find my, and then the thing. Start now.',
   unknown: 'I do not know that one.',
-  // Team fix 3 Dec (by hand): every listen came back empty, so 'I do not
+  // Team fix 3 Dec (outside Kiro, with Claude): every listen came back empty, so 'I do not
   // know that one.' would blame the word instead of the microphone or the
   // speech recognition.
   heardNothing: 'I heard nothing. Check the microphone, or choose the object from the list.',
-  // Team fixes 3 Dec (by hand): said while the speech recognition works, and
+  // Team fixes 3 Dec (outside Kiro, with Claude): said while the speech recognition works, and
   // when Enter is pressed on the object list before an object was picked.
   oneMoment: 'One moment.',
   listHint: 'Use the arrow keys to pick an object, then press Enter.',
@@ -167,7 +167,7 @@ function words(text) {
 /**
  * The transcript of one listen, '' when nothing was said.
  *
- * Team fix 4 Dec, by hand: Whisper tiny.en writes "you" for silence and for
+ * Team fix 4 Dec, outside Kiro, with Claude: Whisper tiny.en writes "you" for silence and for
  * plain noise (measured on three samples and on a silent microphone). So
  * "you" on its own counts as nothing heard, and the app points to the
  * microphone instead of saying "I do not know that one.". Only that final message depends on it: the "I heard: …" line still
@@ -859,7 +859,7 @@ export async function createApp(deps = {}) {
   /**
    * An entry of the object list was chosen (REQ-FV-53): the same search as
    * a spoken match, without the microphone. Only the camera is opened.
-   * Team fix 3 Dec (by hand): a choice while the app is busy (asking,
+   * Team fix 3 Dec (outside Kiro, with Claude): a choice while the app is busy (asking,
    * listening, confirming or already searching) is no longer dropped without
    * a word. The running cycle ends quietly (as Escape ends it, without
    * "Stopped.") and the search for the chosen object starts. While the
@@ -949,7 +949,7 @@ export async function createApp(deps = {}) {
       let result = null;
       let heardAnything = false;
       for (let attempt = 0; attempt < MAX_LISTENS && !result; attempt += 1) {
-        // Team change 4 Dec, by hand: the long question with the example once
+        // Team change 4 Dec, outside Kiro, with Claude: the long question with the example once
         // per page; after it has been said to its end, the short one.
         const question = promptGiven ? MESSAGES.promptShort : MESSAGES.prompt;
         say(attempt === 0 ? question : MESSAGES.retry);

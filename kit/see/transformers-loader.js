@@ -150,7 +150,7 @@ export function createFlorenceLoader({
     // Load processor first (no progress; smaller, metadata only).
     const processor = await AutoProcessor.from_pretrained(modelId);
 
-    // Load model — this triggers the large (~400 MB) download.
+    // Load model — this triggers the large (~357 MB) download.
     const model = await Florence2ForConditionalGeneration.from_pretrained(modelId, {
       dtype,
       device,

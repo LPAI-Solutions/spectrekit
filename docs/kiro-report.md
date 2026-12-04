@@ -1,6 +1,6 @@
 # How we used Kiro
 
-> Written by the team (not by Kiro) from `docs/kiro-build-log.md`. Numbers as of 4 Dec; run 95 (3 Dec) was the last Kiro run. Changes after it are by hand, see "After the last Kiro run" and `docs/NOT-BUILT-BY-KIRO.md`.
+> Written by the team (not by Kiro) from `docs/kiro-build-log.md`. Numbers as of 4 Dec; run 95 (3 Dec) was the last Kiro run. Changes after it were made outside Kiro with Claude (Anthropic), see "After the last Kiro run" and `docs/NOT-BUILT-BY-KIRO.md`.
 
 **Surface:** Kiro CLI 3.7.1, headless (`kiro-cli chat --no-interactive --output-format stream-json`) on a Linux box without a screen. Our own build agent started each run, read the JSON stream and ran the tests itself. Model `auto`.
 
@@ -13,8 +13,8 @@
 | Steering files | 9 (4 always, 4 by file match, 1 manual) |
 | Specs | 6 written by Kiro: landing page (2 Dec), kit, Haunted Mirror, Find by Voice, Grandma's Tapes (cancelled later), one bugfix spec |
 | Tasks done | landing page 10 of 10, kit 16 of 17, Haunted Mirror 13 of 14, Find by Voice 17 of 22 (later tasks came from the team's browser findings, the review and the voice measurements). The open ones are built and their tests are green, but each still has a step for the team with a real browser or a real person (a real cup, a real voice, the change-over from an old copy, F16); a task is ticked only after that step |
-| Tests | 1261, all green in 10 runs in a row; 75 of them are fast-check properties. 1247 were there after run 95, 14 came with the changes by hand |
-| Hooks | 5 (2 that block, 3 that remind) |
+| Tests | 1261, all green in 10 runs in a row; 75 of them are fast-check properties. 1247 were there after run 95, 14 came with the later changes made with Claude |
+| Hooks | 5 (2 that block, 1 that adds the model size table to each prompt, 2 that remind a human) |
 | Custom agents | 4: `builder`, `a11y-reviewer`, `privacy-guard`, `spectrekit-hooks` |
 | Kiro's mistakes found and logged | 6 kinds, all fixed (see the build log) |
 | Bugs the team found in Chrome | 16 (F1–F16, `docs/browser-check-haunted-mirror-2026-12-01.md`): F1–F4 and F7–F9 fixed by Kiro runs 44–46 and confirmed in the browser, F10 (no offline use) fixed by runs 67–68 and confirmed; F5, F6 are documentation and harmless; F11 (the page counter counted a file served from the offline cache) fixed by run 69 and confirmed; F12 (first Describe on a first visit could time out: the detection loop stopped in a covered window) fixed by run 75 and confirmed in the browser (5 of 5 first visits). Later checks found F13–F16 on offline use (`docs/browser-check-haunted-mirror-2026-12-01.md`): F13 and F15 fixed by runs 94–95 and confirmed, F14 fixed, F16 (change-over from a copy older than 3 Dec) still open and described in the README. The team's first guess for F12 was wrong (run 70); the measurement found the real cause |
@@ -23,7 +23,7 @@ Credits by phase: setup with steering, specs, hooks and agents 17.32; two failed
 
 ## Spec-driven development
 
-We did no vibe coding for the product code. Kiro wrote the steering first, then a spec for the kit (34 requirements in EARS notation, 41 acceptance criteria, 11 correctness properties, 12 tasks), then one spec per app. Every build run got exactly one task.
+Until run 95, all product code came from Kiro runs, spec first, with no vibe coding. Kiro wrote the steering first, then a spec for the kit (34 requirements in EARS notation, 41 acceptance criteria, 11 correctness properties, 12 tasks), then one spec per app. A build run usually got one task, or one finding from our checks to fix.
 
 What worked: the specs made each run small and checkable. The prompt was often just "task 5, here are the measured facts". When our measurements changed the plan (the first detector was too slow and a fast one had the wrong licence), Kiro changed spec, steering and code in one run (run 27, 4.12 credits) and the tests stayed green.
 
@@ -31,7 +31,7 @@ What did not: the spec had a wording bug ("To your center.", "A apple."). Kiro b
 
 ## Property-based testing
 
-Every spec property became a fast-check test in the same run as the code. Kiro wrote the product code right almost every time. The tests were weaker: two property tests used float bounds that fast-check rejects (run 17), the first fix put the bound on the wrong side of 0.4 (run 18), and one new property was flaky because a regex had no word boundary (run 23). Our rule since then: every new property test runs 20 times before we accept it.
+Each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. Kiro wrote the product code right almost every time. The tests were weaker: two property tests used float bounds that fast-check rejects (run 17), the first fix put the bound on the wrong side of 0.4 (run 18), and one new property was flaky because a regex had no word boundary (run 23). Our rule since then: every new property test runs 20 times before we accept it.
 
 ## Hooks
 
@@ -67,11 +67,11 @@ All tests were green when we found these. Each one came from looking at the runn
 - **The first Describe on a first visit sometimes timed out (F12).** Our first guess (two downloads competing) was wrong, and Kiro built a fix for the wrong cause (run 70). Logging every event in the browser showed the camera and the model were fine, but the detection loop was driven by `requestAnimationFrame`, which Chrome pauses in a covered window. Run 75 moved it to a timer. A blind user may well have the window covered or the screen dark, so this mattered.
 - **Speech recognition of single words.** 6 of 20 object names were understood when read alone, 10 of 20 came back empty. The same speaker read 20 short sentences ("find my cup"): 13 of 20. Kiro run 72 changed the app to ask for a sentence, to ask again once, and to offer a list of the 80 objects for screen-reader users, with the real transcripts as test cases.
 
-## After the last Kiro run (by hand, 3 and 4 Dec)
+## After the last Kiro run (outside Kiro, with Claude, 3 and 4 Dec)
 
-When the team tried the laptop version, Find by Voice did not understand clear sentences and the object list seemed dead. Our agent looked for the cause and changed the code by hand; Kiro did not write any of this.
+When the team tried the laptop version, Find by Voice did not understand clear sentences and the object list seemed dead. Our agent, which runs on Claude (Anthropic), looked for the cause and changed the code; Kiro did not write any of this.
 
-- **Speech model.** Moonshine tiny returned empty text for clear, loud sentences (5 of 10 recorded sentences; we reproduced it on our Linux computer, the cause on the laptop itself is not proven). Whisper tiny.en, until then the fallback, understood 8 of 10, so the two changed places. This differs from REQ-16 in the kit spec.
+- **Speech model.** Moonshine tiny returned empty text for clear, loud sentences (5 of 10 recorded sentences; we reproduced it on our Linux computer, the cause on the laptop itself is not proven). Whisper tiny.en, until then the fallback, understood 8 of 10. On 60 sentences spoken by three synthetic voices it was 54 against 40 for Moonshine. So the two changed places. This differs from REQ-16 in the kit spec.
 - **Object list.** A choice made while the app was listening or searching was dropped without a word. It now switches the search. Pressing Enter before choosing anything searched for "aeroplane", the first entry; now the app says how to choose.
 - **Spoken cues.** The prompt ends with "Start now.", the app says "One moment." while it works, and "I heard nothing. Check the microphone, or choose the object from the list." when there was only silence.
 - **Shorter from the second Find on.** After the long question has been said to its end once, the app asks "What are you looking for? Start now." until the page is reloaded. "Loading the vision model." comes only on the first load, or when a later load takes longer than three seconds. By calculation this saves about 7 seconds per search; nothing changed in the microphone, the listening time, the speech model or the object detection.

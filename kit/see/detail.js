@@ -15,7 +15,7 @@
  *   createFlorenceLoader({ Florence2ForConditionalGeneration, AutoProcessor })
  *   from transformers-loader.js to build it in the app.
  * - Model ids and dtypes live in kit/config.js (DETAIL_MODEL), never inline.
- * - Large download (~400 MB with the working dtype mix). Loads only when
+ * - Large download (~357 MB with the working dtype mix). Loads only when
  *   the app calls loadDetail() explicitly, never on first visit.
  * - Never loads when capabilities.gpuReady is false (silent no-op,
  *   resolves). REQ-11, AC-12.
@@ -89,7 +89,7 @@ function emitProgress(phase, loaded, total) {
 
 /**
  * Initialise the detail-mode block. Stores configuration; does not
- * download anything (the ~400 MB model loads only when the app calls
+ * download anything (the ~357 MB model loads only when the app calls
  * loadDetail() explicitly).
  *
  * @param {DetailConfig} config

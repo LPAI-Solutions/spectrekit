@@ -1,6 +1,6 @@
 # Devpost text (draft)
 
-> Written by the team, not by Kiro. Category: **Skeleton Crew**. Numbers as of 4 Dec; the last Kiro run was 95 (3 Dec), later changes are by hand and listed in `docs/NOT-BUILT-BY-KIRO.md`.
+> Written by the team, not by Kiro. Category: **Skeleton Crew**. Numbers as of 4 Dec; the last Kiro run was 95 (3 Dec), later changes were made outside Kiro with Claude (Anthropic) and are listed in `docs/NOT-BUILT-BY-KIRO.md`.
 
 ## Name
 
@@ -12,9 +12,9 @@ A small kit that sees, hears and speaks, for blind and low-vision people. Your c
 
 ## In short (first screen)
 
-- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): first spoken sentence 39.9 s after opening the page on a 10 Mbit/s line; 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload.
-- **Property-based tests:** every rule in the Kiro spec is a fast-check property. 1261 tests, 75 properties, green 10 times in a row.
-- **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes to the speech model and the object list are by hand and marked as such.
+- **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload. The first visit to Haunted Mirror downloads 53.2 MB; we have not timed the first sentence with the current version.
+- **Property-based tests:** each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. 1261 tests in total, 75 of them property tests, green 10 times in a row.
+- **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes (speech model, object list, shorter question) were made outside Kiro with Claude (Anthropic) and are marked as such.
 
 ## Inspiration
 
@@ -35,7 +35,7 @@ No account, no server, no tracking. A network counter on the page shows every re
 
 ## How we built it
 
-With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. Every build run got exactly one task from the spec, and every property in the spec became a fast-check test. Five hooks check every file Kiro writes: two of them block third-party URLs and secrets, and we proved that from Kiro's own JSON log. Every run and every credit is in our build log: 95 runs and 430.27 credits.
+With Kiro CLI, headless, on a Linux box without a screen. Kiro wrote the steering files first, then one spec for the kit and one for each app. A build run usually got one task from a spec, or one finding from our checks to fix. The 35 numbered correctness properties in the specs became fast-check tests. Two hooks block every write that adds a third-party URL to the kit or the apps, or a secret; we proved that from Kiro's own JSON log. A third hook adds the model size table to each prompt. Two more only remind: Kiro CLI does not pass their output to the model, so our own agent runs the tests after every run. That agent runs on Claude (Anthropic). It wrote the prompts, checked the apps in the browser, wrote most of these texts and made the changes after the last Kiro run. Every run and every credit is in our build log: 95 runs and 430.27 credits.
 
 Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs D-FINE (Apache-2.0) for objects, Whisper tiny.en (Apache-2.0) for speech, with Moonshine tiny (MIT) as the fallback, and Florence-2 (MIT) for detail mode (WebGPU only; about 36 s per description on our Intel laptop). Speech output uses the voices on the device.
 
@@ -46,13 +46,13 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 - **One stray request when offline.** The model library still asked our own server for an optional file. Kiro added a small module that answers that request locally. Measured afterwards: zero requests.
 
 - **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
-- **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. We switched by hand, after the last Kiro run, and say so in the repository. Ten sentences are no general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
-- **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried it on a laptop on the last day said so too. So we shortened it by hand: from the second search on the same page, the app asks a shorter question and skips the loading message when the model is ready quickly. By calculation this saves about 7 seconds; it is still not fast. Choosing from the list is the shorter way.
+- **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. On 60 sentences spoken by three synthetic voices it was 40 against 54. We switched outside Kiro, with Claude, after the last Kiro run, and say so in the repository. Neither number is a general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
+- **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried it on a laptop on the last day said so too. So we shortened it (outside Kiro, with Claude): from the second search on the same page, the app asks a shorter question and skips the loading message when the model is ready quickly. By calculation this saves about 7 seconds; it is still not fast. Choosing from the list is the shorter way.
 
 ## Accomplishments that we're proud of
 
-- 1261 tests, green ten times in a row, with fast-check properties for every rule in the spec.
-- A first spoken sentence 40 seconds after opening the page on a 10 Mbit/s line, from a fresh browser, with the download included.
+- 1261 tests, green ten times in a row, with a fast-check test for each numbered correctness property in the specs.
+- After the first visit both apps reload and work with the network switched off, and the counter on the page shows 0 requests.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 
 ## What we learned

@@ -1148,7 +1148,7 @@ describe('object list (REQ-FV-53)', () => {
     assert.equal(r.list.getAttribute('aria-activedescendant'), r.list.children[0].id);
   });
 
-  // Team fix 3 Dec (by hand): a choice during a cycle is no longer dropped.
+  // Team fix 3 Dec (outside Kiro, with Claude): a choice during a cycle is no longer dropped.
   it('while the app listens, a click on an entry ends the listen quietly and searches for that entry', async () => {
     const r = rig();
     const app = await r.create();
@@ -1245,7 +1245,7 @@ describe('object list (REQ-FV-53)', () => {
   });
 });
 
-// ─── Team fixes 3 Dec (by hand, not Kiro) ───────────────────────────────────
+// ─── Team fixes 3 Dec (outside Kiro, with Claude) ───────────────────────────────────
 
 describe('team fixes 3 Dec: "One moment." and a choice while loading', () => {
   it('after each recording of the Find listen the app says "One moment." before the next message', async () => {

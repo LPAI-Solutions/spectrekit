@@ -2,8 +2,8 @@
  * kit/hear/index.js
  *
  * Orchestration layer for the hear block: microphone recording +
- * transcription, primary model Moonshine tiny int8, fallback
- * Whisper tiny.en.
+ * transcription, primary model Whisper tiny.en, fallback
+ * Moonshine tiny int8 (see HEAR_MODELS in kit/config.js).
  *
  * Public API
  * ----------
@@ -141,9 +141,9 @@ export function measureSamples(samples) {
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * Initialise the hear block: load the primary ASR model (Moonshine tiny
- * int8), and on failure log the reason to the console only and fall back
- * to Whisper tiny.en.
+ * Initialise the hear block: load the primary ASR model (Whisper
+ * tiny.en), and on failure log the reason to the console only and fall
+ * back to Moonshine tiny int8.
  *
  * @param {object} config — see module header for the injection points.
  * @returns {Promise<void>}
@@ -225,7 +225,7 @@ export async function stop() {
  * peakPct describe the recording as a whole (see measureSamples); both are 0
  * for an empty recording.
  *
- * onRecorded (team fix 3 Dec, by hand): called once when the recording has
+ * onRecorded (team fix 3 Dec, outside Kiro, with Claude): called once when the recording has
  * stopped and before the transcription starts, so the app can say that it
  * is working; an error in it is ignored.
  *
