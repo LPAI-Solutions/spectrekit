@@ -76,6 +76,7 @@ import {
   planLightsSettings,
 } from './lights-out.js';
 import { formatHeardLine, parseDiagSwitch } from './heard-line.js';
+import { formatDiagLine } from './diag-line.js';
 import { createSpeechWaiter } from './speech-wait.js';
 import { bindFacingToggle } from '../../kit/see/facing.js';
 
@@ -99,6 +100,8 @@ const MAX_LISTENS = 2;
 const CLASS_SET = new Set(COCO_CLASSES);
 /** The guiding sound stays on this long after the last frame with the object. */
 const GUIDANCE_GRACE_MS = 1000;
+/** kit/speak topic of the sentences that say where the object is. */
+const DIRECTION = 'direction';
 
 // ─── Messages ───────────────────────────────────────────────────────────────
 
@@ -412,9 +415,9 @@ export async function createApp(deps = {}) {
   // ── Output ─────────────────────────────────────────────────────────────────
 
   /** Write to the aria-live region and speak (when Speak results is on). */
-  function say(text, extra = {}) {
+  function say(text, extra = {}, speech = undefined) {
     uiMod.applyUpdate({ result: text, ...extra });
-    speakNow(text);
+    speakNow(text, speech);
   }
 
   /**
@@ -422,9 +425,9 @@ export async function createApp(deps = {}) {
    * listen has to wait for it (REQ-FV-64). Without a local voice nothing is
    * played, so there is nothing to wait for.
    */
-  function speakNow(text) {
+  function speakNow(text, speech) {
     if (!state.speakEnabled) return;
-    speakMod.speak(text);
+    speakMod.speak(text, speech);
     if (speakMod.getVoiceName?.() !== null) speechWaiter.markSpoken();
   }
 
@@ -441,6 +444,35 @@ export async function createApp(deps = {}) {
       ? { durationS: result?.durationS, peakPct: result?.peakPct }
       : null;
     uiMod.setHeardLine?.(formatHeardLine(text, numbers));
+  }
+
+  // With ?diag=1: one line with what the app sees and says. Shown only.
+  let diag = {};
+  let lastPictureAt = null;
+  function showDiag(changes) {
+    if (!diagOn) return;
+    diag = { ...diag, ...changes };
+    uiMod.setDiagLine?.(formatDiagLine({
+      ...diag,
+      mirrored: cameraMod.facesUser?.() ?? false,
+      reported: cameraMod.reportedFacing?.() ?? null,
+    }));
+  }
+  if (diagOn) {
+    eventTarget.addEventListener('see:result', () => {
+      const t = nowMs();
+      const gapMs = lastPictureAt === null ? null : t - lastPictureAt;
+      lastPictureAt = t;
+      if (gapMs !== null) showDiag({ gapMs, maxGapMs: Math.max(diag.maxGapMs ?? 0, gapMs) });
+    });
+  }
+
+  /**
+   * Options for a spoken direction: a newer one replaces those that still
+   * wait in the queue, so the app never says a side it no longer relies on.
+   */
+  function directionSpeech(side, keep = false) {
+    return { topic: DIRECTION, keep, onStart: () => showDiag({ said: side }) };
   }
 
   function clearHeard() {
@@ -826,9 +858,17 @@ export async function createApp(deps = {}) {
 
       if (best) {
         lastSeenAt = nowMs();
-        const params = paramsFor(best.box, cameraMod.facesUser?.() ?? false);
+        let params = paramsFor(best.box, cameraMod.facesUser?.() ?? false);
+        // "Right in front of you." only when the stable side is the middle,
+        // so it never contradicts the spoken side (search-loop.js has seen
+        // this picture already).
+        const stable = searchHandle?.currentSide?.();
+        if (params?.centred && stable !== undefined && stable !== 'center') {
+          params = { ...params, centred: false };
+        }
         if (player.update(params)) {
-          say(MESSAGES.centred);
+          // It adds to "Cup, in front of you." and replaces any other side.
+          say(MESSAGES.centred, {}, directionSpeech('center', state.lastReportedSide === 'center'));
           onCentredReport();
         }
       } else if (lastSeenAt !== null && nowMs() - lastSeenAt >= GUIDANCE_GRACE_MS) {
@@ -1042,6 +1082,8 @@ export async function createApp(deps = {}) {
     state.lastReportedAt = null;
     uiMod.applyUpdate({ phase: 'searching' });
     say(`Looking for ${state.targetSpokenName}.`);
+    diag = {};
+    lastPictureAt = null;
 
     let ticker = startTicker(
       () => (firstFramePending ? MESSAGES.stillLoading : MESSAGES.stillLooking),
@@ -1051,6 +1093,9 @@ export async function createApp(deps = {}) {
     searchHandle = searchFn({
       targetClass,
       eventTarget: deps.searchEventTarget ?? eventTarget,
+      facesUser: cameraMod.facesUser,
+      isAnnouncing: () => speakMod.isTopicActive?.(DIRECTION) ?? false,
+      onSight: diagOn ? showDiag : undefined,
       onFound({ side, box }) {
         if (token !== cycle) return;
         ticker?.stop();
@@ -1060,7 +1105,7 @@ export async function createApp(deps = {}) {
         state.lastReportedAt = Date.now();
         // The size note is shown, not spoken.
         uiMod.applyUpdate({ result: msg.note ? `${msg.text} ${msg.note}` : msg.text });
-        speakNow(msg.text);
+        speakNow(msg.text, directionSpeech(side));
         offline?.trigger?.(); // F12: first find; the worker may download now
       },
       onTimeout(message) {

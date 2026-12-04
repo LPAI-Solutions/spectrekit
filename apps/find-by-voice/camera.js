@@ -165,6 +165,11 @@ export function facesUser() {
   return see.facesUser();
 }
 
+/** facingMode the camera reports, or null. */
+export function reportedFacing() {
+  return see.reportedFacing();
+}
+
 /** The user's choice, or null for none. */
 export function setFacesUser(choice) {
   see.setFacesUser(choice);

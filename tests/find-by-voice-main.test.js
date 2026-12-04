@@ -152,6 +152,7 @@ function rig(opts = {}) {
   const search = opts.realSearch
     ? (cfg) => realSearch({
         ...cfg,
+        stableFrames: 1, // tests/find-by-voice-search-loop.test.js has the default
         setTimeout: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
         clearTimeout: (t) => { if (t) t.cleared = true; },
       })

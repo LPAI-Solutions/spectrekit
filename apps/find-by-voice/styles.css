@@ -78,7 +78,8 @@ h1 {
 #guidance-note,
 #facing-note,
 #headset-note,
-#heard-line {
+#heard-line,
+#diag-line {
   color: var(--muted);
 }
 
@@ -260,7 +261,8 @@ input[type="checkbox"]:focus-visible {
   #guidance-note,
   #facing-note,
   #headset-note,
-  #heard-line {
+  #heard-line,
+  #diag-line {
     color: CanvasText;
   }
   button {

@@ -11,6 +11,7 @@ import {
   search,
   MIN_INTERVAL_MS,
   SIDE_REPORT_INTERVAL_MS,
+  STABLE_FRAMES,
   SEARCH_TIMEOUT_MS,
   TIMEOUT_MESSAGE,
 } from '../apps/find-by-voice/search-loop.js';
@@ -22,6 +23,7 @@ function rig(extra = {}) {
   const calls = { found: [], timeout: [], error: [], frames: 0 };
   const config = {
     targetClass: 'cup',
+    stableFrames: 1, // one picture is enough here; the tests at the end use the default
     eventTarget: target,
     now: () => clock.t,
     setTimeout: (fn, ms) => {
@@ -257,4 +259,102 @@ test('detections without box or side are ignored', () => {
   r.emit([{ label: 'cup', score: 0.9 }]);
   assert.equal(r.calls.found.length, 0);
   p.cancel();
+});
+
+// ─── Stable side (team change 4 Dec, outside Kiro, with Claude) ─────────────
+
+/** Default number of pictures, one every 500 ms; cx is the centre in the picture. */
+function stableRig(extra = {}) {
+  const r = rig({ stableFrames: undefined, facesUser: () => false, ...extra });
+  const p = search(r.config);
+  return {
+    ...r,
+    p,
+    sides: () => r.calls.found.map((f) => f.side),
+    see(...centres) {
+      for (const cx of centres) {
+        r.emit(cx === null ? [] : [{ ...r.det('cup'), box: { x: cx - 0.1, y: 0.1, w: 0.2, h: 0.2 } }]);
+        r.clock.t += 500;
+      }
+    },
+  };
+}
+
+test('stable side: the first picture is not announced, the second in a row is', () => {
+  assert.equal(STABLE_FRAMES, 2);
+  const r = stableRig();
+  r.see(0.8);
+  assert.deepEqual(r.sides(), []);
+  assert.equal(r.p.currentSide(), null);
+  r.see(0.8);
+  assert.deepEqual(r.sides(), ['right']);
+  assert.equal(r.p.currentSide(), 'right');
+  r.p.cancel();
+});
+
+test('stable side: an object moved in from the right is announced where it stops', () => {
+  const r = stableRig();
+  r.see(0.9, 0.5, 0.5);
+  assert.deepEqual(r.sides(), ['center']);
+  r.p.cancel();
+});
+
+test('stable side: one wrong picture changes nothing', () => {
+  const r = stableRig();
+  r.see(0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.9, 0.2, 0.2, 0.2);
+  assert.deepEqual(r.sides(), ['left']);
+  r.p.cancel();
+});
+
+test('stable side: one picture without the object is forgiven, two start over', () => {
+  const one = stableRig();
+  one.see(0.2, null, 0.2);
+  assert.deepEqual(one.sides(), ['left']);
+  one.p.cancel();
+  const two = stableRig();
+  two.see(0.2, null, null, 0.2);
+  assert.deepEqual(two.sides(), []);
+  two.see(0.2, null, null);
+  assert.deepEqual(two.sides(), ['left']);
+  assert.equal(two.p.currentSide(), null, 'gone: no side is known');
+  two.p.cancel();
+});
+
+test('stable side: no flutter at the border of the middle third, for both cameras', () => {
+  for (const faces of [false, true]) {
+    const r = stableRig({ facesUser: () => faces });
+    r.see(0.5, 0.5);
+    for (let i = 0; i < 12; i += 1) r.see(0.65, 0.65, 0.685, 0.685);
+    assert.deepEqual(r.sides(), ['center']);
+    r.see(0.75, 0.75);
+    assert.deepEqual(r.sides(), ['center', faces ? 'left' : 'right']);
+    r.p.cancel();
+  }
+});
+
+test('while the old side is still being announced, a new stable side does not wait 2 s', () => {
+  let announcing = true;
+  const r = stableRig({ isAnnouncing: () => announcing });
+  r.see(0.8, 0.8, 0.2, 0.2);
+  assert.deepEqual(r.sides(), ['right', 'left']);
+  announcing = false;
+  r.see(0.8, 0.8);
+  assert.deepEqual(r.sides(), ['right', 'left'], 'spoken to its end: at most every 2 s');
+  r.see(0.8, 0.8);
+  assert.deepEqual(r.sides(), ['right', 'left', 'right']);
+  r.p.cancel();
+});
+
+test('property: whatever happened before, the side reported last is the one where the object rests', () => {
+  fc.assert(fc.property(
+    fc.array(fc.option(fc.double({ min: 0.1, max: 0.9, noNaN: true })), { maxLength: 30 }),
+    fc.constantFrom([0.15, 'left'], [0.5, 'center'], [0.85, 'right']),
+    fc.boolean(),
+    (path, [rest, side], faces) => {
+      const r = stableRig({ facesUser: () => faces });
+      r.see(...path, ...Array(8).fill(faces ? 1 - rest : rest));
+      assert.equal(r.sides().at(-1), side);
+      r.p.cancel();
+    },
+  ));
 });

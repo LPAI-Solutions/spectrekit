@@ -159,13 +159,17 @@ interval 500 ms). The rate limit is enforced in the app, not expected from
 **REQ-FV-21** When a detection whose `label` matches the target class appears in
 a result frame, the system SHALL immediately speak the direction message
 ("Cup, to your left.", "Cup, in front of you.", or "Cup, to your right.")
-and stop the inference loop.
+and stop the inference loop. **Team note, 4 Dec 2026 (outside Kiro, with Claude):** not at
+the first picture any more; the side must be the same in two processed
+pictures in a row, with a small margin at the borders of the middle third.
 
 **REQ-FV-22** After the initial find announcement, the system SHALL resume
 watching and report the direction only when the side changes, at most once
 every 2 seconds, so that the user is not overwhelmed with continuous
 updates. If the object leaves the frame, the system SHALL continue
-searching silently.
+searching silently. **Team note, 4 Dec 2026 (outside Kiro, with Claude):** a direction that still waits
+in the speech queue is replaced by a newer one; while an old direction is
+waiting or playing, the new side does not wait for the 2 seconds.
 
 **REQ-FV-23** When the target class has not been seen for a configurable time
 limit (default 60 seconds), the system SHALL stop the inference loop and

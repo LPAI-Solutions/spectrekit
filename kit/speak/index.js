@@ -14,6 +14,11 @@
  * Queue: max depth 2 (REQ-22, AC-28). When full, the oldest pending entry
  *   is cancelled before the new one is enqueued.
  *
+ * Topics (team change 4 Dec 2026, outside Kiro, with Claude): a text may carry
+ *   a topic, e.g. 'direction'. A newer text of the same topic replaces the
+ *   ones that still wait, so nothing outdated is spoken later. The one that
+ *   is already playing is not cut off.
+ *
  * cancel(): stops the current utterance and empties the queue (REQ-24, AC-30).
  *
  * setEnabled(false): speak() is a no-op; isSpeaking() → false (REQ-23, AC-29).
@@ -26,7 +31,8 @@
  * Public API
  * ----------
  *   init(config)         — detect local voices
- *   speak(text)          — enqueue utterance (no-op when disabled or no voice)
+ *   speak(text, opts)    — enqueue utterance (no-op when disabled or no voice)
+ *   isTopicActive(topic) — true while a text of the topic is playing or queued
  *   cancel()             — stop current + clear queue
  *   setEnabled(bool)     — toggle output on/off
  *   isSpeaking()         — true while an utterance is in progress
@@ -70,8 +76,8 @@ let _enabled = true;
 let _speaking = false;
 
 /**
- * Pending utterance texts (not yet started). Max MAX_QUEUE entries.
- * @type {string[]}
+ * Pending utterances (not yet started). Max MAX_QUEUE entries.
+ * @type {{ text: string, topic: string|null, onStart: Function|null }[]}
  */
 const _queue = [];
 
@@ -84,6 +90,9 @@ let _current = null;
 
 /** Text of `_current`, for pendingChars(). */
 let _currentText = '';
+
+/** Topic of `_current`. @type {string|null} */
+let _currentTopic = null;
 
 /** Resolvers of whenIdle() promises that are waiting. */
 const _idleWaiters = [];
@@ -192,12 +201,12 @@ function _drainQueue() {
 }
 
 /**
- * Begin speaking `text` immediately with the local voice.
+ * Begin speaking an entry immediately with the local voice.
  * Sets _speaking = true before starting.
  *
- * @param {string} text
+ * @param {{ text: string, topic: string|null, onStart: Function|null }} entry
  */
-function _startUtterance(text) {
+function _startUtterance({ text, topic, onStart }) {
   _speaking = true;
 
   const ss = _cfg.speechSynthesis;
@@ -207,16 +216,20 @@ function _startUtterance(text) {
   // Keep a reference until the end event (see the header note on Chrome).
   _current = utt;
   _currentText = text;
+  _currentTopic = topic;
   const finished = () => {
-    if (_current === utt) {
-      _current = null;
-      _currentText = '';
-    }
+    // A late event of a cancelled utterance must not touch the one that plays
+    // now: the kit would think it is silent and let texts pass the queue.
+    if (_current !== utt) return;
+    _current = null;
+    _currentText = '';
+    _currentTopic = null;
     _drainQueue();
   };
   utt.onend = finished;
   utt.onerror = finished;
   ss.speak(utt);
+  onStart?.();
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -242,6 +255,7 @@ export async function init(config = {}) {
   _queue.length = 0;
   _current = null;
   _currentText = '';
+  _currentTopic = null;
   _releaseIdleWaiters();
 
   const ss = config.speechSynthesis ?? globalThis.speechSynthesis;
@@ -270,20 +284,30 @@ export async function init(config = {}) {
  * AC-28).
  *
  * @param {string} text
+ * @param {object} [opts]
+ * @param {string}   [opts.topic]    waiting texts of the same topic are dropped
+ * @param {boolean}  [opts.keep]     do not drop them (the new text adds to them)
+ * @param {Function} [opts.onStart]  called when the text is handed to the voice
  */
-export function speak(text) {
+export function speak(text, { topic = null, keep = false, onStart = null } = {}) {
   if (!_enabled || _localVoice === null) return;
   if (typeof text !== 'string' || text.trim() === '') return;
 
+  const entry = { text, topic, onStart };
   if (_speaking) {
     // Something is currently playing; manage the pending queue.
+    if (topic !== null && !keep) {
+      for (let i = _queue.length - 1; i >= 0; i -= 1) {
+        if (_queue[i].topic === topic) _queue.splice(i, 1);
+      }
+    }
     while (_queue.length >= MAX_QUEUE) {
       // Drop the oldest pending item (AC-28: third speak() drops first).
       _queue.shift();
     }
-    _queue.push(text);
+    _queue.push(entry);
   } else {
-    _startUtterance(text);
+    _startUtterance(entry);
   }
 }
 
@@ -295,6 +319,7 @@ export function cancel() {
   _speaking = false;
   _current = null;
   _currentText = '';
+  _currentTopic = null;
 
   const ss = _cfg?.speechSynthesis;
   if (ss && typeof ss.cancel === 'function') {
@@ -357,8 +382,19 @@ export function whenIdle() {
  */
 export function pendingChars() {
   let chars = _current !== null ? _currentText.length : 0;
-  for (const text of _queue) chars += text.length;
+  for (const { text } of _queue) chars += text.length;
   return chars;
+}
+
+/**
+ * True while a text of the topic is playing or queued.
+ *
+ * @param {string} topic
+ * @returns {boolean}
+ */
+export function isTopicActive(topic) {
+  return (_current !== null && _currentTopic === topic)
+    || _queue.some((entry) => entry.topic === topic);
 }
 
 /**
@@ -382,5 +418,6 @@ export function _reset() {
   _queue.length = 0;
   _current = null;
   _currentText = '';
+  _currentTopic = null;
   _releaseIdleWaiters();
 }

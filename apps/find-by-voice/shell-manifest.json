@@ -17,6 +17,7 @@
     "./guidance-player.js",
     "./lights-out.js",
     "./heard-line.js",
+    "./diag-line.js",
     "./speech-wait.js",
     "./shell-manifest.json",
     "../../kit/boot.js",

@@ -43,3 +43,25 @@ export function toSide(cx, isFrontCamera) {
 
   return side;
 }
+
+/** How far past a border the centre must be before a known side changes. */
+export const SIDE_MARGIN = 0.03;
+
+/**
+ * toSide() with some play at the two borders: near a border the previous side
+ * stays, so an object held there does not flip between two sides (team change
+ * 4 Dec 2026, outside Kiro, with Claude).
+ *
+ * @param {number} cx
+ * @param {boolean} isFrontCamera
+ * @param {'left'|'center'|'right'|null} previous  side from the user's point of view
+ * @returns {'left'|'center'|'right'}
+ */
+export function toSideWithMargin(cx, isFrontCamera, previous) {
+  const x = isFrontCamera ? 1 - cx : cx; // from the user's point of view
+  if (previous === 'left' && x < CENTER_MIN + SIDE_MARGIN) return 'left';
+  if (previous === 'right' && x > CENTER_MAX - SIDE_MARGIN) return 'right';
+  if (previous === 'center'
+      && x >= CENTER_MIN - SIDE_MARGIN && x <= CENTER_MAX + SIDE_MARGIN) return 'center';
+  return toSide(cx, isFrontCamera);
+}

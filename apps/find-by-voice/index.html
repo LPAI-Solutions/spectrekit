@@ -57,6 +57,8 @@
          reads it when the user goes to it, not on every update. -->
     <p id="result-region" aria-live="assertive" aria-atomic="true"></p>
     <p id="heard-line"></p>
+    <!-- Filled only with ?diag=1 in the address; not a live region. -->
+    <p id="diag-line" hidden></p>
 
     <!-- Choose without speaking or typing: a listbox of the 80 objects.
          Filled by main.js from the spoken-names table, sorted A to Z. -->

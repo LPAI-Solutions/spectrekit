@@ -28,7 +28,7 @@ Both apps are built from the same three blocks in `kit/`: **see**, **hear**, **s
 - **Basic mode** works in every modern browser. It knows 80 everyday objects (the COCO classes: cup, chair, bottle, laptop, ...) and says on which side of the picture they are.
 - **Detail mode** needs WebGPU. It writes a full sentence about the picture. It is slow on older computers: about 36 s per description in our browser check on an Intel MacBook Pro with a Core i5 and 8 GB; while it works, the app says "Still describing." every 10 seconds.
 - **Find by Voice** only finds those 80 objects. For anything else it says "I do not know that one."
-- Directions come only from where the object is in the picture: left, in front, right. "In front of you" means that the middle of the object is in the middle third of the picture. The apps do not measure distance; "far" and "close" only mean small or large in the picture.
+- Directions come only from where the object is in the picture: left, in front, right. "In front of you" means that the middle of the object is in the middle third of the picture. The apps do not measure distance; Find by Voice says a side when two pictures in a row show it, so it needs a moment after the object stops moving (about 0.6 s longer than with one picture on our Linux computer; not measured on the laptop). "far" and "close" only mean small or large in the picture.
 - **Left and right depend on which way the camera points.** A webcam above the screen points at you, so your left hand is on the right of the picture, and the apps swap the sides. Many laptop cameras do not tell the browser where they point: then the apps assume that they point at you; on a phone or tablet they ask for the rear camera and assume that it points away. If that is wrong, for example when you turn the laptop round to show the room, switch off **Camera faces me** (a checkbox in both apps, reachable with Tab). The choice survives a reload and holds for both apps in the same browser tab; a new tab or window starts with the assumption again. Until 4 Dec the apps got this wrong on laptops.
 - Guiding sound (optional, Find by Voice): while the object is in view, a sound comes from its side and beats faster as it gets more central and larger in the picture; a final tone and "Right in front of you." when it is centred. "Larger in the picture" is not a distance measurement. Can be switched off.
 - Lights Out (optional, Find by Voice): the **Lights Out** button next to Find starts the same search with the screen black. The app says "Lights out. Listen for the sound and the directions. Press Escape to stop." first. The screen comes back, and the app says "Lights on.", when the object is right in front of you; it also comes back when the search times out, when you press Escape or Stop, when you activate any button, or when an error message is shown. The black layer is visual only: the page below stays available to a screen reader. Lights Out needs speech and the guiding sound, so it turns both on for that search if they are off and puts your settings back afterwards. Nothing is stored or sent.
@@ -80,7 +80,7 @@ The offline promise above, traced through what Kiro built:
 | Built with Kiro | |
 |---|---|
 | Kiro CLI runs, each logged with time and credits | **95**, 430.27 credits ([build log](docs/kiro-build-log.md)) |
-| Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1278 tests** in total, **77** of them property tests, green 10 times in a row |
+| Specs → tasks → tests | each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test; **1299 tests** in total, **78** of them property tests, green 10 times in a row |
 | Hooks that block (proved in Kiro's JSON log) | third-party URLs, secrets |
 | Kiro's mistakes, found and fixed | all listed in the build log |
 
@@ -91,7 +91,7 @@ The offline promise above, traced through what Kiro built:
 ```sh
 npm install        # dev dependencies: fast-check for the tests, transformers.js to copy from
 npm run vendor     # copies transformers.js and the ONNX WASM files from node_modules
-npm test           # node --test, 1278 tests at the time of writing
+npm test           # node --test, 1299 tests at the time of writing
 ```
 
 Serve the repository with any static web server (for example `python3 -m http.server`) and open `apps/haunted-mirror/` or `apps/find-by-voice/`. The GitHub Pages workflow in `.github/workflows/pages.yml` builds the same files for the hosted demo.

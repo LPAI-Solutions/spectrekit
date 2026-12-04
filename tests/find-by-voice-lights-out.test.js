@@ -199,6 +199,7 @@ async function makeRig({ speakOn = true, guidanceOn = true } = {}) {
 
   const eventTarget = new EventTarget();
   const timers = [];
+  let pictureAt = 0;
   const spoken = [];
   const log = { camInit: 0, camStop: 0, micInit: 0, setEnabled: [] };
 
@@ -240,7 +241,9 @@ async function makeRig({ speakOn = true, guidanceOn = true } = {}) {
     speak,
     counterPanel: { start() {} },
     ui,
-    search: (cfg) => realSearch({ ...cfg, setTimeout: fakeSet, clearTimeout: fakeClear }),
+    search: (cfg) => realSearch({
+      // Every see() is a new picture 500 ms later, and one is enough for a side.
+      ...cfg, now: () => (pictureAt += 500), stableFrames: 1, setTimeout: fakeSet, clearTimeout: fakeClear }),
     guidancePlayer: makePlayer(),
     document: doc,
     eventTarget,

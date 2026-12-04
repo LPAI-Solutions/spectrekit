@@ -138,6 +138,11 @@ export function facesUser() {
   return cameraFacesUser(_facing, { choice: _facingChoice });
 }
 
+/** facingMode the open camera reports, or null (for a diagnosis line). */
+export function reportedFacing() {
+  return _facing;
+}
+
 /**
  * Take the user's choice ("Camera faces me"). It applies from the next
  * picture on and stays until it is changed; null goes back to the rule.

@@ -186,6 +186,14 @@ export function setHeardLine(text) {
   if (line) line.textContent = typeof text === 'string' ? text : '';
 }
 
+/** The diagnosis line (?diag=1 only); the element stays hidden otherwise. */
+export function setDiagLine(text) {
+  const line = el('diag-line');
+  if (!line) return;
+  line.textContent = typeof text === 'string' ? text : '';
+  line.hidden = line.textContent === '';
+}
+
 // ─── Bindings ────────────────────────────────────────────────────────────────
 
 /**
