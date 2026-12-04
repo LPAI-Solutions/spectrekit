@@ -19,9 +19,9 @@ fileMatchPattern: "kit/see/**"
 ## Side mapping
 
 Side comes from the bounding-box center relative to frame width:
-- `< 0.4` → "left"
-- `0.4–0.6` → "center"
-- `> 0.6` → "right"
+- `< 1/3` → "left"
+- `1/3–2/3` → "center" (the middle third; 0.4–0.6 until the team change of 4 Dec 2026)
+- `> 2/3` → "right"
 
 For front camera (`facingMode: 'user'`) swap left and right so user-space
 directions are correct.

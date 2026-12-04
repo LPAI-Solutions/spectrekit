@@ -174,7 +174,7 @@ Output forms:
 - `'<Name>, to your right.'`
 
 The side mapping itself is delegated to `kit/see/side.js` (thresholds
-0.4 / 0.6). The direction depends only on where the box lies in the picture.
+1/3 and 2/3; 0.4 / 0.6 until the team change of 4 Dec 2026). The direction depends only on where the box lies in the picture.
 **This is not a depth or distance measurement**, and the app never reports
 metres or navigation guidance. The optional size cue (box area fraction ≥
 0.25 → "close", < 0.05 → "far") uses only how much of the picture the box

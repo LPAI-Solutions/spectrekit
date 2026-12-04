@@ -178,7 +178,8 @@ stops the inference loop and microphone, and returns the app to the ready
 state without speaking an error.
 
 **REQ-FV-25** Direction comes only from where the bounding box lies in the
-picture, using `kit/see/side.js` thresholds (0.4 / 0.6). The spec records
+picture, using `kit/see/side.js` thresholds (1/3 and 2/3; 0.4 / 0.6 until the team change of 4 Dec 2026,
+see REQ-6 of the kit spec). The spec records
 explicitly: **this is not a depth or distance measurement.** No distance in
 metres is ever reported. No navigation guidance is implied.
 
@@ -1184,7 +1185,7 @@ without a browser.
 | P-FV-4 | Plural stripping: a class name with a trailing "s" appended still matches the class | `fc.constantFrom(...cocoClasses).map(s => s + 's')` |
 | P-FV-5 | A transcript containing no COCO class word and no alias never maps to a class (returns null) | `fc.string().filter(s => noClassOrAlias(s))` |
 | P-FV-6 | The direction message for a matched target depends only on the target's spoken name and the box side; the same inputs always produce the same output | `fc.constantFrom('left','center','right')` × `fc.constantFrom(...cocoClasses)` |
-| P-FV-7 | The guiding-sound pan value sign matches the side: pan < 0 for 'left', ≈ 0 for 'center', > 0 for 'right' | `fc.constantFrom('left','center','right')` × `fc.float({min:0, max:1})` as cx |
+| P-FV-7 | The guiding-sound pan value sign matches the side: pan < 0 for 'left', between −1/3 and 1/3 for 'center' (middle third, team change of 4 Dec 2026; −0.2 to 0.2 before), > 0 for 'right' | `fc.constantFrom('left','center','right')` × `fc.float({min:0, max:1})` as cx |
 | P-FV-8 | The guiding-sound beat interval decreases (or stays equal) as the box gets more central and larger | `fc.tuple(fc.float({min:0,max:1}), fc.float({min:0,max:1}))` for cx and coverage, monotonicity check |
 | P-FV-9 | When nothing is in view (no detection), the guiding-sound function returns null/no-parameters | constant |
 | P-FV-10 | For every box inside the frame and either camera, `paramsFor(box).centred` is true exactly when `distanceFromCentre < 0.2` and area ≥ 0.06 (REQ-FV-63) | `fc.record` of `x`, `y`, `w`, `h` in [0, 1] with `x + w ≤ 1` and `y + h ≤ 1`, mixed with `fc.constantFrom` values on and next to both boundaries (centre 0.4 and 0.6, area 0.06), × `fc.constantFrom('user', 'environment', null)` |

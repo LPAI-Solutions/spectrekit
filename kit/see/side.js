@@ -3,7 +3,9 @@
  *
  * Map a normalised box-centre-x to a side string.
  *
- * REQ-6: box-centre-x < 0.4 → 'left'; 0.4–0.6 → 'center'; > 0.6 → 'right'.
+ * REQ-6: box-centre-x < 1/3 → 'left'; 1/3–2/3 → 'center'; > 2/3 → 'right'.
+ *        The centre is the middle third. It was 0.4–0.6 until 4 Dec 2026: an
+ *        object held in the middle was easily announced as left or right.
  * REQ-7: when facingMode is 'user' (front camera), swap 'left' and 'right'
  *        so directions are from the user's point of view.
  *
@@ -11,10 +13,10 @@
  */
 
 /** Lower boundary of the centre band. */
-const CENTER_MIN = 0.4;
+const CENTER_MIN = 1 / 3;
 
 /** Upper boundary of the centre band. */
-const CENTER_MAX = 0.6;
+const CENTER_MAX = 2 / 3;
 
 /**
  * Map a normalised box-centre-x to a side string.

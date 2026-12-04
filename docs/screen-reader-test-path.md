@@ -33,7 +33,7 @@ Turn off the monitor or close your eyes for steps 3 to 9. Use only the keyboard 
 2. **Focus.** Pass: the focus is on **Find**, read as "Find, button".
 3. **Microphone and camera.** Press Enter. Pass: the explanation before the requests says that sound and picture stay on the device; both browser dialogs can be answered by keyboard.
 4. **Ask.** When the prompt has ended with "Start now.", say "Find my remote". Pass: you hear "One moment.", then the app repeats what it is looking for ("Looking for remote.") in voice and in the live region.
-5. **Found.** "Camera faces me" must be on when the camera points at you and off when it points at the room. Turn the camera slowly until the remote is in view. Pass: you hear "Remote, to your left" (or front, or right), and the side is correct. Move the camera; the side is said again only when it changes, not every second.
+5. **Found.** "Camera faces me" must be on when the camera points at you and off when it points at the room. Turn the camera slowly until the remote is in view. Pass: you hear "Remote, to your left" (or front, or right), and the side is correct ("in front of you" is the middle third of the picture). Move the camera; the side is said again only when it changes, not every second.
 6. **Unknown word.** Start again and say "Find my keys". Pass: "I do not know that one." The app does not pretend to search.
 7. **Unsure match.** Say a word that sounds close to two objects, or speak unclearly. Pass: the app asks back ("Did you mean cup?") and you can answer by voice or with a key.
 8. **Cancel.** During a search press Escape, then try again and say "stop". Pass: the search stops at once, with a short confirmation.

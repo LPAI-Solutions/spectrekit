@@ -15,6 +15,11 @@
  *                   [0, 1]; that is ±10 % of the picture width) and box area
  *                   fraction >= 0.06
  *
+ * "Centred" is narrower than the spoken "in front of you" (the middle third,
+ * kit/see/side.js) on purpose: the sound leads to the exact middle. It lies
+ * completely inside the middle third, so the final tone never comes while the
+ * side is left or right.
+ *
  * Why these numbers (team calculation, 2 Dec 2026): a cup (about 100 cm²)
  * covers about 0.08 of a laptop camera's picture at 40 cm and 0.04 at 60 cm,
  * so the first limits (0.1 and 0.25, which needs about 23 cm) were never

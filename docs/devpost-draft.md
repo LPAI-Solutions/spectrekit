@@ -13,7 +13,7 @@ A small kit that sees, hears and speaks, for blind and low-vision people. Your c
 ## In short (first screen)
 
 - **Measured on a weak laptop** (Intel Core i5, 8 GB, Chrome): 8 of 10 test pictures right at 1.34 s per picture; 0 network requests after an offline reload. The first visit to Haunted Mirror downloads 53.2 MB; we have not timed the first sentence with the current version.
-- **Property-based tests:** each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. 1273 tests in total, 76 of them property tests, green 10 times in a row.
+- **Property-based tests:** each of the 35 numbered correctness properties in the specs of the kit and the two apps has a fast-check test. 1278 tests in total, 77 of them property tests, green 10 times in a row.
 - **Exactly how we used Kiro:** 95 headless Kiro CLI runs, each logged with time and credits (430.27 in total), every Kiro mistake with its fix. The last fixes (speech model, object list, shorter question, left and right on laptops) were made outside Kiro with Claude (Anthropic) and are marked as such.
 
 ## Inspiration
@@ -47,12 +47,12 @@ Under the hood: plain ES modules, no framework, no bundler. Transformers.js runs
 
 - **iPhone.** Find by Voice does not work reliably on an iPhone. In our tests on 3 Dec (Safari and Firefox on iOS) speech output and the microphone failed. The fixes we tried are not in this version, so we say it plainly: test it in Chrome on a laptop, which is where it works for us.
 - **Speech recognition.** The day before the deadline, our first speech model (Moonshine tiny) returned empty text for clear sentences. We compared models on ten recorded sentences from one speaker, in the app's recording format: Moonshine understood 4 of 10, Whisper tiny.en 8 of 10. On 60 sentences spoken by three synthetic voices it was 40 against 54. We switched outside Kiro, with Claude, after the last Kiro run, and say so in the repository. Neither number is a general hit rate. So Find by Voice does not take free text. It matches what it hears against the 80 object names and asks back when it is not sure.
-- **Left and right, wrong on the last day.** All tests were green, and the app told a person with a bottle in the left hand: "to your right". Many laptop webcams do not report which way they point, and our code assumed they point away from the user. The test had the same wrong assumption in it. Now one rule serves the voice, the guiding sound and both apps, and a checkbox, "Camera faces me", covers the case where you turn the laptop to the room.
+- **Left and right, wrong on the last day.** All tests were green, and the app told a person with a bottle in the left hand: "to your right". Many laptop webcams do not report which way they point, and our code assumed they point away from the user. The test had the same wrong assumption in it. Now one rule serves the voice, the guiding sound and both apps, and a checkbox, "Camera faces me", covers the case where you turn the laptop to the room. The same person held something in the middle and heard "right": "in front of you" covered only the middle fifth of the picture. It is now the middle third.
 - **Waiting time.** Find by Voice is slow compared with a conversation: the spoken question, five seconds of listening, then the recognition on the device. The one person on our team who tried it on a laptop on the last day said so too. So we shortened it (outside Kiro, with Claude): from the second search on the same page, the app asks a shorter question and skips the loading message when the model is ready quickly. By calculation this saves about 7 seconds; it is still not fast. Choosing from the list is the shorter way.
 
 ## Accomplishments that we're proud of
 
-- 1273 tests, green ten times in a row, with a fast-check test for each numbered correctness property in the specs.
+- 1278 tests, green ten times in a row, with a fast-check test for each numbered correctness property in the specs.
 - After the first visit both apps reload and work with the network switched off, and the counter on the page shows 0 requests.
 - An honest log: every Kiro run, every credit, and every mistake with its fix.
 

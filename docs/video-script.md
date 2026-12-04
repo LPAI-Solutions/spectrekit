@@ -41,7 +41,7 @@
 
 ## Left and right in the recordings
 
-In scenes 1, 4 and 5 the laptop camera films the room, away from the person: switch **Camera faces me** off before recording. In the Lights Out scene the person sits in front of the camera: switch it on. A recording in which the app says the wrong side is not used.
+In scenes 1, 4 and 5 the laptop camera films the room, away from the person: switch **Camera faces me** off before recording. In the Lights Out scene the person sits in front of the camera: switch it on. A recording in which the app says the wrong side is not used. "In front of you" is the middle third of the picture: where the app should say left or right, the object must be clearly in the outer third.
 
 ## Shots to record (checklist)
 

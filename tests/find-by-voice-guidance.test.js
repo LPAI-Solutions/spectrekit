@@ -76,7 +76,8 @@ describe('paramsFor', () => {
         assert.ok(pan >= -1 && pan <= 1);
         if (side === 'left') assert.ok(pan < 0, `${cx} ${pan}`);
         else if (side === 'right') assert.ok(pan > 0, `${cx} ${pan}`);
-        else assert.ok(Math.abs(pan) <= 0.2 + 1e-9, `${cx} ${pan}`);
+        else assert.ok(Math.abs(pan) <= 1 / 3 + 1e-9, // middle third
+          `${cx} ${pan}`);
       },
     ), { numRuns: 300 });
   });

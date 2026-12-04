@@ -19,7 +19,7 @@ requirements.md. Tests are included in the same run as the code.
   - → REQ-1, REQ-2, REQ-3
 
 - [x] 3. **Create `kit/see/side.js`**
-  - Implement `toSide(cx, isFrontCamera)` with thresholds 0.4 / 0.6.
+  - Implement `toSide(cx, isFrontCamera)` with thresholds 0.4 / 0.6 (team note, 4 Dec 2026: now 1/3 and 2/3, see REQ-6).
   - Property tests P-4, P-5, P-6 with fast-check.
   - Include exact-boundary tests at cx = 0.4 and cx = 0.6 (`AC-7`–`AC-9`).
   - → REQ-6, REQ-7

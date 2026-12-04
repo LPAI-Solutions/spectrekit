@@ -205,7 +205,7 @@ export async function describeDetail(imageLike) {}
 export function toSide(cx, isFrontCamera) {}
 ```
 
-Thresholds: `< 0.4` → `'left'`; `0.4–0.6` → `'center'`; `> 0.6` → `'right'`.  
+Thresholds: `< 1/3` → `'left'`; `1/3–2/3` → `'center'`; `> 2/3` → `'right'` (team note, 4 Dec 2026: 0.4 and 0.6 in Kiro's version).  
 When `isFrontCamera` is `true`, swap `'left'` and `'right'`.
 
 ### 3.4 `kit/see/sentence.js`
@@ -695,8 +695,8 @@ The following properties hold for all valid inputs and are suitable for
 | P-3 | `buildSentence` output length ≤ 120 characters for any ≤10 detections | `fc.array(detectionArb, {maxLength:10})` |
 | P-12 | `buildSentence` output never contains the substring `"to your center"` for any input | `fc.array(detectionArb)` |
 | P-13 | `buildSentence` output never contains `" a "` or starts with `"A "` immediately before a vowel-initial label | `fc.array(detectionArb)` with vowel-initial labels |
-| P-4 | `toSide(cx, false)` for cx in [0, 0.4) is always `'left'` | `fc.float({min:0, max:0.3999})` |
-| P-5 | `toSide(cx, false)` for cx in (0.6, 1] is always `'right'` | `fc.float({min:0.6001, max:1})` |
+| P-4 | `toSide(cx, false)` for cx in [0, 1/3) is always `'left'` | `fc.float({min:0, max:0.3333})` |
+| P-5 | `toSide(cx, false)` for cx in (2/3, 1] is always `'right'` | `fc.float({min:0.6667, max:1})` |
 | P-6 | `toSide(cx, true)` mirrors `toSide(cx, false)`: left↔right, center unchanged | `fc.float({min:0, max:1})` |
 | P-7 | `getTotals().totalBytes` equals `sum(records[*].bytes)` at all times | `fc.array(fc.nat())` applied as simulated requests |
 | P-8 | `getTotals().requestCount` equals `records.length` | same |

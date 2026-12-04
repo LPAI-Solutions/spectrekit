@@ -69,20 +69,23 @@ async function until(check, what) {
   assert.fail(`timed out: ${what}`);
 }
 
-function cameraConfig(reported, eventTarget) {
+/** Held roughly in the middle: box centre 0.64, announced as a side until 4 Dec. */
+const MIDDLE = { ...BOTTLE, box: { x: 0.54, y: 0.2, w: 0.2, h: 0.4 } };
+
+function cameraConfig(reported, eventTarget, object = BOTTLE) {
   const track = { stop() {}, getSettings: () => (reported ? { facingMode: reported } : {}) };
   return {
     eventTarget,
     getUserMedia: async () => ({ getTracks: () => [track], getVideoTracks: () => [track] }),
     videoEl: { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {}, pause() {} },
-    runBasic: async () => [BOTTLE],
+    runBasic: async () => [object],
     requestFrame: (cb) => setTimeout(cb, 5),
   };
 }
 
 const open = [];
 
-async function findByVoice({ reported, storage = makeStorage() } = {}) {
+async function findByVoice({ reported, object, storage = makeStorage() } = {}) {
   const doc = makeDoc();
   fbvUi._setDocument(doc);
   fbvUi._setSessionStorage(makeStorage());
@@ -106,7 +109,7 @@ async function findByVoice({ reported, storage = makeStorage() } = {}) {
     document: doc,
     storage,
     eventTarget,
-    cameraConfig: cameraConfig(reported, eventTarget),
+    cameraConfig: cameraConfig(reported, eventTarget, object),
     micConfig: { eventTarget },
     guidancePlayer: { update(p) { pans.push(p.pan); return false; }, stop() {} },
   });
@@ -122,7 +125,7 @@ async function findByVoice({ reported, storage = makeStorage() } = {}) {
   };
 }
 
-async function hauntedMirror({ reported, storage = makeStorage() } = {}) {
+async function hauntedMirror({ reported, object, storage = makeStorage() } = {}) {
   const doc = makeDoc();
   hmUi._setDocument(doc);
   hmUi._setSessionStorage(makeStorage());
@@ -137,7 +140,7 @@ async function hauntedMirror({ reported, storage = makeStorage() } = {}) {
     document: doc,
     storage,
     eventTarget,
-    cameraConfig: cameraConfig(reported, eventTarget),
+    cameraConfig: cameraConfig(reported, eventTarget, object),
   });
   open.push(() => hmCamera.stop());
   return {
@@ -215,6 +218,32 @@ describe('laptop turned to the room: "Camera faces me" switched off', () => {
     const mirror = await hauntedMirror({ storage });
     assert.equal(mirror.toggle.checked, false);
     assert.match(await mirror.describe(), /to your right/i);
+  });
+});
+
+describe('bottle held roughly in the middle', () => {
+  for (const faces of [true, false]) {
+    it(`both apps say "in front of you", camera faces me: ${faces}`, async () => {
+      const r = await findByVoice({ object: MIDDLE });
+      r.toggle.set(faces);
+      assert.match(await r.find(), /in front of you/i);
+      reset();
+      const m = await hauntedMirror({ object: MIDDLE });
+      m.toggle.set(faces);
+      assert.match(await m.describe(), /in front of you/i);
+    });
+  }
+
+  it('property: the final tone ("centred") only comes while the spoken side is "in front of you"', () => {
+    fc.assert(fc.property(
+      fc.double({ min: 0.3, max: 0.7, noNaN: true }),
+      fc.double({ min: 0.1, max: 0.6, noNaN: true }),
+      fc.boolean(),
+      (cx, w, faces) => {
+        const box = { x: cx - w / 2, y: 0, w, h: 1 };
+        if (paramsFor(box, faces).centred) assert.equal(toSide(box.x + w / 2, faces), 'center');
+      },
+    ));
   });
 });
 
